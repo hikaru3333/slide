@@ -33,9 +33,10 @@ function buildStage5() {
   // 控えの間（作業台）
   fill(33, 4, 38, 4, 'w'); fill(33, 5, 38, 11, '.'); m[5][34] = 'W'; m[4][37] = 'T'; fill(32, 7, 32, 9, '.');
   // 大掘削車の間
-  fill(3, 1, 31, 1, 'w'); fill(3, 2, 31, 26, '.'); for (const x of [8, 16, 24]) m[1][x] = 'T';
-  for (const [x, y] of [[9, 8], [22, 8], [9, 19], [22, 19], [15, 13]]) m[y][x] = 'P';
-  for (const [x, y] of [[4, 3], [30, 25], [5, 24]]) m[y][x] = 'Y';
+  // 大掘削車の間：脇の小部屋（y20〜28）とは壁で分ける。入れるのは控えの間からだけ
+  fill(3, 1, 31, 1, 'w'); fill(3, 2, 31, 17, '.'); for (const x of [8, 16, 24]) m[1][x] = 'T';
+  for (const [x, y] of [[9, 7], [22, 7], [9, 14], [22, 14], [15, 13]]) m[y][x] = 'P';
+  for (const [x, y] of [[4, 3], [30, 16], [5, 16]]) m[y][x] = 'Y';
   // 小道具と宝箱
   for (const [x, y] of [[13, 38], [3, 45], [30, 31], [44, 45], [59, 31], [17, 27], [25, 21], [42, 3], [74, 17], [36, 11], [55, 20]]) m[y][x] = 'o';
   for (const [x, y] of [[12, 45], [17, 21], [25, 27], [59, 45], [74, 3], [41, 17], [37, 10]]) m[y][x] = 'c';
@@ -310,7 +311,7 @@ function stage5Hooks() {
       if (was && r.t >= r.warn) { SFX.thunk(); for (let k = 0; k < 8; k++) sparks(r.x, r.y - 4, '#8a6a4a', 1); if (Math.hypot(girl.x - r.x, (girl.y - r.y) * 1.3) < 20) hurtGirl(1, r.x, r.y - 10); for (const n of enemies) if (n.hp > 0 && !isBig(n) && Math.hypot(n.x - r.x, n.y - r.y) < 20) damage(n, 30, r.x, r.y - 10, 'heavy'); }
       if (r.t > r.warn + 2.5) S5.rocks.splice(i, 1); }
     // 大掘削車の間に入ったら戦い
-    if (!S5.bossOn && !S5.bossDead && girl.x < 31.6 * TS && girl.y < 27 * TS) S5.bossOn = true;
+    if (!S5.bossOn && !S5.bossDead && girl.x < 31.6 * TS && girl.y < 18 * TS && S.mid[5]) S5.bossOn = true;
     if (S5.bossDead) { S5.deadT += dt; if (S5.deadT > 2.5 && !S5.stairs) { S5.stairs = true; MAP[3][16] = 'U'; dirty = true; SFX.gate(); for (let k = 0; k < 5; k++) tone(392 * [1, 1.25, 1.5, 2, 1.5][k], 392, .7, 'triangle', .05, k * .3); } }
     if (S5.stairs && Math.abs(girl.x - T5(16)) < 14 && Math.abs(girl.y - 3.8 * TS) < 14) { mode = 'next'; fade = 0; }
   };

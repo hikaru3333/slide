@@ -19,7 +19,10 @@ function later(t, fn) { pend.push({ t, fn }); }
 function foesUpdate(dt) {
   for (let i = pend.length - 1; i >= 0; i--) { pend[i].t -= dt; if (pend[i].t <= 0) { const p = pend[i]; pend.splice(i, 1); if (mode === 'play' || mode === 'craft') p.fn(); } }
   for (let i = fshots.length - 1; i >= 0; i--) {
-    const s = fshots[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    const s = fshots[i];
+    // 追尾弾：少女の方へ少しずつ曲がる（曲がる強さ s.home、速さは変えない）。尾を引く
+    if (s.home && mode === 'play') { const sp = Math.hypot(s.vx, s.vy) || 1, a = Math.atan2(s.vy, s.vx), ta = Math.atan2(girl.y - 16 - s.y, girl.x - s.x); let da = ta - a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; const na = a + Math.max(-s.home * dt, Math.min(s.home * dt, da)); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (Math.random() < .5) parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: .35, col: s.col, g: 0 }); }
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     let gone = s.life <= 0 || blocksSight(s.x / TS | 0, (s.y + 14) / TS | 0);
     if (!gone && mode === 'play' && Math.hypot(girl.x - s.x, girl.y - 16 - s.y) < s.r + 5) { hurtGirl(s.dmg, s.x - s.vx * .1, s.y - s.vy * .1); gone = true; }
     if (gone) { sparks(s.x, s.y, s.col, 3); fshots.splice(i, 1); }
@@ -33,7 +36,11 @@ function foesUpdate(dt) {
 }
 function segD(px, py, x0, y0, x1, y1) { const vx = x1 - x0, vy = y1 - y0, t = Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(px - x0 - vx * t, py - y0 - vy * t); }
 function foesObjs(objs) {
-  for (const s of fshots) objs.push({ y: s.y + 16, d: () => { g.fillStyle = s.col; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); g.fillStyle = '#fff8e0'; g.fillRect(s.x - 1, s.y - 1, 2, 2); } });
+  for (const s of fshots) if (s.card || s.dove) objs.push({ y: s.y + 16, d: () => { g.save(); g.translate(s.x, s.y);
+    if (s.card) { g.rotate(time * 9 + s.x * .05); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-3, -4, 8, 11); g.fillStyle = s.col; g.fillRect(-4, -6, 8, 11); g.strokeStyle = '#8a8070'; g.lineWidth = 1; g.strokeRect(-3.5, -5.5, 7, 10); g.fillStyle = (s.x | 0) % 2 ? '#c0203a' : '#1a1a22'; g.fillRect(-1, -2, 2, 3); }
+    else { const fl = Math.sin(time * 18 + s.x) * 5; g.scale(Math.sign(s.vx) || 1, 1); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, 6, 4, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-2, -1); g.lineTo(-8, -6 - fl); g.lineTo(3, -2); g.closePath(); g.fill(); g.beginPath(); g.arc(6, -2, 3, 0, 7); g.fill(); g.fillStyle = '#e0a040'; g.fillRect(8, -2, 3, 1); g.fillStyle = '#1a1a22'; g.fillRect(6, -3, 1, 1); }
+    g.restore(); } });
+  else objs.push({ y: s.y + 16, d: () => { if (s.home) { g.strokeStyle = s.col; g.globalAlpha = .5; g.lineWidth = 1; g.beginPath(); g.arc(s.x, s.y, s.r + 3 + Math.sin(time * 20) * 1.5, 0, 7); g.stroke(); g.globalAlpha = 1; } g.fillStyle = s.col; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); g.fillStyle = '#fff8e0'; g.fillRect(s.x - 1, s.y - 1, 2, 2); } });
 }
 function foesLights(L) { for (const s of fshots) L.push({ x: s.x, y: s.y, r: 14 }); for (const h of hazards) if (h.k === 'beam') L.push({ x: h.x, y: h.y, r: h.len }); }
 function foesGlowDraw() {
@@ -342,7 +349,7 @@ updateBoss = function (n, dt, dx, dy, dist) {
 };
 
 // 倒れて戻ったとき、生きている中ボスは元の場所で眠り直し、体力も戻る
-function resetMids() { for (const n of enemies) if (FOES[n.kind] && FOES[n.kind].mid && n.hp > 0) { n.hp = n.maxHp; n.st = 'sleep'; n.x = n.hx; n.y = n.hy; n.h = 0; n.t = 0; } fshots.length = 0; hazards.length = 0; pend.length = 0; }
+function resetMids() { if (!S.mid[STAGE]) for (const n of enemies) if (n.twin && n.hp <= 0 && n.twin.hp > 0) { n.hp = 1; n.st = 'sleep'; } for (const n of enemies) if (FOES[n.kind] && FOES[n.kind].mid && n.hp > 0) { n.hp = n.maxHp; n.st = 'sleep'; n.x = n.hx; n.y = n.hy; n.h = 0; n.t = 0; } fshots.length = 0; hazards.length = 0; pend.length = 0; }
 // 1面に足す敵（鋳造所の番犬と、道中の新しい雑魚）
 const _spawnEnemies = spawnEnemies;
 spawnEnemies = function () {

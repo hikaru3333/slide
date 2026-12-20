@@ -1,7 +1,8 @@
 // 夜明けの城 — ステージ4「親方の工房」
 // 少女の親方の仕事場。暴走する機械は、どれも親方が作ったものだった。
 // 仕掛け：ベルトコンベア（レバーで向きが変わる）、プレス機（予告の影のあと落ちる）、炉の噴き出し口（光ってから炎の柱）。
-// 中ボス：丸鋸の試作機。ボス：親方の最高傑作「大工作機」。倒したあと、少女はそれを直す。
+// 中ボス：丸鋸の試作機。ボス：親方の最高傑作「大工作機」。倒したあと、胸に埋め込まれた赤い暴走の歯車を引き抜くと、
+// 正気に戻った大工作機が立ち上がり、上への階段をふさぐ瓦礫を砕いて道を開け、手を振って眠りにつく。
 'use strict';
 const S4 = { ct: 0, sA: 1, sB: -1, leverCd: 0, cp: [4.5, 37.6], bossOn: false, bossDead: false, deadT: 0, fixed: false, stairs: false };
 const BELT = {}; // 'x,y' → { g: 'A'|'B', d: [dx,dy] }（向きは群ごとの符号を掛ける）
@@ -66,6 +67,9 @@ function s4under() {
   for (const p of PRESSES) { const st = pressState(p), k = pressDrop(p); g.fillStyle = st === 'warn' ? `rgba(255,60,40,${.15 + .25 * ((time * 10 | 0) % 2)})` : `rgba(0,0,0,${.15 + .35 * k})`; g.fillRect(p.x * TS, p.y0 * TS, 2 * TS, (p.y1 - p.y0 + 1) * TS); }
 }
 function s4objs(objs) {
+  // 上への階段をふさぐ瓦礫の山（大工作機が砕く）
+  if (!S4.stairs) objs.push({ y: 13 * TS, d: () => { const X = 9.5 * TS, Y = 12.9 * TS; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(X, Y, 34, 9, 0, 0, 7); g.fill(); for (const [ox, oy, w, h, c] of [[-28, -14, 22, 14, '#5a5a66'], [-6, -22, 26, 20, '#6a6a76'], [14, -12, 20, 12, '#4a4a56'], [-18, -30, 18, 12, '#7a7a86'], [4, -36, 16, 14, '#5a5a66'], [-30, -4, 60, 6, '#3a3a44']]) { g.fillStyle = c; g.fillRect(X + ox, Y + oy, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(X + ox, Y + oy, w, 2); } g.fillStyle = '#8a6a4a'; g.fillRect(X - 34, Y - 26, 30, 4); g.fillRect(X + 10, Y - 30, 4, 22); } });
+  if (S4.core) objs.push({ y: S4.core.y + 40, d: () => { const c = S4.core; g.save(); g.translate(c.x, c.y); g.rotate(time * 8); g.fillStyle = '#ff2a4a'; g.beginPath(); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, rr = k % 2 ? 6 : 10; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.fillStyle = '#3a0a14'; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill(); g.restore(); } });
   for (const p of PRESSES) objs.push({ y: (p.y1 + 1) * TS, d: () => {
     const k = pressDrop(p), X = p.x * TS, top = (p.y0 - 1) * TS, len = (p.y1 - p.y0 + 1) * TS, h = 18 + k * (len - 18);
     g.fillStyle = '#3a3e4a'; g.fillRect(X + 4, top - 30, 4, h + 30); g.fillRect(X + 56, top - 30, 4, h + 30);
@@ -154,16 +158,17 @@ FOES.colossus = {
     const x = n.x, y = n.y, dead = n.hp <= 0, open = n.open > 0;
     g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(x, y, 40, 12, 0, 0, 7); g.fill();
     flashDraw(() => {
-      const st = n.st === 'walk' ? Math.sin(n.t * 3) * 3 : 0, kneel = dead ? 16 : 0;
+      const st = n.st === 'walk' || (S4.ev && S4.ev.st === 'walk') ? Math.sin(n.t * 6) * 3 : 0, kneel = dead ? (S4.kneel != null ? S4.kneel : 16) : 0;
       g.fillStyle = '#3a3e4a'; g.fillRect(x - 26 + st, y - 30 + kneel, 16, 30 - kneel); g.fillRect(x + 10 - st, y - 30 + kneel, 16, 30 - kneel);
       g.fillStyle = '#6a6070'; g.fillRect(x - 36, y - 96 + kneel, 72, 68); g.fillStyle = '#8a7a84'; g.fillRect(x - 36, y - 96 + kneel, 72, 6); g.fillStyle = '#a8752e'; for (let k = 0; k < 5; k++) g.fillRect(x - 30 + k * 14, y - 40 + kneel, 6, 4);
       // 胸：開くと赤く光る炉心
       g.fillStyle = '#1a1018'; g.fillRect(x - 14, y - 78 + kneel, 28, 24); if (open) { g.fillStyle = (time * 10 | 0) % 2 ? '#ff7a3c' : '#ffd27a'; g.fillRect(x - 11, y - 75 + kneel, 22, 18); } else { g.fillStyle = '#5a5060'; g.fillRect(x - 14, y - 78 + kneel, 28, 24); g.fillStyle = '#3a3440'; g.fillRect(x - 1, y - 78 + kneel, 2, 24); }
-      // 頭：大きな一つ目（直すと暖かい色になる）
-      g.fillStyle = '#4a4458'; g.fillRect(x - 18, y - 118 + kneel, 36, 24); g.fillStyle = S4.fixed ? '#ffd27a' : dead ? '#3a2020' : '#ff3a3a'; g.beginPath(); g.arc(x, y - 106 + kneel, 6, 0, 7); g.fill();
+      if (dead && !S4.fixed && !(S4.ev && S4.ev.st === 'pull')) { const px = x, py = y - 66 + kneel; g.fillStyle = '#1a1018'; g.fillRect(px - 12, py - 10, 24, 20); g.fillStyle = (time * 6 | 0) % 2 ? '#ff2a4a' : '#a01a3a'; g.beginPath(); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + time * 2, rr = k % 2 ? 6 : 9; g.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+      // 頭：大きな一つ目（正気に戻ると暖かい色になる）
+      g.fillStyle = '#4a4458'; g.fillRect(x - 18, y - 118 + kneel, 36, 24); g.fillStyle = S4.fixed ? (S4.ev && S4.ev.st === 'rest' ? `rgba(255,210,122,${.4 + .2 * Math.sin(time * 1.5)})` : '#ffd27a') : dead ? '#3a2020' : '#ff3a3a'; g.beginPath(); g.arc(x, y - 106 + kneel, 6, 0, 7); g.fill();
       // 腕
-      const arm = n.st === 'fist' ? -20 : n.st === 'stomp' && n.t < .8 ? -26 : 0;
-      for (const s of [-1, 1]) { g.fillStyle = '#5a5464'; g.fillRect(x + s * 44 - 9, y - 92 + arm + kneel, 18, 46); g.fillStyle = '#3a3440'; g.fillRect(x + s * 44 - 11, y - 50 + arm + kneel, 22, 14); }
+      const arm = S4.arm != null ? S4.arm : n.st === 'fist' ? -20 : n.st === 'stomp' && n.t < .8 ? -26 : 0;
+      for (const s of [-1, 1]) { const armS = arm + (S4.waveT > 0 && s === 1 ? -40 + Math.sin(time * 10) * 8 : 0); g.fillStyle = '#5a5464'; g.fillRect(x + s * 44 - 9, y - 92 + armS + kneel, 18, 46); g.fillStyle = '#3a3440'; g.fillRect(x + s * 44 - 11, y - 50 + armS + kneel, 22, 14); }
     }, n.flash > 0);
     if (n.st === 'sleep') { g.fillStyle = 'rgba(255,58,58,.3)'; g.beginPath(); g.arc(x, y - 106, 10 + Math.sin(time * 2) * 2, 0, 7); g.fill(); }
   },
@@ -181,7 +186,7 @@ function stage4Hooks() {
     L.push({ p: P(61.5, 27.2), act: () => { S4.cp = [60.5, 27.6]; workbench(); }, bench: true });
     L.push({ p: P(41.5, 20.2), act: () => { S4.cp = [40.5, 20.6]; workbench(); }, bench: true });
     L.push({ p: P(49.5, 27.3), act: toggleBelts });
-    const c = enemies.find(e => e.kind === 'colossus'); if (c && S4.bossDead && !S4.fixed && S4.deadT > 1.5) L.push({ p: [c.x, c.y + 10], act: fixColossus });
+    const c = enemies.find(e => e.kind === 'colossus'); if (c && S4.bossDead && !S4.fixed && !S4.ev && S4.deadT > 1.5) L.push({ p: [c.x, c.y + 10], act: fixColossus });
   };
   HOOK.birdTargets = () => S4.leverCd > 0 ? [] : [{ x: 49.5 * TS, y: 26.4 * TS, act: toggleBelts }];
   HOOK.lights = L => { for (const v of VENTS) if (ventState(v) === 'fire') L.push({ x: (v.x + 1) * TS, y: 10 * TS, r: 160 }); for (const s of saws) L.push({ x: s.x, y: s.y, r: 20 }); const c = enemies.find(e => e.kind === 'colossus'); if (c) L.push({ x: c.x, y: c.y - 80, r: 140 }); };
@@ -207,14 +212,28 @@ function stage4Hooks() {
     // 丸鋸：飛んで、持ち主へ戻る
     for (let i = saws.length - 1; i >= 0; i--) { const s = saws[i], o = s.owner; if (!s.back) { s.x += Math.cos(s.a) * 260 * dt; s.y += Math.sin(s.a) * 260 * dt; s.out += 260 * dt; if (s.out > 230 || blocksSight(s.x / TS | 0, (s.y + 14) / TS | 0)) s.back = true; } else { const ex = o.x - s.x, ey = o.y - 22 - s.y, e = Math.hypot(ex, ey); if (e < 16 || o.hp <= 0) { saws.splice(i, 1); continue; } s.x += ex / e * 300 * dt; s.y += ey / e * 300 * dt; } if (Math.hypot(girl.x - s.x, girl.y - 16 - s.y) < 13) hurtGirl(1, s.x, s.y); }
     // 大工作機を倒したら、直す。直すと、上への階段が見える
-    if (S4.bossDead) { S4.deadT += dt; }
+    if (S4.bossDead) { S4.deadT += dt; colossusEvent(dt); }
     if (S4.stairs && Math.abs(girl.x - 9.5 * TS) < 14 && Math.abs(girl.y - 12.8 * TS) < 14) { mode = 'next'; fade = 0; }
   };
 }
+// 胸の赤い歯車（暴走のもと）を引き抜く → 歯車が砕け、大工作機が正気に戻る
 function fixColossus() {
-  S4.fixed = true; SFX.craft(); for (let k = 0; k < 40; k++) burst(girl.x, girl.y - 40, k % 2 ? '#ffd27a' : '#9fe08a', 1);
-  for (let k = 0; k < 5; k++) tone(392 * [1, 1.25, 1.5, 2, 1.5][k], 392, .8, 'triangle', .06, k * .35);
-  setTimeout(() => { S4.stairs = true; MAP[12][9] = 'U'; dirty = true; SFX.gate(); }, 1800);
+  const c = enemies.find(e => e.kind === 'colossus'); if (!c || S4.ev) return;
+  S4.ev = { st: 'pull', t: 0 }; S4.core = { x: c.x, y: c.y - 50, vx: (girl.x - c.x) * 1.2, vy: -160 }; SFX.clank(); tone(200, 900, .5, 'sawtooth', .05);
+}
+function colossusEvent(dt) {
+  const e = S4.ev, c = enemies.find(q => q.kind === 'colossus'); if (!e || !c) return; e.t += dt; c.t = (c.t || 0) + dt;
+  const to = (tx, ty, sp) => { const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy); if (d < 3) return true; c.x += dx / d * Math.min(d, sp * dt); c.y += dy / d * Math.min(d, sp * dt); if (Math.random() < dt * 3) { shake = Math.max(shake, 2); SFX.stomp && SFX.stomp(); } return false; };
+  if (e.st === 'pull') { const k = S4.core; if (k) { k.vy += 400 * dt; k.x += k.vx * dt; k.y += k.vy * dt; }
+    if (e.t > .8) { if (k) for (let q = 0; q < 30; q++) sparks(k.x, k.y, q % 2 ? '#ff2a4a' : '#ffd27a', 1); S4.core = null; S4.fixed = true; SFX.boom(); shake = 6; for (let q = 0; q < 5; q++) tone(392 * [1, 1.25, 1.5, 2, 1.5][q], 392, .8, 'triangle', .05, .3 + q * .3); e.st = 'rise'; e.t = 0; } }
+  else if (e.st === 'rise') { S4.kneel = 16 * Math.max(0, 1 - e.t / 1.5); if (Math.random() < dt * 8) steam(c.x + (Math.random() - .5) * 60, c.y - 40); if (e.t > 1.8) { e.st = 'walk'; e.t = 0; S4.kneel = 0; } }
+  else if (e.st === 'walk') { if (to(9.5 * TS, 14.4 * TS, 55) || e.t > 8) { e.st = 'smash'; e.t = 0; } }
+  else if (e.st === 'smash') { S4.arm = e.t < .7 ? -34 * Math.min(1, e.t / .4) : 6;
+    if (e.t > .7 && !e.did) { e.did = 1; SFX.slam(); shake = 14; for (let q = 0; q < 40; q++) parts.push({ x: 9.5 * TS + (Math.random() - .5) * 70, y: 12.6 * TS, vx: (Math.random() - .5) * 160, vy: -60 - Math.random() * 120, life: 1, col: q % 3 ? 'rgba(120,120,130,.8)' : 'rgba(180,150,110,.8)', g: 300 }); S4.stairs = true; MAP[12][9] = 'U'; dirty = true; later(.4, () => SFX.gate()); }
+    if (e.t > 1.6) { e.st = 'aside'; e.t = 0; S4.arm = null; } }
+  else if (e.st === 'aside') { if (to(13 * TS, 15.6 * TS, 55) || e.t > 6) { e.st = 'wave'; e.t = 0; S4.waveT = 2.4; tone(500, 700, .3, 'triangle', .05); tone(600, 800, .3, 'triangle', .05, .35); } }
+  else if (e.st === 'wave') { S4.waveT -= dt; if (S4.waveT <= 0) { e.st = 'rest'; e.t = 0; S4.waveT = 0; } }
+  else if (e.st === 'rest') { S4.kneel = 16 * Math.min(1, e.t / 1.5); if (e.t > 1.5) e.st = 'done'; }
 }
 
 window.startStage4 = function () {

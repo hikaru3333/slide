@@ -7,7 +7,11 @@
 
 // ================= 武器のカタログ =================
 // g：元にする絵　tier：1木 2鉄 3鋼 4金（5以降は今後の面で使う。docs/アイデア在庫.md）
-const TIER_TINT = { 1: null, 2: ['#b8c0d0', .35], 3: ['#8fc0ff', .42], 4: ['#ffd27a', .5], 5: ['#d0a0ff', .5] };
+const TIER_TINT = { 1: null, 2: ['#b8c0d0', .18], 3: ['#8fc0ff', .22], 4: ['#ffd27a', .26], 5: ['#ffffff', .3] };
+// 段階6から上（面が進むと出てくる）：暁・星・月・紅・翠・蒼・紫・金剛・虹 …
+const TIER_HI = ['#ff9a6a', '#7fe6ff', '#d8c8ff', '#ff5a7a', '#7fe08a', '#4a8aff', '#c060ff', '#e8f8ff', '#ffd040', '#ff80c0', '#80fff0', '#ffffff'];
+const TIER_COL = ['', '#a07850', '#c8d0e0', '#5fa8ff', '#ffc23a', '#f4f0ff', ...TIER_HI];
+TIER_HI.forEach((c, i) => { TIER_TINT[6 + i] = [c, .32]; });
 const WEAPONS = {
   // 近接。reach：体の中心から届く距離（前と横と少し後ろまで）
   wrench: { g: 'wrench', tier: 1, t: 'melee', dmg: 3, reach: 24, cd: .42 },
@@ -32,6 +36,14 @@ const WEAPONS = {
   hammer3: { g: 'hammer', tier: 4, t: 'melee', dmg: 100, reach: 48, cd: 1.1, arc: 0, quake: 50 },
   mstar: { g: 'mstar', tier: 3, t: 'melee', dmg: 40, reach: 74, cd: 1.45, arc: -1.01, lash: 1 },
   mstar2: { g: 'mstar', tier: 4, t: 'melee', dmg: 80, reach: 80, cd: 1.4, arc: -1.01, lash: 1 },
+  // 段階5「白銀」（6面から）
+  dagger4: { g: 'dagger', tier: 5, t: 'melee', dmg: 26, reach: 28, cd: .13 },
+  sword4: { g: 'sword', tier: 5, t: 'melee', dmg: 72, reach: 40, cd: .48 },
+  spear4: { g: 'spear', tier: 5, t: 'melee', dmg: 98, reach: 62, cd: .76 },
+  whip4: { g: 'whip', tier: 5, t: 'melee', dmg: 31, reach: 84, cd: .24, arc: .45, lash: 1 },
+  axe4: { g: 'axe', tier: 5, t: 'melee', dmg: 90, reach: 48, cd: .55, arc: -.15 },
+  hammer4: { g: 'hammer', tier: 5, t: 'melee', dmg: 180, reach: 50, cd: 1.05, arc: 0, quake: 56 },
+  mstar3: { g: 'mstar', tier: 5, t: 'melee', dmg: 145, reach: 86, cd: 1.35, arc: -1.01, lash: 1 },
   // 遠距離。cost は per 発ぶんの代金
   crossbow: { g: 'crossbow', tier: 1, t: 'gun', dmg: 3, cd: .5, cost: { nail: 1 }, per: 3 },
   crossbow2: { g: 'crossbow', tier: 2, t: 'gun', dmg: 8, cd: .45, cost: { nail: 1 }, per: 2 },
@@ -53,17 +65,39 @@ const WEAPONS = {
   twinbow3: { g: 'twinbow', tier: 4, t: 'gun', dmg: 21, cd: .42, cost: { nail: 1 }, per: 1, twin: 2 },
   bombgun: { g: 'bombgun', tier: 3, t: 'gun', dmg: 18, cd: .75, cost: { powder: 1 }, per: 2, R: 46 },
   bombgun2: { g: 'bombgun', tier: 4, t: 'gun', dmg: 34, cd: .7, cost: { powder: 1 }, per: 2, R: 56 },
+  crossbow4: { g: 'crossbow', tier: 5, t: 'gun', dmg: 40, cd: .34, cost: { nail: 1, gear: 1 }, per: 2 },
+  twinbow4: { g: 'twinbow', tier: 5, t: 'gun', dmg: 38, cd: .4, cost: { nail: 1, gear: 1 }, per: 2, twin: 2 },
+  blunder3: { g: 'blunder', tier: 5, t: 'gun', dmg: 19, cd: .8, cost: { nail: 1, powder: 1 }, per: 2, pellets: 7 },
+  beam3: { g: 'beam', tier: 5, t: 'gun', dmg: 47, cd: .4, cost: { gear: 1 }, per: 2, pierce: 4 },
+  laser3: { g: 'laser', tier: 5, t: 'gun', dmg: 95, cd: .9, cost: { gear: 2, nail: 1 }, per: 1 },
+  flamer4: { g: 'flamer', tier: 5, t: 'gun', dmg: 11, cd: .1, cost: { wood: 1 }, per: 16 },
+  bombgun3: { g: 'bombgun', tier: 5, t: 'gun', dmg: 62, cd: .65, cost: { powder: 1 }, per: 2, R: 64 },
 };
+// 段階6〜17：各系統の一番上の武器をもとに、1段ごとに威力1.3倍（届く距離と速さも少しずつ伸びる）。名前は「系統_段階」
+const TIER_TOP = 17;
+(() => {
+  const top = {}; for (const [id, W] of Object.entries(WEAPONS)) if (id !== 'wrench' && (!top[W.g] || WEAPONS[top[W.g]].tier < W.tier)) top[W.g] = id;
+  for (const [gname, id] of Object.entries(top)) { const B = WEAPONS[id]; for (let T = B.tier + 1; T <= TIER_TOP; T++) { const k = T - B.tier, W = Object.assign({}, B, { tier: T, dmg: +(B.dmg * Math.pow(1.3, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); if (B.R) W.R = Math.round(B.R * (1 + .02 * k)); if (B.quake) W.quake = Math.round(B.quake * (1 + .02 * k)); if (B.pierce) W.pierce = B.pierce + (k / 3 | 0); WEAPONS[gname + '_' + T] = W; } }
+})();
+// 面ごとに出る武器の段階：1〜3面は面+1まで、そこからは2面ごとに1段ずつ上がる（4,5面→4、6,7面→5、8,9面→6、10,11面→7 …）
+const tierMax = st => st <= 3 ? st + 1 : 4 + Math.floor((st - 4) / 2);
+// 届く距離のめやす（装備画面の棒グラフ用）
+const RANGE_G = { crossbow: 360, twinbow: 360, blunder: 130, beam: 380, laser: 380, bomb: 115, flamer: 90, bombgun: 230 };
+const wRange = W => W.t === 'melee' ? W.reach : RANGE_G[W.g] || 200;
 // ================= エンチャントカード { t, lv } =================
 // multi：連射 +lv回（同系統は掛け算）　para：平行に ×(lv+1)　fan：扇に ×(lv+1)
 // blast：着弾の爆風　ghost：壁抜け（Lv2は敵も貫く）　fire：通った跡が燃える
 // shock：電撃（追加ダメージ・しびれ・隣へ連鎖）　ice：氷結（追加ダメージ・鈍る・4回で凍る）
-// homing：追尾　knock：当てた敵を大きく弾き飛ばす（ボスは少しだけ）　inf：素材を使わない（ボスだけが落とす）
-const CARD_T = ['multi', 'para', 'fan', 'blast', 'ghost', 'fire', 'shock', 'ice', 'homing', 'knock', 'inf'];
-const CARD_COL = { multi: '#ffd27a', para: '#9fe08a', fan: '#9fd8ec', blast: '#ff8a5a', ghost: '#c8a0ff', fire: '#ff6a3d', shock: '#fff06a', ice: '#a8e8ff', homing: '#ff9ad8', knock: '#e0b880', inf: '#ffe8a0' };
-const CARD_MAX = { multi: 4, para: 4, fan: 4, blast: 4, ghost: 2, fire: 4, shock: 4, ice: 4, homing: 3, knock: 3, inf: 1 };
-const FAM_T = ['bird', 'bat', 'beetle', 'wyvern'];
-const FAM_CD = { bird: 4, bat: 2.4, beetle: 3, wyvern: 3.5 };
+// vamp：当てるたびに体力が少しずつ戻る（ボスのまれな落とし物）　homing：追尾　knock：当てた敵を大きく弾き飛ばす（ボスは少しだけ）　inf：素材を使わない（ボスだけが落とす）
+const CARD_T = ['multi', 'para', 'fan', 'blast', 'ghost', 'fire', 'shock', 'ice', 'homing', 'knock', 'vamp', 'inf'];
+const RARE_CARDS = ['vamp', 'inf']; // ボスだけが落とす
+const CARD_COL = { multi: '#ffd27a', para: '#9fe08a', fan: '#9fd8ec', blast: '#ff8a5a', ghost: '#c8a0ff', fire: '#ff6a3d', shock: '#fff06a', ice: '#a8e8ff', homing: '#ff9ad8', knock: '#e0b880', vamp: '#ff6a8a', inf: '#ffe8a0' };
+// 数が増えるカード（連射・並列・扇）は4まで。威力が増えるカードは面が進むと8まで出る
+const CARD_MAX = { multi: 4, para: 4, fan: 4, blast: 8, ghost: 2, fire: 8, shock: 8, ice: 8, homing: 5, knock: 5, vamp: 3, inf: 1 };
+// 面ごとに出るカードの強さ：1〜3面は面と同じ、そこからは2面ごとに1つ上がる（ボスは+1）
+const cardTop = st => st <= 3 ? st : 3 + Math.floor((st - 3) / 2);
+const FAM_T = ['bird', 'bat', 'beetle', 'wyvern', 'weaver'];
+const FAM_CD = { bird: 4, bat: 2.4, beetle: 3, wyvern: 3.5, weaver: 3 };
 const MATS = ['gear', 'nail', 'wood', 'powder', 'goldgear', 'core'];
 const BIGK = ['boss', 'pboss', 'valve', 'tboss', 'cboss'];
 const isBig = n => BIGK.includes(n.kind) || (FOES[n.kind] && (FOES[n.kind].mid || FOES[n.kind].boss));
@@ -84,7 +118,7 @@ const owns = id => S.inv.w.some(w => w.id === id);
 const cardKey = c => c.t + ':' + c.lv;
 // 武器にかかっているカードをまとめる（同系統は掛け算）
 function fx(w) {
-  const r = { vol: 1, para: 1, fan: 1, blast: 0, ghost: 0, fire: 0, shock: 0, ice: 0, homing: 0, knock: 0, inf: false };
+  const r = { vol: 1, para: 1, fan: 1, blast: 0, ghost: 0, fire: 0, shock: 0, ice: 0, homing: 0, knock: 0, vamp: 0, inf: false };
   if (w) for (const c of w.ench) if (c) { if (c.t === 'multi') r.vol *= 1 + c.lv; else if (c.t === 'para') r.para *= c.lv + 1; else if (c.t === 'fan') r.fan *= c.lv + 1; else if (c.t === 'inf') r.inf = true; else r[c.t] += c.lv; }
   return r;
 }
@@ -100,14 +134,14 @@ function addFam(t, quiet) { if (!S.inv.fams.includes(t)) S.inv.fams.push(t); if 
 function notify(kind) { S.notes.push({ icon: kind, t: 0 }); SFX.craft(); burst(girl.x, girl.y - 30, '#ffd27a', 24); }
 // 面が進むほど、強いレベルのカードが出る。ボスは強いカードと無限カードを落とす
 function rollCard(boss, infP = .25) {
-  const pool = CARD_T.filter(t => t !== 'inf'); let t = pool[Math.random() * pool.length | 0];
+  const pool = CARD_T.filter(t => !RARE_CARDS.includes(t)); let t = pool[Math.random() * pool.length | 0];
   if (boss && Math.random() < infP) t = 'inf';
-  const top = Math.min(CARD_MAX[t], boss ? STAGE + 1 : STAGE), low = Math.max(1, top - 1);
+  const top = Math.min(CARD_MAX[t], cardTop(STAGE) + (boss ? 1 : 0)), low = Math.max(1, top - 1);
   const lv = Math.min(CARD_MAX[t], low + (Math.random() < .4 ? 1 : 0));
   return 'c:' + t + ':' + Math.min(lv, top);
 }
 function rollWeapon() {
-  const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].tier <= STAGE + 1 && WEAPONS[id].tier >= STAGE - 1 && id !== 'wrench');
+  const hi = tierMax(STAGE), ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1 && id !== 'wrench');
   return 'w:' + ids[Math.random() * ids.length | 0];
 }
 
@@ -132,19 +166,44 @@ function glyph(c, name, x, y, s = 1) {
     case 'g:twinbow': { const i = ATLAS.icons2.indexOf('crossbow'); c.globalAlpha = .75; c.drawImage(IMG.icons2, (i % 8) * 16, (i / 8 | 0) * 16, 16, 16, 2, -2, 14, 14); c.globalAlpha = 1; c.drawImage(IMG.icons2, (i % 8) * 16, (i / 8 | 0) * 16, 16, 16, -1, 3, 14, 14); break; }
     case 'g:bombgun': R(1, 8, 5, 4, '#6a4428'); R(5, 6, 8, 5, '#3a3e4a'); R(5, 6, 8, 1, '#6a7080'); R(12, 5, 3, 7, '#2a2e38'); R(6, 11, 2, 3, '#4a3020'); c.fillStyle = '#1a1a22'; c.beginPath(); c.arc(14, 3, 2.5, 0, 7); c.fill(); R(15, 0, 1, 2, '#ffb060'); break;
     case 'key': c.drawImage(IMG.icons, 16, 0, 16, 16, 0, 0, 16, 16); break;
+    case 'ckey': // 城の中へ通じる大きな鍵（金の輪に赤い石）
+      c.strokeStyle = '#ffd27a'; c.lineWidth = 2; c.beginPath(); c.arc(5, 5, 3.5, 0, 7); c.stroke(); R(4, 4, 2, 2, '#e02a4a'); L(7.5, 7.5, 14, 14, '#ffd27a', 2); R(11, 12, 3, 2, '#ffd27a'); R(9, 10, 2, 3, '#ffd27a'); R(1, 1, 1, 1, '#ffffff'); break;
     case 'boot': R(5, 2, 5, 9, '#7c5232'); R(5, 10, 9, 4, '#7c5232'); R(4, 13, 11, 2, '#3a2414'); R(6, 4, 3, 1, '#a8752e'); L(1, 6, 4, 6, '#ffe29a', 1); L(0, 9, 3, 9, '#ffe29a', 1); break;
     case 'f:bat': c.fillStyle = '#3a3448'; c.beginPath(); c.moveTo(8, 6); c.lineTo(1, 3); c.lineTo(3, 9); c.lineTo(5, 8); c.lineTo(8, 12); c.lineTo(11, 8); c.lineTo(13, 9); c.lineTo(15, 3); c.closePath(); c.fill(); R(6, 6, 4, 4, '#5a5068'); R(6, 7, 1, 1, '#ff5a4a'); R(9, 7, 1, 1, '#ff5a4a'); break;
     case 'f:beetle': c.fillStyle = '#3e5a2e'; c.beginPath(); c.ellipse(8, 9, 6, 5, 0, 0, 7); c.fill(); L(8, 4, 8, 14, '#1e2e16', 1); R(6, 2, 4, 3, '#2a3a20'); R(7, 0, 2, 2, '#a8752e'); R(4, 7, 2, 1, '#8ab06a'); break;
     case 'f:wyvern': c.fillStyle = '#a83a2a'; c.beginPath(); c.moveTo(3, 4); c.lineTo(8, 8); c.lineTo(13, 4); c.lineTo(11, 11); c.lineTo(8, 13); c.lineTo(5, 11); c.closePath(); c.fill(); R(7, 5, 3, 4, '#c85a3a'); R(9, 3, 3, 3, '#c85a3a'); R(11, 4, 1, 1, '#ffe29a'); R(12, 6, 3, 1, '#ff9a4d'); break;
     case 'f:bird': c.drawImage(IMG.bird, 0, 0, 16, 16, 0, 0, 16, 16); break;
+    case 'f:weaver': L(8, 0, 8, 5, 'rgba(240,240,255,.8)', 1); c.fillStyle = '#5a4a6a'; c.beginPath(); c.ellipse(8, 10, 4, 4, 0, 0, 7); c.fill(); c.beginPath(); c.arc(8, 6, 2.5, 0, 7); c.fill(); for (const s2 of [-1, 1]) for (let k = 0; k < 3; k++) L(8 + s2 * 3, 8 + k * 2, 8 + s2 * 7, 6 + k * 4, '#8a7aa0', 1); R(7, 5, 1, 1, '#ffd27a'); R(9, 5, 1, 1, '#ffd27a'); break;
     default:
-      if (name.startsWith('c:')) { const [, t, lv] = name.split(':'); drawCard(c, { t, lv: +lv || 1 }, 2, 0, .5); break; }
+      if (name.startsWith('c:')) { const [, t, lv] = name.split(':'); cardMini(c, t, +lv || 1); break; }
+      if (name === 'card') { R(2, 0, 12, 16, '#efe6d2'); R(3, 1, 10, 14, '#6a5a8a'); R(4, 2, 8, 12, '#2a2240'); c.fillStyle = '#ffd27a'; c.font = 'bold 10px serif'; c.textAlign = 'center'; c.fillText('?', 8, 12); c.textAlign = 'start'; break; }
       if (name.startsWith('w:')) { c.restore(); return glyph(c, name.slice(2), x, y, s); }
       { const i = ATLAS.icons2.indexOf(name); if (i >= 0) c.drawImage(IMG.icons2, (i % 8) * 16, (i / 8 | 0) * 16, 16, 16, 0, 0, 16, 16); }
   }
   c.restore();
 }
-// 武器の絵：元の絵に段階の色をかけ、右下に段階の点を打つ（作ったら覚えておく）
+// 小さいカード（16×16）：落ちているとき・通知に使う。色の札に、太い記号ひとつ
+function cardMini(c, t, lv) {
+  const col = CARD_COL[t] || '#efe6d2', R = (x, y, w, h, cl) => { c.fillStyle = cl; c.fillRect(x, y, w, h); }, L = (x0, y0, x1, y1, cl, w) => { c.strokeStyle = cl; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  R(1, 0, 14, 16, RARE_CARDS.includes(t) ? '#ffd27a' : '#efe6d2'); R(2, 1, 12, 14, col); const D = '#1a1520';
+  const ar = (x, y, a, len) => { c.save(); c.translate(x, y); c.rotate(a); R(-len / 2, -1, len, 2, D); c.fillStyle = D; c.beginPath(); c.moveTo(len / 2 + 2, 0); c.lineTo(len / 2 - 1, -3); c.lineTo(len / 2 - 1, 3); c.closePath(); c.fill(); c.restore(); };
+  switch (t) {
+    case 'multi': for (let k = 0; k < 3; k++) { c.fillStyle = D; c.beginPath(); c.moveTo(3 + k * 3.5, 4); c.lineTo(7 + k * 3.5, 8); c.lineTo(3 + k * 3.5, 12); c.lineTo(5 + k * 3.5, 8); c.closePath(); c.fill(); } break;
+    case 'para': for (let k = 0; k < 3; k++) ar(7, 4 + k * 4, 0, 7); break;
+    case 'fan': for (let k = -1; k <= 1; k++) ar(8, 9, -Math.PI / 2 + k * .6, 7); break;
+    case 'blast': c.fillStyle = D; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? 2.5 : 6; c.lineTo(8 + Math.cos(a) * rr, 8 + Math.sin(a) * rr); } c.closePath(); c.fill(); break;
+    case 'ghost': R(7, 2, 3, 12, '#6a5a4a'); c.globalAlpha = .6; ar(8, 8, 0, 10); c.globalAlpha = 1; break;
+    case 'fire': c.fillStyle = D; c.beginPath(); c.moveTo(8, 2); c.quadraticCurveTo(13, 8, 11, 12); c.quadraticCurveTo(8, 15, 5, 12); c.quadraticCurveTo(4, 8, 8, 2); c.fill(); R(7, 9, 2, 3, col); break;
+    case 'shock': c.fillStyle = D; c.beginPath(); c.moveTo(10, 1); c.lineTo(4, 9); c.lineTo(8, 9); c.lineTo(6, 15); c.lineTo(12, 7); c.lineTo(8, 7); c.closePath(); c.fill(); break;
+    case 'ice': for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; L(8 - Math.cos(a) * 6, 8 - Math.sin(a) * 6, 8 + Math.cos(a) * 6, 8 + Math.sin(a) * 6, D, 2); } break;
+    case 'homing': c.strokeStyle = D; c.lineWidth = 2; c.beginPath(); c.moveTo(3, 13); c.quadraticCurveTo(3, 4, 11, 5); c.stroke(); ar(11, 5, .2, 2); c.beginPath(); c.arc(12, 11, 2, 0, 7); c.stroke(); break;
+    case 'knock': R(9, 4, 5, 8, D); ar(5, 8, 0, 5); R(14, 5, 1, 1, D); R(14, 9, 1, 1, D); break;
+    case 'vamp': c.fillStyle = '#c8203a'; c.beginPath(); c.moveTo(8, 13); c.bezierCurveTo(1, 8, 3, 3, 6, 4); c.bezierCurveTo(7, 4, 8, 5, 8, 6); c.bezierCurveTo(8, 5, 9, 4, 10, 4); c.bezierCurveTo(13, 3, 15, 8, 8, 13); c.fill(); R(5, 6, 1, 1, '#ffd0da'); break;
+    case 'inf': c.strokeStyle = D; c.lineWidth = 2; c.beginPath(); c.ellipse(5.5, 8, 3, 2.5, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(10.5, 8, 3, 2.5, 0, 0, 7); c.stroke(); break;
+  }
+  if (t !== 'inf') { const n = t === 'para' || t === 'fan' ? lv + 1 : lv; for (let k = 0; k < Math.min(5, n); k++) R(3 + k * 2.5, 13, 2, 2, k < n - 5 ? '#ffc23a' : '#ffffff'); }
+}
+// 武器の絵：元の絵に、段階の色の縁取りと右下の段階の点（作ったら覚えておく）
 const WICON = {};
 function wIcon(id) {
   if (WICON[id]) return WICON[id];
@@ -152,14 +211,22 @@ function wIcon(id) {
   if (['wrench', 'crossbow', 'bomb'].includes(W.g)) { const i = ATLAS.icons2.indexOf(W.g === 'bomb' && W.tier >= 3 ? 'bigbomb' : W.g); c.drawImage(IMG.icons2, (i % 8) * 16, (i / 8 | 0) * 16, 16, 16, 0, 0, 16, 16); }
   else glyph(c, 'g:' + W.g, 0, 0);
   const tt = TIER_TINT[W.tier]; if (tt) { c.globalCompositeOperation = 'source-atop'; c.globalAlpha = tt[1]; c.fillStyle = tt[0]; c.fillRect(0, 0, 16, 16); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
-  c.fillStyle = ['', '#a07850', '#c8d0e0', '#8fc0ff', '#ffd27a', '#d0a0ff'][W.tier]; for (let k = 0; k < W.tier; k++) c.fillRect(15 - k * 3 - 2, 14, 2, 2);
+  // 段階の色で1ドットの縁取り（鉄から上）。金・白銀は少し光らせる
+  if (W.tier >= 2) { const o = document.createElement('canvas'); o.width = o.height = 16; const oc = o.getContext('2d'); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) oc.drawImage(cv2, dx, dy); oc.globalCompositeOperation = 'source-in'; oc.fillStyle = TIER_COL[W.tier]; oc.fillRect(0, 0, 16, 16); oc.globalCompositeOperation = 'destination-out'; oc.drawImage(cv2, 0, 0); c.drawImage(o, 0, 0); }
+  if (W.tier >= 4) { c.fillStyle = '#ffffff'; c.fillRect(2, 2, 1, 1); c.fillRect(1, 3, 1, 1); c.fillRect(3, 3, 1, 1); c.fillRect(2, 4, 1, 1); }
+  c.fillStyle = TIER_COL[W.tier] || '#a07850';
+  if (W.tier <= 5) for (let k = 0; k < W.tier; k++) c.fillRect(15 - k * 3 - 2, 14, 2, 2);
+  else { // 段階6から上：右上に段階の色の星、下の点は（段階−5）個を明るく
+    c.fillRect(13, 0, 1, 5); c.fillRect(11, 2, 5, 1); c.fillStyle = '#ffffff'; c.fillRect(13, 2, 1, 1);
+    for (let k = 0; k < 5; k++) { c.fillStyle = k < W.tier - 5 ? TIER_COL[W.tier] : 'rgba(255,255,255,.35)'; c.fillRect(15 - k * 3 - 2, 14, 2, 2); }
+    if (W.tier > 10) { c.fillStyle = TIER_COL[W.tier]; c.fillRect(0, 0, 2, 1); c.fillRect(0, 0, 1, 2); } }
   return (WICON[id] = cv2);
 }
 // エンチャントカード：24×32。何が起きるかが絵で分かるように。右上にレベル
 function drawCard(c, card, x, y, s = 1) {
   const t = card.t, lv = card.lv || 1, col = CARD_COL[t];
   c.save(); c.translate(x, y); c.scale(s, s);
-  c.fillStyle = t === 'inf' ? '#ffd27a' : '#efe6d2'; c.fillRect(0, 0, 24, 32); c.fillStyle = col; c.fillRect(2, 2, 20, 28); c.fillStyle = '#1a1520'; c.fillRect(3, 3, 18, 26);
+  c.fillStyle = RARE_CARDS.includes(t) ? '#ffd27a' : '#efe6d2'; c.fillRect(0, 0, 24, 32); c.fillStyle = col; c.fillRect(2, 2, 20, 28); c.fillStyle = '#1a1520'; c.fillRect(3, 3, 18, 26);
   const arrow = (ax, ay, a, cl = '#efe6d2', len = 8) => { c.save(); c.translate(ax, ay); c.rotate(a); c.fillStyle = cl; c.fillRect(-len / 2, -1, len, 2); c.beginPath(); c.moveTo(len / 2 + 3, 0); c.lineTo(len / 2 - 1, -3); c.lineTo(len / 2 - 1, 3); c.closePath(); c.fill(); c.restore(); };
   if (t === 'multi') { const n = Math.min(4, lv + 1); for (let k = 0; k < n; k++) arrow(5 + k * 4, 17, 0, col, 4); }
   if (t === 'para') { const n = Math.min(4, lv + 1); for (let k = 0; k < n; k++) arrow(12, 8 + k * (16 / Math.max(1, n - 1 || 1)) + (n === 1 ? 8 : 0), 0, col, 10); }
@@ -171,14 +238,15 @@ function drawCard(c, card, x, y, s = 1) {
   if (t === 'ice') { c.strokeStyle = col; c.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(12 - Math.cos(a) * 8, 16 - Math.sin(a) * 8); c.lineTo(12 + Math.cos(a) * 8, 16 + Math.sin(a) * 8); c.stroke(); } c.fillStyle = '#ffffff'; c.fillRect(11, 15, 2, 2); }
   if (t === 'homing') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(5, 25); c.quadraticCurveTo(6, 8, 16, 10); c.stroke(); arrow(16, 10, .15, col, 2); c.strokeStyle = '#efe6d2'; c.lineWidth = 1; c.beginPath(); c.arc(17, 20, 3, 0, 7); c.stroke(); }
   if (t === 'knock') { c.fillStyle = col; c.fillRect(13, 11, 7, 11); c.fillStyle = '#1a1520'; c.fillRect(15, 14, 1, 2); c.fillRect(18, 14, 1, 2); arrow(7, 16, 0, '#efe6d2', 6); c.fillStyle = col; for (let k = 0; k < Math.min(3, lv); k++) c.fillRect(21, 12 + k * 4, 2 + k, 1); c.fillRect(4, 26, 17, 1); }
+  if (t === 'vamp') { c.fillStyle = col; c.beginPath(); c.moveTo(12, 25); c.bezierCurveTo(2, 17, 4, 8, 9, 9); c.bezierCurveTo(11, 9, 12, 11, 12, 12); c.bezierCurveTo(12, 11, 13, 9, 15, 9); c.bezierCurveTo(20, 8, 22, 17, 12, 25); c.fill(); c.fillStyle = '#ffd0da'; c.fillRect(8, 12, 2, 2); arrow(19, 26, -Math.PI / 2, '#efe6d2', 5); arrow(5, 26, -Math.PI / 2, '#efe6d2', 5); }
   if (t === 'inf') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(8, 16, 4, 3, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(16, 16, 4, 3, 0, 0, 7); c.stroke(); }
   // レベル：右上の小さな札
-  if (t !== 'inf') { c.fillStyle = '#efe6d2'; c.fillRect(15, 0, 9, 8); const sym = t === 'multi' ? '+' : t === 'para' || t === 'fan' ? 'x' : ''; c.fillStyle = '#2a2230'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText(sym + (t === 'para' || t === 'fan' ? lv + 1 : lv), 19.5, 7); c.textAlign = 'start'; }
+  if (t !== 'inf') { c.fillStyle = t === 'vamp' ? '#ffd27a' : '#efe6d2'; c.fillRect(15, 0, 9, 8); const sym = t === 'multi' ? '+' : t === 'para' || t === 'fan' ? 'x' : ''; c.fillStyle = '#2a2230'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText(sym + (t === 'para' || t === 'fan' ? lv + 1 : lv), 19.5, 7); c.textAlign = 'start'; }
   c.restore();
 }
 const _icon = icon;
 icon = function (name, x, y, a = 1) {
-  if (WEAPONS[name] || /^[wcf]:/.test(name) || name === 'boot' || name === 'key') { g.globalAlpha = a; glyph(g, name.startsWith('w:') ? name.slice(2) : name, x, y); g.globalAlpha = 1; return; }
+  if (WEAPONS[name] || /^[wcf]:/.test(name) || name === 'boot' || name === 'key' || name === 'ckey') { g.globalAlpha = a; glyph(g, name.startsWith('w:') ? name.slice(2) : name, x, y); g.globalAlpha = 1; return; }
   _icon(name, x, y, a);
 };
 window.iconTo = (c, name, x, y, s) => glyph(c, name.startsWith('w:') ? name.slice(2) : name, x, y, s);
@@ -186,6 +254,11 @@ window.iconTo = (c, name, x, y, s) => glyph(c, name.startsWith('w:') ? name.slic
 // ================= 当たったときの属性 =================
 const zaps = [];
 function onHit(n, h, f, dmg) {
+  if (f.vamp && n.hp > -1e9) { // 回復：当てるたびに少しずつためて、たまったら体力1つ（間隔は0.7秒より短くならない）
+    girl.vampPool = (girl.vampPool || 0) + .1 * f.vamp; girl.vampT = girl.vampT || 0;
+    if (girl.vampPool >= 1 && time - girl.vampT > .7 && girl.hp < girl.maxHp) { girl.vampPool -= 1; girl.vampT = time; girl.hp = Math.min(girl.maxHp, girl.hp + 1); SFX.heal(); for (let k = 0; k < 8; k++) parts.push({ x: h.x, y: h.y, vx: (girl.x - h.x) * 2 + (Math.random() - .5) * 40, vy: (girl.y - 20 - h.y) * 2, life: .5, col: '#ff6a8a', g: 0 }); }
+    girl.vampPool = Math.min(girl.vampPool, 2);
+  }
   if (f.knock && n.hp > 0 && !n.frozen) { // ノックバック：少女から遠ざかる向きに弾く
     const ux = n.x - girl.x, uy = n.y - girl.y, d = Math.hypot(ux, uy) || 1, big = isBig(n), p = (big ? 18 : 150) * f.knock;
     n.vx = (n.vx || 0) + ux / d * p; n.vy = (n.vy || 0) + uy / d * p; const sp = Math.hypot(n.vx, n.vy), mx = big ? 60 : 520; if (sp > mx) { n.vx *= mx / sp; n.vy *= mx / sp; }
@@ -367,7 +440,7 @@ updateBolts = function (dt) {
       if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * b.blast, b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
-    if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0)) {
+    if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at(b.x / TS | 0, (b.y + 14) / TS | 0)))) {
       gone = true; if (b.kind === 'shell') explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, b.R, b.dmg, { f: b.f }); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
       const tx = b.x / TS | 0, ty = (b.y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty);
       if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * b.blast, b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
@@ -428,6 +501,8 @@ function famHit(n) {
   else if (t === 'beetle') { // 指定した敵へ強烈な体当たり
     damage(n, 18 * P, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, 6); hitStop = .05; SFX.slam(); for (let k = 0; k < 18; k++) sparks(h.x, h.y, k % 2 ? '#8ab06a' : '#e8eef8', 1);
     if (!big) n.stun = Math.max(n.stun || 0, .6);
+  } else if (t === 'weaver') { // 糸繰り蜘蛛：糸で縛る（雑魚は動けなくなり、大きな敵は鈍る）
+    damage(n, 4 * P, bird.x, bird.y, 'melee'); n.chill = Math.max(n.chill || 0, 4); if (!big) n.frozen = Math.max(n.frozen || 0, 2.5 * (1 + .1 * famLv(t))); for (let k = 0; k < 10; k++) parts.push({ x: h.x + (Math.random() - .5) * 30, y: h.y + (Math.random() - .5) * 30, vx: 0, vy: 0, life: .8, col: 'rgba(240,240,255,.8)', g: 0 }); tone(2400, 1800, .2, 'sine', .03);
   } else if (t === 'wyvern') { // 強い炎
     damage(n, 10 * P, bird.x, bird.y, 'fire'); for (let k = 0; k < 10; k++) flame(h.x + (Math.random() - .5) * 56, h.y + 12 + (Math.random() - .5) * 32, 2 + (STAGE >> 1)); noise(.5, .06, 900); tone(200, 90, .4, 'sawtooth', .05);
   }
@@ -446,11 +521,12 @@ function famPassive(dt) {
   if (!near) return;
   const P = famPow() * famMul(t), h = enemyHitbox(near), sp = famSpd(t);
   if (t === 'bat') { sonic(girl.x, girl.y - 16, R, 2 * P, .2); S.famT = 1.4 / sp; }
+  else if (t === 'weaver') { for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - girl.x, q.y - girl.y + 16) < 80) m.chill = Math.max(m.chill || 0, 1.5); } S.famT = 1.2 / sp; }
   else if (t === 'wyvern') { damage(near, 6.5 * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); S.famT = 2 / sp; }
   else S.famT = .5;
 }
 const _hurtGirl = hurtGirl;
-const DMGMUL = { 1: 1, 2: 1, 3: 1.5, 4: 2, 5: 2.5 };
+const DMGMUL = { 1: 1, 2: 1, 3: 1.5, 4: 2, 5: 2.5, 6: 2.5, 7: 2.75, 8: 3, 9: 3, 10: 3.25 };
 hurtGirl = function (amt, fx2, fy) {
   if (girl.inv > 0 || mode !== 'play') return _hurtGirl(amt, fx2, fy);
   if (S.eq.fam === 'beetle' && bird.st === 'shoulder' && S.inv.fams.includes('beetle') && Math.random() < .3) { // 甲虫が身代わりに受け止める
@@ -477,7 +553,7 @@ function setFam(t) {
 }
 
 // ================= 敵の強さは面ごとに上がる =================
-const HPMUL = { 1: 1, 2: 2, 3: 3.5, 4: 5.5, 5: 7.5 };
+const HPMUL = { 1: 1, 2: 2, 3: 3.5, 4: 5.5, 5: 7.5, 6: 9.5, 7: 11.5, 8: 13.5, 9: 15.5, 10: 18 };
 function scaleEnemy(n) {
   if (n.sc) return; n.sc = 1; if (isBig(n)) return;
   const m = HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5); n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
@@ -490,14 +566,14 @@ function lootMats(n, count, spread = 14) {
 }
 const LOOT = { rat: [3, .01, 0], war: [6, .06, .02], machine: [8, .15, .03], pump: [5, .05, .01], keeper: [6, .08, .03], valve: [3, 0, 0] };
 const BREAD = { mole: .2, pickman: .3, rat: .1, war: .25, machine: .4, pump: .2, keeper: .25, bat: .12, beetle: .15, wyvern: .2, spider: .1, brute: .35, golem: .3, sentry: .2 };
-const BOSS_W = { boss: 'w:crossbow2', pboss: 'w:dagger2', tboss: 'w:sword2', colossus: 'w:sword3', driller: 'w:mstar2' };
+const BOSS_W = { boss: 'w:crossbow2', pboss: 'w:dagger2', tboss: 'w:sword2', colossus: 'w:sword3', driller: 'w:mstar2', frostworks: 'w:crossbow_6', priest: 'w:sword_6', brewer: 'w:hammer_7', winch: 'w:mstar_7', marionette: 'w:laser_8', pierrot: 'w:laser_8' };
 const _defeat = defeat;
 defeat = function (n) {
   _defeat(n);
   if (Math.random() < (BREAD[n.kind] || 0)) drop('bread', n.x - 6, n.y + 10, 1);
   if (FOES[n.kind] && FOES[n.kind].mid) for (let k = 0; k < 3; k++) drop('bread', n.x - 30 + k * 30, n.y + 40, 1);
   const L = LOOT[n.kind]; if (L) { lootMats(n, L[0]); if (Math.random() < L[1]) drop(rollCard(), n.x, n.y + 14, 1); if (Math.random() < L[2]) drop(rollWeapon(), n.x - 10, n.y + 16, 1); }
-  if (['boss', 'pboss', 'tboss'].includes(n.kind) || (FOES[n.kind] && FOES[n.kind].boss)) {
+  if (['boss', 'pboss', 'tboss'].includes(n.kind) || (FOES[n.kind] && FOES[n.kind].boss && !FOES[n.kind].phase1)) {
     // 初めて倒したときはたくさん落とす。2回目からは少なめ（確率で）
     S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
     const o = { x: n.x, y: n.y + 46 }; lootMats(o, first ? 12 : 5, 30);
@@ -505,6 +581,8 @@ defeat = function (n) {
     if (first) { drop(rollCard(true), n.x - 40, n.y + 50, 1); drop(rollCard(true), n.x + 40, n.y + 50, 1); drop(rollCard(true), n.x, n.y + 96, 1); drop('goldgear', n.x - 20, n.y + 64, 2); drop('core', n.x + 20, n.y + 64, 2); }
     else { if (Math.random() < .35) drop(rollCard(true, .04), n.x - 40, n.y + 50, 1); if (Math.random() < .15) drop(rollCard(true, .04), n.x + 40, n.y + 50, 1); if (Math.random() < .4) drop('goldgear', n.x - 20, n.y + 64, 1); if (Math.random() < .4) drop('core', n.x + 20, n.y + 64, 1); }
     if (BOSS_W[n.kind] && (first || Math.random() < .12)) drop(BOSS_W[n.kind], n.x + 60, n.y + 70, 1);
+    // 回復カード：初めて倒したとき20%、2回目から4%（章のボスは初回に必ず）
+    const chap = FOES[n.kind] && FOES[n.kind].chapter; if (Math.random() < (first ? (chap ? 1 : .2) : .04)) drop('c:vamp:' + Math.min(3, 1 + (STAGE / 5 | 0)), n.x, n.y + 120, 1);
   }
 
 };
@@ -588,6 +666,8 @@ damage = function (n, amt, fx2, fy, kind) {
 
 // ================= 作業台・装備の画面 =================
 let held = null, etab = 0; S.atBench = false;
+// 持ち物の一覧が収まらないときのスクロール（段の数）。武器・カードそれぞれ
+const escroll = [0, 0];
 workbench = function () {
   rest('bench'); S.atBench = true;
   if (S.frame && S.spring && !owns('crossbow')) { S.frame = false; S.spring = false; addWeapon('crossbow'); S.crossbow = true; }
@@ -638,14 +718,14 @@ drawCraft = function () {
     const y = Y0 + 8 + r * 50, x = X0 + 30;
     keycap(X0 + 8, y + 12, key);
     const ci = cells.length, w = slot === 'fam' ? null : wOf(slot);
-    cells.push({ x, y, w: 40, h: 40, act: () => { if (slot === 'right' || slot === 'left') S.eq[slot] = -1; } });
+    cells.push({ x, y, w: 40, h: 40, info: w ? { w, eq: true } : slot === 'fam' ? { fam: S.eq.fam } : null, act: () => { if (slot === 'right' || slot === 'left') S.eq[slot] = -1; } });
     box(x, y, 40, 40, sel(ci), 'rgba(255,210,122,.08)');
     if (slot === 'fam') { if (S.eq.fam && S.inv.fams.includes(S.eq.fam)) glyph(g, 'f:' + S.eq.fam, x + 4, y + 4, 2); }
     else if (w) { glyph(g, w.id, x + 4, y + 4, 2); if (w.lv) { g.fillStyle = '#9fe08a'; g.fillRect(x + 30, y + 4, 5, 1); g.fillRect(x + 32, y + 2, 1, 5); digitsC(w.lv, x + 30, y + 12, '#9fe08a'); } }
     if (w) {
       for (let k = 0; k < 2; k++) {
         const cx = x + 48 + k * 30, ci2 = cells.length, c = w.ench[k];
-        cells.push({ x: cx, y: y + 2, w: 26, h: 36, act: () => { const old = w.ench[k]; w.ench[k] = held; held = old; SFX.pick(); } });
+        cells.push({ x: cx, y: y + 2, w: 26, h: 36, info: c ? { card: c } : null, act: () => { const old = w.ench[k]; w.ench[k] = held; held = old; SFX.pick(); } });
         box(cx, y + 2, 26, 36, sel(ci2), 'rgba(0,0,0,.3)'); if (c) drawCard(g, c, cx + 1, y + 4, 1); else { g.strokeStyle = 'rgba(255,255,255,.15)'; g.setLineDash([2, 2]); g.strokeRect(cx + 4.5, y + 6.5, 17, 27); g.setLineDash([]); }
       }
       // 威力の目安（1発あたり×連射×弾数）
@@ -664,34 +744,43 @@ drawCraft = function () {
     box(x, y, 64, 22, sel(ci), etab === k ? 'rgba(255,210,122,.22)' : 'rgba(0,0,0,.2)'); g.globalAlpha = etab === k ? 1 : .55; glyph(g, ic, x + 6, y + 3, 1); g.globalAlpha = 1; digitsC(cnt, x + 34, y + 15, etab === k ? '#ffffff' : '#6a6480'); });
   if (held && etab !== 1) etab = 1;
   const TY = Y0 + 34;
+  // 武器が多いときは小さく並べる（33個までは大きく、それより多いと小さく4段）
+  const smallW = S.inv.w.length > 33, PW = smallW ? 28 : 36, PH = smallW ? 35 : 46, NW = smallW ? 14 : 11, IS = smallW ? 24 : 32;
+  // 一覧の見える範囲（下の説明欄の上まで）。収まらない分は上下にスクロールする
+  const GB = Y0 + 172, rowsW = Math.ceil(order.length / NW), visW = Math.max(1, Math.floor((GB - TY) / PH)); escroll[0] = Math.max(0, Math.min(escroll[0], rowsW - visW));
   if (etab === 0) order.forEach((i, k) => {
-    const w = S.inv.w[i], x = RX + (k % 11) * 36, y = TY + (k / 11 | 0) * 46, ci = cells.length, eq = S.eq.melee === i || S.eq.right === i || S.eq.left === i;
-    cells.push({ x, y, w: 32, h: 32, act: () => { if (WEAPONS[w.id].t === 'melee') S.eq.melee = i; else equipGun(i); SFX.pick(); } });
-    box(x, y, 32, 32, sel(ci), eq ? 'rgba(255,210,122,.12)' : null); glyph(g, w.id, x, y, 2);
-    const mark = S.eq.melee === i ? 'Z' : S.eq.right === i ? 'X' : S.eq.left === i ? 'C' : null; if (mark) { g.fillStyle = '#efe6d2'; g.fillRect(x + 22, y + 1, 9, 9); g.fillStyle = '#2a2230'; g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.fillText(mark, x + 26.5, y + 8.5); g.textAlign = 'start'; }
+    const row = k / NW | 0, vr = row - escroll[0], w = S.inv.w[i], x = RX + (k % NW) * PW, y = TY + vr * PH, ci = cells.length, eq = S.eq.melee === i || S.eq.right === i || S.eq.left === i;
+    const hidden = vr < 0 || vr >= visW;
+    cells.push({ x, y, w: IS, h: IS, info: { w }, grid: 0, row, ghost: hidden, act: () => { if (WEAPONS[w.id].t === 'melee') S.eq.melee = i; else equipGun(i); SFX.pick(); } });
+    if (hidden) return;
+    box(x, y, IS, IS, sel(ci), eq ? 'rgba(255,210,122,.12)' : null); glyph(g, w.id, x, y, IS / 16);
+    const mark = S.eq.melee === i ? 'Z' : S.eq.right === i ? 'X' : S.eq.left === i ? 'C' : null; if (mark) { }
+    if (mark) { g.fillStyle = '#efe6d2'; g.fillRect(x + IS - 10, y + 1, 9, 9); g.fillStyle = '#2a2230'; g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.fillText(mark, x + IS - 5.5, y + 8.5); g.textAlign = 'start'; }
     if (w.lv) digitsC(w.lv, x + 2, y + 4, '#9fe08a');
-    w.ench.forEach((c, j) => { if (c) { g.fillStyle = CARD_COL[c.t]; g.fillRect(x + 1 + j * 6, y + 26, 5, 5); } });
-    if (bench && !eq) { const ci2 = cells.length; cells.push({ x, y: y + 33, w: 32, h: 11, act: () => salvage(i) }); box(x, y + 33, 32, 11, sel(ci2), 'rgba(160,80,60,.25)'); g.fillStyle = '#cfd6e6'; g.fillRect(x + 12, y + 36, 8, 3); g.fillRect(x + 15, y + 38, 2, 4); }
+    w.ench.forEach((c, j) => { if (c) { g.fillStyle = CARD_COL[c.t]; g.fillRect(x + 1 + j * 6, y + IS - 6, 5, 5); } });
+    if (bench && !eq) { const ci2 = cells.length, sh = smallW ? 9 : 11; cells.push({ x, y: y + IS + 1, w: IS, h: sh, grid: 0, row, act: () => salvage(i) }); box(x, y + IS + 1, IS, sh, sel(ci2), 'rgba(160,80,60,.25)'); g.fillStyle = '#cfd6e6'; g.fillRect(x + IS / 2 - 4, y + IS + 3, 8, 2); g.fillRect(x + IS / 2 - 1, y + IS + 4, 2, sh - 5); }
   });
   const cy0 = TY;
   const stacks = etab === 1 ? stackCards() : [];
+  const rowsC = Math.ceil((stacks.length + (held ? 1 : 0)) / 13), visC = Math.max(1, Math.floor((GB - cy0) / 49)); escroll[1] = Math.max(0, Math.min(escroll[1], rowsC - visC));
   stacks.forEach((st, k) => {
-    const x = RX + (k % 13) * 30, y = cy0 + (k / 13 | 0) * 49, ci = cells.length;
-    cells.push({ x, y, w: 26, h: 34, act: () => {
+    const row = k / 13 | 0, vr = row - escroll[1], x = RX + (k % 13) * 30, y = cy0 + vr * 49, ci = cells.length, hidden = vr < 0 || vr >= visC;
+    cells.push({ x, y, w: 26, h: 34, info: { card: st }, grid: 1, row, ghost: hidden, act: () => {
       const i = S.inv.cards.findIndex(c => cardKey(c) === st.k);
       if (held && cardKey(held) === st.k) { S.inv.cards.push(held); held = null; } // 持っているカードを元に戻す
       else { if (held) S.inv.cards.push(held); held = S.inv.cards.splice(i, 1)[0]; }
       SFX.pick();
     } });
+    if (hidden) return;
     box(x, y, 26, 34, sel(ci), 'rgba(0,0,0,.25)'); drawCard(g, st, x + 1, y + 1, 1);
     if (st.n > 1) { g.fillStyle = '#2a2230'; g.fillRect(x + 14, y + 24, 12, 9); digitsC(st.n, x + 15, y + 30, '#ffd27a'); }
-    if (bench && st.n >= 3 && st.lv < CARD_MAX[st.t]) { const ci2 = cells.length; cells.push({ x, y: y + 36, w: 26, h: 11, act: () => fuse(st.k) }); box(x, y + 36, 26, 11, sel(ci2), 'rgba(255,210,122,.25)'); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 13, y + 38); g.lineTo(x + 8, y + 44); g.lineTo(x + 18, y + 44); g.closePath(); g.fill(); }
+    if (bench && st.n >= 3 && st.lv < CARD_MAX[st.t]) { const ci2 = cells.length; cells.push({ x, y: y + 36, w: 26, h: 11, grid: 1, row, act: () => fuse(st.k) }); box(x, y + 36, 26, 11, sel(ci2), 'rgba(255,210,122,.25)'); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 13, y + 38); g.lineTo(x + 8, y + 44); g.lineTo(x + 18, y + 44); g.closePath(); g.fill(); }
   });
   // 持っているカードを置く場所（どこにも挿さずに戻す）
-  if (held && etab === 1) { const k = stacks.length, x = RX + (k % 13) * 30, y = cy0 + (k / 13 | 0) * 49, ci = cells.length; cells.push({ x, y, w: 26, h: 34, act: () => { S.inv.cards.push(held); held = null; SFX.pick(); } }); box(x, y, 26, 34, sel(ci), 'rgba(255,255,255,.08)'); g.strokeStyle = '#ffd27a'; g.setLineDash([2, 2]); g.strokeRect(x + 4.5, y + 4.5, 17, 25); g.setLineDash([]); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 13, y + 26); g.lineTo(x + 8, y + 18); g.lineTo(x + 18, y + 18); g.closePath(); g.fill(); }
+  if (held && etab === 1) { const k = stacks.length, x = RX + (k % 13) * 30, y = cy0 + ((k / 13 | 0) - escroll[1]) * 49, ci = cells.length; cells.push({ x, y, w: 26, h: 34, act: () => { S.inv.cards.push(held); held = null; SFX.pick(); } }); box(x, y, 26, 34, sel(ci), 'rgba(255,255,255,.08)'); g.strokeStyle = '#ffd27a'; g.setLineDash([2, 2]); g.strokeRect(x + 4.5, y + 4.5, 17, 25); g.setLineDash([]); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 13, y + 26); g.lineTo(x + 8, y + 18); g.lineTo(x + 18, y + 18); g.closePath(); g.fill(); }
   if (etab === 2) S.inv.fams.forEach((t, i) => {
     const x = RX + i * 44, y = TY + 6, ci = cells.length;
-    cells.push({ x, y, w: 32, h: 32, act: () => { setFam(t); SFX.flap(); } });
+    cells.push({ x, y, w: 32, h: 32, info: { fam: t }, act: () => { setFam(t); SFX.flap(); } });
     box(x, y, 32, 32, sel(ci), S.eq.fam === t ? 'rgba(255,210,122,.15)' : null); glyph(g, 'f:' + t, x, y, 2);
   });
   // ---- 下：作業台での強化（上限なし） ----
@@ -715,9 +804,17 @@ drawCraft = function () {
     const colW = Math.min(50, cw / 2); Object.entries(o.cost).forEach(([k, n], j) => { icon(k, x + 6 + (j % 2) * colW, y + 48 + (j >> 1) * 20); digitsC(n, x + 24 + (j % 2) * colW, y + 57 + (j >> 1) * 20, matN(k) >= n ? '#9fe08a' : '#e07a6a'); });
     g.globalAlpha = 1;
   });
+  // スクロールの目印と▲▼（押すと一段ずつ動く。マウスのホイールや、指で上下になぞっても動く）
+  if (etab < 2) { const tot = etab ? rowsC : rowsW, vis = etab ? visC : visW;
+    if (tot > vis) { const bx = RX - 6 + (W - 214) - 14, top = TY, bot = GB, th = Math.max(16, (bot - top - 32) * vis / tot), ty = top + 16 + (bot - top - 32 - th) * escroll[etab] / (tot - vis);
+      g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(bx + 4, top + 16, 4, bot - top - 32); g.fillStyle = '#ffd27a'; g.fillRect(bx + 4, ty, 4, th);
+      for (const [dy, yy] of [[-1, top], [1, bot - 14]]) { const ci = cells.length; cells.push({ x: bx, y: yy, w: 12, h: 14, act: () => { escroll[etab] += dy; SFX.pick(); } }); box(bx, yy, 12, 14, sel(ci), 'rgba(0,0,0,.3)'); g.fillStyle = (dy < 0 ? escroll[etab] > 0 : escroll[etab] < tot - vis) ? '#ffd27a' : '#5a5470'; g.beginPath(); if (dy < 0) { g.moveTo(bx + 6, yy + 4); g.lineTo(bx + 2, yy + 10); g.lineTo(bx + 10, yy + 10); } else { g.moveTo(bx + 6, yy + 10); g.lineTo(bx + 2, yy + 4); g.lineTo(bx + 10, yy + 4); } g.closePath(); g.fill(); } }
+    // 矢印キーで見えていない段へ動いたら、そこが見えるまで送る
+    const c1 = cells[craftSel]; if (c1 && c1.grid === etab && c1.row != null) { if (c1.row < escroll[etab]) escroll[etab] = c1.row; else if (c1.row >= escroll[etab] + vis) escroll[etab] = c1.row - vis + 1; } }
+  { const c0 = cells[Math.min(craftSel, cells.length - 1)]; if (c0 && c0.info) drawInfo(c0.info, RX - 2, Y0 + 176, W - 222); }
   craftCells = cells;
   if (craftSel >= cells.length) craftSel = cells.length - 1;
-  const c = cells[craftSel]; if (c) { keycap(c.x + c.w - 12, c.y + c.h - 12, 'E'); if (held) drawCard(g, held, c.x + c.w - 10, c.y - 18, .8); }
+  const c = cells[craftSel]; if (c && !c.ghost) { keycap(c.x + c.w - 12, c.y + c.h - 12, 'E'); if (held) drawCard(g, held, c.x + c.w - 10, c.y - 18, .8); }
 };
 craftKey = function (k) {
   const cur = craftCells[craftSel];
@@ -728,12 +825,57 @@ craftKey = function (k) {
   else if (['escape', 'q', 'i', 'tab'].includes(k)) { if (held && k === 'q') { S.inv.cards.push(held); held = null; SFX.pick(); return; } closeEquip(); } // カードを持っていたら、Qはまずカードを戻す
 };
 
+// 体力のランプ：数が増えたら間隔を詰め、12個を超えたら2段、24個を超えたら「ランプ×数字」にする（上の真ん中のボスの体力の帯に重ならないように）
+function drawLamps(hp, max, x, y) {
+  hp = Math.max(0, Math.ceil(hp));
+  // 体力がとても多いときは、ランタンの油の入ったガラス管で見せる（数字は出さない）。1目盛りがランプ1つ
+  if (max > 24) {
+    const low = hp <= max * .3, W = Math.min(200, max * 5), u = W / max, bx = x + 18, by = y + 4;
+    drawLamps.trail = Math.max(hp, (drawLamps.trail == null || drawLamps.trail > max ? hp : drawLamps.trail) - 6 * (1 / 60)); const tr = Math.min(max, drawLamps.trail);
+    icon(hp > 0 ? 'lamp_on' : 'lamp_off', x, y);
+    g.fillStyle = '#1a1620'; g.fillRect(bx - 2, by - 2, W + 4, 12); g.fillStyle = '#3a3448'; g.fillRect(bx - 1, by - 1, W + 2, 10);
+    g.fillStyle = '#0e0c14'; g.fillRect(bx, by, W, 8);
+    g.fillStyle = 'rgba(255,240,220,.55)'; g.fillRect(bx, by, tr * u, 8); // さっき減った分（白く残って、ゆっくり消える）
+    const blink = low && (time * 4 | 0) % 2; g.fillStyle = blink ? '#ff5a4a' : low ? '#e07a3a' : '#f0a030'; g.fillRect(bx, by, hp * u, 8);
+    g.fillStyle = blink ? '#ffb0a0' : '#ffe29a'; g.fillRect(bx, by, hp * u, 2); // 油の表面の光
+    if (hp > 0) { const wob = Math.sin(time * 6) * .8; g.fillStyle = 'rgba(255,250,220,.8)'; g.fillRect(bx + hp * u - 1, by + 1 + wob, 1, 5); }
+    const step = u >= 4 ? 1 : 5; g.fillStyle = 'rgba(10,8,16,.7)'; for (let k = step; k < max; k += step) g.fillRect(bx + Math.round(k * u), by + (k % 5 ? 5 : 3), 1, k % 5 ? 3 : 5);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(bx, by + 1, W, 1);
+    return;
+  }
+  const rows = max > 12 ? 2 : 1, perRow = Math.ceil(max / rows), per = perRow <= 6 ? 16 : Math.max(8, Math.min(12, Math.floor(140 / perRow)));
+  for (let k = 0; k < max; k++) { const r = k < perRow ? 0 : 1, c = r ? k - perRow : k; icon(k < hp ? 'lamp_on' : 'lamp_off', x + c * per + r * per / 2, y + r * 11); }
+}
+// 選んだ物の性能を絵で見せる：威力（星）・届く距離（矢印）・速さ（羽）の棒。装備中の同じ種類と比べて▲▼
+function statIcon(k, x, y) {
+  if (k === 'pow') { g.fillStyle = '#ff9a4d'; g.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, rr = q % 2 ? 2.5 : 6; g.lineTo(x + 6 + Math.cos(a) * rr, y + 6 + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+  if (k === 'rng') { g.fillStyle = '#9fd8ec'; g.fillRect(x, y + 5, 9, 2); g.beginPath(); g.moveTo(x + 12, y + 6); g.lineTo(x + 8, y + 2); g.lineTo(x + 8, y + 10); g.closePath(); g.fill(); }
+  if (k === 'spd') { g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(x + 2, y + 11); g.quadraticCurveTo(x + 3, y + 1, x + 12, y + 1); g.quadraticCurveTo(x + 9, y + 9, x + 2, y + 11); g.fill(); g.fillStyle = '#2a2230'; g.fillRect(x + 4, y + 6, 5, 1); }
+}
+function drawInfo(info, x, y, w) {
+  g.fillStyle = 'rgba(10,8,16,.85)'; g.fillRect(x, y, w, 36); g.strokeStyle = 'rgba(255,210,122,.35)'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, w - 1, 35);
+  if (info.w) {
+    const it = info.w, W = WEAPONS[it.id], f = fx(it); glyph(g, it.id, x + 4, y + 2, 2);
+    const cur = W.t === 'melee' ? wOf('melee') : (wOf('right') && wOf('right') !== it ? wOf('right') : wOf('left'));
+    const val = (q, k) => { const Q = WEAPONS[q.id], fq = fx(q), shots = Math.min(fq.vol, 8) * Math.min(fq.fan, 7) * Math.min(fq.para * (Q.twin || 1), 8) * (Q.pellets || 1); return k === 'pow' ? wDmg(q) * shots : k === 'rng' ? wRange(Q) : 1 / Q.cd; };
+    const MAXV = { pow: Math.max(60, ...Object.keys(WEAPONS).filter(id => WEAPONS[id].tier <= Math.max(5, tierMax(STAGE) + 1)).map(id => WEAPONS[id].dmg * (WEAPONS[id].pellets || 1) * (WEAPONS[id].twin || 1))) * 1.2, rng: 380, spd: 1 / .1 };
+    ['pow', 'rng', 'spd'].forEach((k, i) => {
+      const bx = x + 42 + i * ((w - 50) / 3), bw = (w - 50) / 3 - 26, v = val(it, k), fr = k === 'pow' ? Math.sqrt(Math.min(1, v / MAXV.pow)) : Math.min(1, v / MAXV[k]);
+      statIcon(k, bx, y + 12); g.fillStyle = '#2a2436'; g.fillRect(bx + 15, y + 15, bw, 6); g.fillStyle = k === 'pow' ? '#ff9a4d' : k === 'rng' ? '#9fd8ec' : '#9fe08a'; g.fillRect(bx + 15, y + 15, Math.max(2, bw * fr), 6);
+      if (cur && cur !== it && !info.eq) { const c2 = val(cur, k); if (Math.abs(v - c2) > c2 * .03) { const up = v > c2; g.fillStyle = up ? '#9fe08a' : '#e07a6a'; g.beginPath(); if (up) { g.moveTo(bx + bw + 20, y + 14); g.lineTo(bx + bw + 16, y + 20); g.lineTo(bx + bw + 24, y + 20); } else { g.moveTo(bx + bw + 20, y + 22); g.lineTo(bx + bw + 16, y + 16); g.lineTo(bx + bw + 24, y + 16); } g.closePath(); g.fill(); } }
+    });
+    if (k2(W)) drawCostList(W.cost, x + w - 40, y + 4);
+  } else if (info.card) { drawCard(g, info.card, x + 6, y + 2, 1); g.save(); g.translate(x + 40, y + 2); g.scale(2, 2); cardMini(g, info.card.t, info.card.lv); g.restore(); }
+  else if (info.fam) { glyph(g, 'f:' + info.fam, x + 4, y + 2, 2); const L = famLv(info.fam); g.fillStyle = '#9fe08a'; g.fillRect(x + 42, y + 15, 7, 2); g.fillRect(x + 44.5, y + 12.5, 2, 7); digitsC(L, x + 52, y + 18, '#ffe29a'); }
+}
+const k2 = W => !!W.cost;
+// 落ちている武器・カードは2倍の大きさで、段階や種類の色で光らせる
+window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v13.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.7', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
-  const per = Math.min(18, Math.floor((VW - 140) / Math.max(1, girl.maxHp)));
-  for (let k = 0; k < girl.maxHp; k++) icon(k < girl.hp ? 'lamp_on' : 'lamp_off', 8 + k * per, 8);
+  drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
   const famOk = bird.st !== 'broken' && bird.st !== 'wind' && S.inv.fams.includes(S.eq.fam);
   for (const [slot, key] of [['melee', 'Z'], ['right', 'X'], ['left', 'C'], ['fam', 'Q']]) {
@@ -780,15 +922,28 @@ function drawMenuButton() {
 function bossBarDraw(f, col, y = 10) { g.fillStyle = 'rgba(10,10,18,.75)'; g.fillRect(VW / 2 - 102, y, 204, 8); g.fillStyle = col; g.fillRect(VW / 2 - 100, y + 2, 200 * Math.max(0, f), 4); g.fillStyle = '#e8b85a'; g.fillRect(VW / 2 - 104, y - 1, 3, 10); g.fillRect(VW / 2 + 101, y - 1, 3, 10); }
 
 // ================= デバッグ =================
+// デバッグ（z と e 同時押し）：遊んで進んだセーブに近い強さにする。
+// 体力39・足の速さ36・飛竜レベル14（糸繰りの人形8、ほかの使い魔も8）・全部の武器をレベル6以上・カードは全種類全レベル・素材は9999
+const DEBUG_PROFILE = { hp: 39, spd: 36, fam: { wyvern: 14, weaver: 8, bird: 8, bat: 8, beetle: 8 }, wlv: 6,
+  eq: { melee: ['sword4', [{ t: 'vamp', lv: 3 }, { t: 'fire', lv: 5 }]], right: ['beam3', [{ t: 'para', lv: 3 }, { t: 'shock', lv: 5 }]], left: ['crossbow4', [{ t: 'fan', lv: 3 }, { t: 'ice', lv: 5 }]] } };
 applyDebug = function () {
+  const P = DEBUG_PROFILE;
   for (const id of Object.keys(WEAPONS)) if (!owns(id)) addWeapon(id, true);
-  S.inv.w.forEach(w => w.lv = Math.max(w.lv, 2));
-  for (const t of CARD_T) for (let lv = 1; lv <= Math.min(3, CARD_MAX[t]); lv++) addCard({ t, lv }, true);
+  S.inv.w.forEach(w => w.lv = Math.max(w.lv, P.wlv));
+  for (const t of CARD_T) for (let lv = 1; lv <= CARD_MAX[t]; lv++) if (!S.inv.cards.some(c => c.t === t && c.lv === lv)) addCard({ t, lv }, true);
   for (const t of FAM_T) addFam(t, true);
-  S.grow.hp = Math.max(S.grow.hp, 9); S.grow.spd = Math.max(S.grow.spd, 2);
-  for (const m of MATS) { if (m === 'gear') S.gears = Math.max(S.gears, 199); else S.mats[m] = Math.max(S.mats[m] || 0, m === 'goldgear' || m === 'core' ? 30 : 199); }
+  S.famLv = S.famLv || {}; for (const [t, lv] of Object.entries(P.fam)) S.famLv[t] = Math.max(S.famLv[t] || 0, lv);
+  S.grow.hp = Math.max(S.grow.hp, P.hp); S.grow.spd = Math.max(S.grow.spd, P.spd);
+  // 装備：セーブで持っている装備がまだ弱い（はじめから遊んだばかり）なら、強い組み合わせを持たせる。強い装備ならそのまま
+  for (const [slot, [id, ench]] of Object.entries(P.eq)) { const cur = wOf(slot); if (cur && cur.lv >= P.wlv && WEAPONS[cur.id].tier >= 4) continue; const i = S.inv.w.findIndex(w => w.id === id); if (i >= 0) { S.eq[slot] = i; if (!S.inv.w[i].ench.some(Boolean)) S.inv.w[i].ench = ench.map(c => ({ ...c })); } }
+  if (!S.eq.fam || S.eq.fam === 'bird') S.eq.fam = 'wyvern';
+  for (const m of MATS) { if (m === 'gear') S.gears = 9999; else S.mats[m] = 9999; }
   S.crossbow = true; S.bombs = true;
   if (bird.st === 'broken' || bird.st === 'wind') { bird.st = 'shoulder'; bird.cd = 0; }
   girl.maxHp = maxHp(); girl.hp = girl.maxHp;
 };
 see = function (kind) { S.seen[kind] = 1; };
+
+// 持ち物画面：ホイールや指でなぞって一覧を上下に送る
+cv.addEventListener('wheel', e => { if (mode !== 'craft' || etab > 1) return; e.preventDefault(); escroll[etab] = Math.max(0, escroll[etab] + Math.sign(e.deltaY)); }, { passive: false });
+{ let sy = null; cv.addEventListener('pointerdown', e => { if (mode === 'craft') sy = e.clientY; }); cv.addEventListener('pointermove', e => { if (mode !== 'craft' || sy == null || etab > 1) return; const r = cv.getBoundingClientRect(), d = (e.clientY - sy) / r.height * VH; if (Math.abs(d) > 28) { escroll[etab] = Math.max(0, escroll[etab] - Math.sign(d)); sy = e.clientY; } }); cv.addEventListener('pointerup', () => { sy = null; }); }

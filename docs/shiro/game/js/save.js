@@ -3,7 +3,7 @@
 // まっさらな状態から始める（前の面の仕掛けや敵が残らないように）。
 'use strict';
 const SAVE_KEY = 'yoake-no-shiro-save-v1';
-const STAGES_NOW = 5; // 遊べる面の数（面を増やしたらここを上げる）
+const STAGES_NOW = 10; // 遊べる面の数（面を増やしたらここを上げる）
 let SAVE = null;      // 読み込んだセーブ（無ければ null）
 
 function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -32,13 +32,14 @@ function applySave(d) {
   if (d.eq) Object.assign(S.eq, d.eq); if (d.grow) Object.assign(S.grow, d.grow); if (d.mats) Object.assign(S.mats, d.mats);
   S.famLv = { ...(d.famLv || {}) };
   // 倒した数の記録が無い古い記録では、クリア済みの面のボスと中ボスは倒したことにする
-  S.kills = d.kills ? { ...d.kills } : {}; if (!d.kills) { const K = { 1: ['boss', 'hound'], 2: ['pboss', 'crab'], 3: ['tboss', 'knight'], 4: ['colossus', 'sawbot'], 5: ['driller', 'drillmole'] }; for (const st in (d.cleared || {})) for (const k of (K[st] || [])) S.kills[k] = 1; }
+  S.kills = d.kills ? { ...d.kills } : {}; if (!d.kills) { const K = { 1: ['boss', 'hound'], 2: ['pboss', 'crab'], 3: ['tboss', 'knight'], 4: ['colossus', 'sawbot'], 5: ['driller', 'drillmole'], 6: ['frostworks', 'yeti'], 7: ['priest', 'graveknight'], 8: ['brewer', 'barrelgolem'], 9: ['winch'], 10: ['marionette', 'pierrot'] }; for (const st in (d.cleared || {})) for (const k of (K[st] || [])) S.kills[k] = 1; }
   S.gears = d.gears || 0; S.playT = d.playT || 0; Object.assign(S.seen, d.seen || {}); Object.assign(S.known, d.known || {});
   girl.maxHp = maxHp(); girl.hp = girl.maxHp;
   if (d.bird || (d.cleared && d.cleared[1])) { S.gearInDrain = false; girl.hasGear = false; bird.st = 'shoulder'; }
 }
 const cleared = n => !!(SAVE && SAVE.cleared && SAVE.cleared[n]);
-const unlocked = n => n === 1 || cleared(n - 1);
+// 開いている部屋：1面と、クリアした面のすぐ次まで。先の面をクリアしていれば、途中の面（とばした面）も開いている
+const unlocked = n => { if (n === 1) return true; for (let k = n - 1; k <= STAGES_NOW; k++) if (cleared(k)) return true; return false; };
 const clearedCount = () => { let c = 0; for (let n = 1; n <= STAGES_NOW; n++) if (cleared(n)) c++; return c; };
 
 // ページを読み直して、次の場面へ（#go=面 / #map=面 / #new）
@@ -82,16 +83,8 @@ closeEquip = function () { const back = S.fromMap; _closeEquip(); if (back) { S.
 
 // ================= 城の地図 =================
 // 下から上へ：地下牢 → 地下水路 → 時計の機関 → 親方の工房 → （まだ閉ざされた塔の部屋）
-// 全30面ぶんの部屋の位置（下が第1章＝城の底、中が第2章＝城の中、上が第3章＝塔と空）。10・20・30は章のボス。
-const MAP_H = 1206, MAP_GROUND = 770;
-const ROOMS = { 1: 'cell', 2: 'water', 3: 'clock', 4: 'shop', 5: 'mine' };
-const NODES = [null, ...[
-  [200, 1120], [430, 1086], [250, 1050], [420, 1012], [180, 976], [330, 944], [480, 910], [260, 874], [420, 838], [320, 796],
-  [200, 730], [430, 698], [240, 662], [410, 628], [190, 594], [340, 562], [460, 528], [250, 494], [400, 460], [320, 418],
-  [262, 372], [378, 340], [252, 306], [388, 272], [268, 238], [378, 204], [262, 170], [372, 136], [292, 100], [320, 56],
-].map(([x, y], i) => ({ x, y, room: ROOMS[i + 1], boss: (i + 1) % 10 === 0 }))];
+// 城の地図そのもの（絵・道・部屋の位置）は mapart.js
 const GROUND = 222; // タイトル画面の地面
-let mcam = 0;
 function mapStars(seed, n, h) { let s = seed; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280; for (let k = 0; k < n; k++) { const x = r() * VW, y = r() * h, tw = .5 + .5 * Math.sin(time * (1 + r() * 2) + k); g.fillStyle = `rgba(230,230,255,${.25 + .5 * tw})`; g.fillRect(x | 0, y | 0, r() < .15 ? 2 : 1, r() < .15 ? 2 : 1); } }
 function sky(dawn) {
   const s = g.createLinearGradient(0, 0, 0, GROUND);
@@ -122,94 +115,40 @@ function roomIcon(room, x, y, on) {
   else if (room === 'clock') { g.fillStyle = '#e8dcc0'; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.strokeStyle = '#2a2230'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 7); g.moveTo(x, y); g.lineTo(x + 5, y + 2); g.stroke(); }
   else if (room === 'shop') { if (window.gearShape2) gearShape2(x - 2, y + 1, 7, '#c8962e', time); g.fillStyle = '#ff8a3d'; g.fillRect(x + 6, y - 6, 4, 8); g.fillStyle = '#ffd166'; g.fillRect(x + 7, y - 3, 2, 4); }
   else if (room === 'mine') { g.strokeStyle = '#8a5a32'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 8, y + 8); g.lineTo(x + 2, y - 4); g.stroke(); g.strokeStyle = '#b8c0d0'; g.beginPath(); g.arc(x + 2, y + 4, 9, -2.3, -.9); g.stroke(); g.fillStyle = '#7fe6ff'; g.beginPath(); g.moveTo(x + 6, y + 9); g.lineTo(x + 9, y + 1); g.lineTo(x + 12, y + 9); g.closePath(); g.fill(); }
+  else if (room === 'ice') { g.fillStyle = '#9fd8ec'; g.beginPath(); g.moveTo(x - 9, y - 6); g.lineTo(x - 4, y + 9); g.lineTo(x + 1, y - 6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x + 1, y - 6); g.lineTo(x + 5, y + 6); g.lineTo(x + 9, y - 6); g.closePath(); g.fill(); g.fillStyle = '#e8fbff'; g.fillRect(x - 10, y - 8, 20, 3); }
+  else if (room === 'crypt') { g.fillStyle = '#6a6080'; g.fillRect(x - 3, y - 2, 6, 10); g.fillRect(x - 9, y - 4, 18, 4); g.fillStyle = '#ffa44d'; g.beginPath(); g.moveTo(x - 4, y - 4); g.quadraticCurveTo(x, y - 14 - Math.sin(time * 8) * 2, x + 4, y - 4); g.fill(); }
+  else if (room === 'cellar') { g.fillStyle = '#7a4a28'; g.beginPath(); g.ellipse(x, y, 9, 10, 0, 0, 7); g.fill(); g.fillStyle = '#3a2a1a'; g.fillRect(x - 9, y - 5, 18, 2); g.fillRect(x - 9, y + 3, 18, 2); g.fillStyle = 'rgba(170,210,90,.7)'; g.beginPath(); g.ellipse(x + 6, y - 8, 6, 4, 0, 0, 7); g.fill(); }
+  else if (room === 'lift') { g.strokeStyle = '#8a8a9a'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x, y - 4); g.stroke(); g.fillStyle = '#5a5a66'; g.fillRect(x - 9, y - 4, 18, 12); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, y - 2); g.lineTo(x - 4, y + 3); g.lineTo(x + 4, y + 3); g.closePath(); g.fill(); }
+  else if (room === 'theater') { g.fillStyle = '#9a2a3a'; g.fillRect(x - 10, y - 9, 6, 18); g.fillRect(x + 4, y - 9, 6, 18); g.fillStyle = '#efe6d2'; g.beginPath(); g.arc(x, y - 1, 4, 0, 7); g.fill(); g.strokeStyle = 'rgba(240,240,255,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y - 12); g.stroke(); }
   else { g.fillStyle = '#6a6480'; g.font = 'bold 16px serif'; g.textAlign = 'center'; g.fillText('?', x, y + 6); g.textAlign = 'start'; }
   g.restore();
 }
-// 地図の背景：縦に長いお城の断面（この上に暗闇をかぶせる）
-function mapWorld() {
-  const s = g.createLinearGradient(0, 0, 0, MAP_GROUND);
-  s.addColorStop(0, '#141834'); s.addColorStop(.7, '#262248'); s.addColorStop(1, '#43304a');
-  g.fillStyle = s; g.fillRect(0, 0, VW, MAP_GROUND);
-  g.save(); g.translate(0, 0); mapStars(11, 160, MAP_GROUND - 80); g.restore();
-  const C = '#2c2840', E = '#454062';
-  const block = (x, y, w, h) => { g.fillStyle = C; g.fillRect(x, y, w, h); g.fillStyle = E; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, h); };
-  const crenel = (x, y, w) => { g.fillStyle = C; for (let k = 0; k < w; k += 12) g.fillRect(x + k, y - 7, 7, 7); };
-  block(130, 400, 380, MAP_GROUND - 400); crenel(130, 400, 380);           // 城の中（第2章）
-  block(200, 150, 80, 250); crenel(200, 150, 80); block(360, 120, 80, 280); crenel(360, 120, 80); // 左右の塔
-  block(272, 40, 96, 360); g.fillStyle = C; g.beginPath(); g.moveTo(264, 42); g.lineTo(320, -30); g.lineTo(376, 42); g.fill(); // 中央の尖塔（第3章）
-  for (let y = 440; y < MAP_GROUND; y += 34) { g.fillStyle = '#363150'; g.fillRect(130, y, 380, 2); }   // 床の線
-  g.fillStyle = '#2e2219'; g.fillRect(0, MAP_GROUND, VW, MAP_H - MAP_GROUND);                          // 地下（第1章）
-  g.fillStyle = '#3e2e24'; for (let y = MAP_GROUND + 18; y < MAP_H; y += 30) g.fillRect(0, y, VW, 2);
-  let q = 5; const r = () => (q = (q * 9301 + 49297) % 233280) / 233280;
-  for (let k = 0; k < 160; k++) { g.fillStyle = k % 3 ? '#4a382c' : '#382a20'; g.fillRect(r() * VW | 0, MAP_GROUND + 6 + r() * (MAP_H - MAP_GROUND - 10) | 0, 4 + r() * 6 | 0, 3); }
-  g.fillStyle = '#5a4636'; g.fillRect(0, MAP_GROUND, VW, 3);
-}
-// 2つの部屋をつなぐ道（横→縦のL字）の上の点
-function pathPts(a, b, step) { const pts = []; const L1 = Math.abs(b.x - a.x), L2 = Math.abs(b.y - a.y); for (let d = 0; d <= L1 + L2; d += step) pts.push(d <= L1 ? [a.x + Math.sign(b.x - a.x) * d, a.y] : [b.x, a.y + Math.sign(b.y - a.y) * (d - L1)]); return pts; }
-let fogC = null;
-function drawMapScene() {
-  const reveal = maxOpen(), next = reveal + 1, lit = clearedCount();
-  const t = NODES[mapSel]; if (!mapPos) { mapPos = { x: t.x, y: t.y }; mcam = null; }
-  const want = Math.max(0, Math.min(MAP_H - VH, mapPos.y - VH * .58));
-  mcam = mcam == null ? want : mcam + (want - mcam) * Math.min(1, .12);
-  const cy = Math.round(mcam);
-  g.save(); g.translate(0, -cy); mapWorld(); g.restore();
-  // 暗闇：解放した部屋と、そこまでの道だけが見える。次の部屋はうっすら
-  if (!fogC) { fogC = document.createElement('canvas'); fogC.width = VW; fogC.height = VH; }
-  const f = fogC.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, VW, VH); f.fillStyle = 'rgba(4,4,10,.66)'; f.fillRect(0, 0, VW, VH);
-  f.globalCompositeOperation = 'destination-out';
-  const hole = (x, y, r, a) => { const gr = f.createRadialGradient(x, y - cy, 0, x, y - cy, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.55, `rgba(0,0,0,${a * .75})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = gr; f.fillRect(x - r, y - cy - r, r * 2, r * 2); };
-  for (let n = 1; n <= reveal; n++) { const p = NODES[n]; hole(p.x, p.y, p.boss ? 110 : 96, 1); if (n < reveal) for (const [x, y] of pathPts(p, NODES[n + 1], 14)) hole(x, y, 40, .85); }
-  if (NODES[next]) { hole(NODES[next].x, NODES[next].y, 44, .5); for (const [x, y] of pathPts(NODES[reveal], NODES[next], 16)) hole(x, y, 18, .25); }
-  g.drawImage(fogC, 0, 0);
-  g.save(); g.translate(0, -cy);
-  // 章のボスの部屋：暗闇の奥で、かすかに赤く脈打つ（まだ近づけないうちだけ）
-  const bossN = Math.ceil(Math.max(next, 1) / 10) * 10;
-  if (NODES[bossN] && bossN > reveal) { const p = NODES[bossN], a = .1 + .07 * Math.sin(time * 1.8); const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, 46); gr.addColorStop(0, `rgba(200,30,40,${a})`); gr.addColorStop(1, 'rgba(200,30,40,0)'); g.fillStyle = gr; g.fillRect(p.x - 46, p.y - 46, 92, 92); }
-  // 道
-  for (let n = 1; n < Math.min(next, NODES.length - 1) + 0; n++) {
-    const a = NODES[n], b = NODES[n + 1], open = n + 1 <= reveal;
-    g.strokeStyle = open ? 'rgba(255,210,122,.7)' : 'rgba(150,140,180,.3)'; g.lineWidth = open ? 3 : 2; g.setLineDash(open ? [] : [4, 5]);
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]);
-  }
-  // 部屋
-  for (let n = 1; n <= Math.min(next, NODES.length - 1); n++) {
-    const p = NODES[n], on = n <= reveal, sel = n === mapSel, R = p.boss ? 22 : 17;
-    g.globalAlpha = on ? 1 : .5;
-    g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(p.x, p.y, R, 0, 7); g.fill();
-    g.strokeStyle = cleared(n) ? '#ffd27a' : p.boss ? '#c05060' : on ? '#d8d0e6' : '#4a4460'; g.lineWidth = sel ? 3 : 2; g.beginPath(); g.arc(p.x, p.y, R, 0, 7); g.stroke();
-    if (p.boss) { g.lineWidth = 1; g.beginPath(); g.arc(p.x, p.y, R + 4, 0, 7); g.stroke(); }
-    if (sel) { const a = .35 + .25 * Math.sin(time * 4); g.strokeStyle = `rgba(255,226,154,${a})`; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, R + 5 + Math.sin(time * 4) * 1.5, 0, 7); g.stroke(); }
-    roomIcon(on && n <= STAGES_NOW ? p.room : '?', p.x, p.y, on);
-    g.globalAlpha = 1;
-    if (on) digitsC(n, p.x - 2, p.y + R + 8, '#ffe29a');
-    if (cleared(n)) { g.fillStyle = '#ffd27a'; g.fillRect(p.x + R - 4, p.y - R - 5, 2, 12); g.fillStyle = '#c0392b'; g.fillRect(p.x + R - 2, p.y - R - 5, 7, 5); }
-    else if (!on) { g.fillStyle = '#6a6480'; g.fillRect(p.x + 10, p.y - 18, 9, 7); g.strokeStyle = '#6a6480'; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x + 14.5, p.y - 18, 3, Math.PI, 0); g.stroke(); }
-  }
-  // 少女：選んだ部屋の上に立つ（移るときは道を歩く）
-  const dx = t.x - mapPos.x, dy = t.y - mapPos.y, d = Math.hypot(dx, dy), walking = d > 1;
-  const dir = !walking ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-  spr(IMG.girl, walking ? 1 + ((time * 8 | 0) % 4) : 0, ROW[dir], 32, 48, mapPos.x - 16, mapPos.y - 62 + (walking ? 0 : Math.sin(time * 3) * 1));
-  if (bird.st !== 'broken' && SAVE && SAVE.bird) spr(IMG.bird, 0, 0, 16, 16, mapPos.x + 2, mapPos.y - 66);
-  g.restore();
-  mapHUD();
-}
 function mapHUD() {
   // 左上：体力と遊んだ時間
-  let x = 8; for (let k = 0; k < maxHp(); k++) { icon('lamp_on', x, 8); x += 14; }
-  const tt = S.playT | 0; digitsC(`${tt / 60 | 0}`, 10, 34, '#9a93b3'); g.fillStyle = '#9a93b3'; g.fillRect(10 + String(tt / 60 | 0).length * 5, 33, 1, 1); g.fillRect(10 + String(tt / 60 | 0).length * 5, 36, 1, 1); digitsC(String(tt % 60).padStart(2, '0'), 13 + String(tt / 60 | 0).length * 5, 34, '#9a93b3');
+  drawLamps(maxHp(), maxHp(), 8, 8);
+  const tt = S.playT | 0, ty = maxHp() > 12 && maxHp() <= 24 ? 11 : 0; digitsC(`${tt / 60 | 0}`, 10, 34 + ty, '#9a93b3'); g.fillStyle = '#9a93b3'; g.fillRect(10 + String(tt / 60 | 0).length * 5, 33 + ty, 1, 1); g.fillRect(10 + String(tt / 60 | 0).length * 5, 36 + ty, 1, 1); digitsC(String(tt % 60).padStart(2, '0'), 13 + String(tt / 60 | 0).length * 5, 34 + ty, '#9a93b3');
   if (typeof drawMenuButton === 'function') drawMenuButton();
   // 下：操作
   const y = VH - 24, T = window.TOUCH;
   g.fillStyle = 'rgba(8,8,14,.6)'; g.fillRect(0, y - 6, VW, 30); g.font = '11px sans-serif'; g.fillStyle = '#d8d0e6';
-  if (T) { g.fillText('部屋をタップで選ぶ・もう一度タップで入る　　右上のかばんで装備', 14, y + 10); keycap(VW - 84, y, '⌂'); g.fillText('タイトル', VW - 64, y + 11); }
-  else { keycap(14, y, '←'); keycap(32, y, '→'); g.fillText('えらぶ', 52, y + 11); keycap(104, y, 'E'); g.fillText('入る', 124, y + 11); keycap(164, y, 'I'); g.fillText('装備・強化', 184, y + 11); keycap(260, y, 'Q'); g.fillText('タイトル', 280, y + 11); }
+  if (T) { g.fillText('指を滑らせた向きの部屋へ・タップで選ぶ・もう一度タップで入る', 14, y + 10); keycap(VW - 84, y, '⌂'); g.fillText('タイトル', VW - 64, y + 11); }
+  else { keycap(14, y, '↕'); keycap(32, y, '↔'); g.fillText('えらぶ', 52, y + 11); keycap(104, y, 'E'); g.fillText('入る', 124, y + 11); keycap(164, y, 'I'); g.fillText('装備・強化', 184, y + 11); keycap(260, y, 'Q'); g.fillText('タイトル', 280, y + 11); }
+}
+// 押した向き（スマホは指を滑らせた向き）に道が伸びている、となりの部屋（一つ前か一つ先）へだけ進む
+function mapDir(dx, dy) {
+  const d0 = Math.hypot(dx, dy) || 1; dx /= d0; dy /= d0;
+  const cur = NODES[mapSel], top = Math.min(maxOpen(), STAGES_NOW); let best = 0, bs = .3;
+  for (const n of [mapSel - 1, mapSel + 1]) { if (n < 1 || n > top) continue;
+    // 道の出だしの向きと、部屋そのものの向きの、合っている方で比べる
+    const cosTo = (vx, vy) => (vx * dx + vy * dy) / (Math.hypot(vx, vy) || 1);
+    let c = cosTo(NODES[n].x - cur.x, NODES[n].y - cur.y);
+    if (typeof routePts === 'function') { const pts = n > mapSel ? routePts(mapSel) : routePts(n).reverse(); c = Math.max(c, cosTo(pts[1][0] - cur.x, pts[1][1] - cur.y)); }
+    if (c > bs) { bs = c; best = n; } }
+  if (best) { mapSel = best; SFX.pick && SFX.pick(); } else SFX.clank();
 }
 function mapMove(k) {
-  const prev = mapSel;
-  if (k === 'arrowright' || k === 'd' || k === 'arrowup' || k === 'w') mapSel = Math.min(maxOpen(), mapSel + 1);
-  if (k === 'arrowleft' || k === 'a' || k === 'arrowdown' || k === 's') mapSel = Math.max(1, mapSel - 1);
-  if (mapSel !== prev) SFX.pick && SFX.pick(); else if (['arrowright', 'arrowup', 'd', 'w'].includes(k)) SFX.clank();
+  const D = { arrowright: [1, 0], d: [1, 0], arrowleft: [-1, 0], a: [-1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] }[k];
+  if (D) mapDir(D[0], D[1]);
 }
 function enterStage(n) { if (!unlocked(n) || n > STAGES_NOW) { SFX.clank(); return; } saveNow(); SFX.door && SFX.door(); goto('go=' + n); }
 function mapEquip() { S.fromMap = true; openEquip(true); }
@@ -265,7 +204,16 @@ cv.addEventListener('pointerdown', e => {
   const mb = typeof MENU_BTN !== 'undefined' ? MENU_BTN : null;
   if (mb && px >= mb.x && px < mb.x + mb.w && py >= mb.y && py < mb.y + mb.h) { mapEquip(); return; }
   if (window.TOUCH && px > VW - 90 && py > VH - 30) { saveNow(); mode = 'title'; titleSel = 1; return; }
+  if (mode === 'map') { mapTouch = { px, py }; return; }
   for (let n = 1; n <= STAGES_NOW; n++) { const p = NODES[n]; if (Math.hypot(px - p.x, py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
+});
+// 地図：指を滑らせたらその向きの部屋へ。滑らせずに離したら、触れた部屋を選ぶ（選んでいる部屋なら入る）
+let mapTouch = null;
+cv.addEventListener('pointerup', e => {
+  if (mode !== 'map' || !mapTouch) return; const t = mapTouch; mapTouch = null;
+  const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, mx = px - t.px, my = py - t.py;
+  if (Math.hypot(mx, my) > 24) { mapDir(mx, my); return; }
+  for (let n = 1; n <= STAGES_NOW; n++) { const p = NODES[n]; if (Math.hypot(t.px - p.x, t.py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
 });
 
 // ================= 毎フレーム =================
@@ -273,11 +221,7 @@ const _update = update;
 update = function (dt) {
   if (mode === 'title' || mode === 'map') {
     time += dt; fade = Math.max(0, fade - dt * 1.5); titleConfirm = Math.max(0, titleConfirm - dt);
-    if (mode === 'map' && mapPos) { const t = NODES[mapSel], dx = t.x - mapPos.x, dy = t.y - mapPos.y, sp = 260 * dt;
-      // 縦→横の順ではなく、道の形（横→縦）に沿って歩く
-      if (Math.abs(dy) > .5 && Math.abs(dx) <= .5) mapPos.y += Math.sign(dy) * Math.min(sp, Math.abs(dy));
-      else if (Math.abs(dx) > .5) { const goingUp = dy < 0; if (goingUp) mapPos.x += Math.sign(dx) * Math.min(sp, Math.abs(dx)); else if (Math.abs(dy) > .5) mapPos.y += Math.sign(dy) * Math.min(sp, Math.abs(dy)); else mapPos.x += Math.sign(dx) * Math.min(sp, Math.abs(dx)); }
-      else { mapPos.x = t.x; mapPos.y = t.y; } }
+    if (mode === 'map') mapWalk(dt);
     return;
   }
   if (mode === 'end' && !endSaved && SAVE) { endSaved = true; const d = snapshot(); d.cleared[STAGE] = 1; writeSave(d); }

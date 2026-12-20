@@ -175,7 +175,7 @@ cv.addEventListener('pointerdown', e => {
   if (mode === 'end') { if (endT > 5) { if (window.afterEnd) afterEnd(); else location.reload(); } return; }
   if (mode === 'play' && !window.TOUCH && typeof MENU_BTN !== 'undefined') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, b = MENU_BTN; if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { openEquip(false); return; } }
   if (mode === 'craft' && (e.clientX - r.left) / r.width * VW > VW - 54 && (e.clientY - r.top) / r.height * VH < 24) { craftKey('q'); return; }
-  if (mode === 'craft') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, i = craftCells.findIndex(c => px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h); if (i >= 0) { if (i === craftSel) craftKey('e'); else craftSel = i; } return; }
+  if (mode === 'craft') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, i = craftCells.findIndex(c => !c.ghost && px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h); if (i >= 0) { if (i === craftSel) craftKey('e'); else craftSel = i; } return; }
   if (mode !== 'play') return;
   const lev = leverTargets().find(t => Math.abs(t.x - x) < 18 && Math.abs(t.y - y) < 18);
   if (lev) return sendBird(lev);
@@ -348,7 +348,40 @@ function respawn() {
 const FIXED_LOOT = { '15,4': 'oldlamp', '22,14': 'oldlamp', '34,4': 'tin', '17,22': 'spring2', '17,13': 'magnet', '54,2': 'ratchet', '50,22': 'goldgear' }; // 決まった樽・木箱の中身
 const COMMON = ['bolt', 'gear', 'wood', 'nail', 'bread', 'powder'];
 const haveSpring2 = () => S.mats.spring2 > 0 || S.up.dmg || pickups.some(p => p.kind === 'spring2');
-function drop(kind, x, y, n = 1) { pickups.push({ kind, x, y, n, t: 0 }); }
+function drop(kind, x, y, n = 1) { const p = { kind, x, y, n, t: 0 }; unstick(p); pickups.push(p); }
+// 落とし物が壁にめり込んだり、壁の向こうに落ちたりしたら、少女が歩いて行ける一番近い床へ移す
+let REACH = null, reachT = -1;
+function reachMap() {
+  if (REACH && reachT === time) return REACH;
+  const W = MW, H = MH, seen = new Uint8Array(W * H), q = [];
+  const sx = Math.floor(girl.x / TS), sy = Math.floor((girl.y - 4) / TS);
+  const push = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const k = y * W + x; if (seen[k] || solidAt(x, y)) return; seen[k] = 1; q.push(k); };
+  push(sx, sy); if (!q.length) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) push(sx + dx, sy + dy);
+  for (let i = 0; i < q.length; i++) { const x = q[i] % W, y = q[i] / W | 0; push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1); }
+  reachT = time; return (REACH = seen);
+}
+function unstick(p, onlyWall) {
+  if (typeof MW === 'undefined' || !MAP) return;
+  const tx = Math.floor(p.x / TS), ty = Math.floor((p.y - 4) / TS);
+  if (onlyWall && !solidAt(tx, ty)) return;
+  const R = reachMap();
+  if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && R[ty * MW + tx]) {
+    // 床の上でも壁ぎわに寄りすぎていたら少し離す
+    const fx = p.x - tx * TS, fy = p.y - 4 - ty * TS;
+    if (fx < 10 && !R[ty * MW + tx - 1]) p.x = tx * TS + 10; if (fx > TS - 10 && !R[ty * MW + tx + 1]) p.x = tx * TS + TS - 10;
+    if (fy < 12 && !R[(ty - 1) * MW + tx]) p.y = ty * TS + 16; if (fy > TS - 6 && !R[(ty + 1) * MW + tx]) p.y = ty * TS + TS - 2;
+    return;
+  }
+  let best = null, bd = 1e9;
+  for (let r = 1; r < 40 && !best; r++) for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) {
+    if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || x < 0 || y < 0 || x >= MW || y >= MH || !R[y * MW + x]) continue;
+    const d = Math.hypot(x * TS + 16 - p.x, y * TS + 20 - p.y); if (d < bd) { bd = d; best = [x, y]; }
+  }
+  if (!best) return;
+  // 同じ床に重ならないよう少しずらす
+  const same = pickups.filter(q => Math.floor(q.x / TS) === best[0] && Math.floor((q.y - 4) / TS) === best[1]).length;
+  p.x = best[0] * TS + 16 + ((same % 3) - 1) * 9; p.y = best[1] * TS + 20 + ((same / 3 | 0) % 2) * 6; p.stuck = false;
+}
 function collect(p) {
   if (p.kind === 'bolt') { if (S.crossbow) addBolts(p.n); else S.bolts += p.n; SFX.pick(); return; }
   if (p.kind === 'bread') { girl.hp = Math.min(girl.maxHp, girl.hp + 1); SFX.heal(); return; }
@@ -485,6 +518,7 @@ function update(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) { const n = enemies[i]; if ((n.kind === 'rat' || (FOES[n.kind] && FOES[n.kind].fade)) && n.hp <= 0 && n.t > 2) enemies.splice(i, 1); }
   if (!FZ) updateBolts(dt);
   if (window.arsenalUpdate) arsenalUpdate(dt, FZ);
+  if (mode === 'play' && (time * 2 | 0) !== ((time - dt) * 2 | 0)) for (const p of pickups) unstick(p, true); // 半秒ごとに、壁の中に残った物を救い出す
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i]; if (mode !== 'play' || FZ || !COMMON.includes(p.kind)) continue;
     if (p.kind === 'bread' && girl.hp >= girl.maxHp) continue;
@@ -500,7 +534,7 @@ function update(dt) {
   if (shake > 0) shake = Math.max(0, shake - dt * 12);
   if (mode === 'end') endT += dt;
   // カメラ
-  const tx = Math.max(0, Math.min(MW * TS - VW, girl.x - VW / 2)); let ty = Math.max(0, Math.min(MH * TS - VH, girl.y - 20 - VH / 2));
+  const tx = Math.max(0, Math.min(MW * TS - VW, girl.x - VW / 2)); let ty = Math.max(0, Math.min(MH * TS - VH, girl.y - 20 - VH / 2)); if (HOOK.camY) ty = HOOK.camY(ty);
   if (HOOK.camY) ty = HOOK.camY(ty);
   cam.x += (tx - cam.x) * Math.min(1, dt * 6); cam.y += (ty - cam.y) * Math.min(1, dt * 6);
 }
@@ -789,7 +823,7 @@ function draw() {
   if (window.extraObjs) extraObjs(objs);
   for (const b of bombs) objs.push({ y: b.y, d: () => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(b.x, b.y, 6, 3, 0, 0, 7); g.fill(); icon((b.R || 40) > 44 ? 'bigbomb' : 'bomb', b.x - 8, b.y - 14 - b.h); if (b.landed && (time * 16 | 0) % 2) { g.fillStyle = '#fff0a0'; g.fillRect(b.x + 1, b.y - 16, 2, 2); } } });
   for (const n of enemies) objs.push({ y: n.y, d: () => drawEnemy(n) });
-  for (const p of pickups) objs.push({ y: p.y - 2, d: () => { const bob = p.stuck ? 0 : Math.sin(time * 4 + p.x) * 1.5; const special = !COMMON.includes(p.kind); if (['goldgear', 'core'].includes(p.kind)) { g.fillStyle = `rgba(255,110,80,${.25 + .2 * Math.sin(time * 8)})`; g.fillRect(p.x - 12, p.y - 18 + bob, 24, 24); } if (special) { g.fillStyle = `rgba(255,226,154,${.25 + .2 * Math.sin(time * 6)})`; g.fillRect(p.x - 10, p.y - 16 + bob, 20, 20); } icon(p.kind, p.x - 8, p.y - 14 + bob); if (p.n > 1) { g.fillStyle = '#ffe29a'; g.fillRect(p.x + 4, p.y - 16, 2, 2); g.fillRect(p.x + 7, p.y - 16, 2, 2); } } });
+  for (const p of pickups) objs.push({ y: p.y - 2, d: () => { const bob = p.stuck ? 0 : Math.sin(time * 4 + p.x) * 1.5; const special = !COMMON.includes(p.kind); if (['goldgear', 'core'].includes(p.kind)) { g.fillStyle = `rgba(255,110,80,${.25 + .2 * Math.sin(time * 8)})`; g.fillRect(p.x - 12, p.y - 18 + bob, 24, 24); } const big = window.bigPickup && bigPickup(p.kind); if (big) { const gl = .3 + .2 * Math.sin(time * 6); g.fillStyle = big.col.replace('A', gl); g.beginPath(); g.ellipse(p.x, p.y - 12 + bob, 20, 18, 0, 0, 7); g.fill(); glyph(g, p.kind.startsWith('w:') ? p.kind.slice(2) : p.kind, p.x - 16, p.y - 28 + bob, 2); } else { if (special) { g.fillStyle = `rgba(255,226,154,${.25 + .2 * Math.sin(time * 6)})`; g.fillRect(p.x - 10, p.y - 16 + bob, 20, 20); } if (p.kind.startsWith('c:') && window.drawCard) { const [, t, lv] = p.kind.split(':'); drawCard(g, { t, lv: +lv || 1 }, p.x - 6, p.y - 16 + bob, .5); } else icon(p.kind, p.x - 8, p.y - 14 + bob); } if (p.n > 1) { g.fillStyle = '#ffe29a'; g.fillRect(p.x + 4, p.y - 16, 2, 2); g.fillRect(p.x + 7, p.y - 16, 2, 2); } } });
   if (S.windKeyDrop) objs.push({ y: S.windKeyDrop[1], d: () => { const [x, y] = S.windKeyDrop; icon('windkey', x - 8, y - 18 + Math.sin(time * 3) * 2); } });
   objs.push({ y: bird.st === 'broken' ? bird.y + 4 : (bird.st === 'shoulder' ? girl.y + 1 : bird.y + 40), d: drawBird });
   objs.sort((a, b) => a.y - b.y).forEach(o => o.d());
