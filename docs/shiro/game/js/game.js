@@ -159,7 +159,7 @@ addEventListener('keydown', e => {
   if (k === 'e' || k === 'z') dbgKey(k);
   if (mode === 'play' && HOOK.frozen && HOOK.frozen()) return;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-  if (mode === 'end') { if (k === 'r' || k === 'enter') location.reload(); return; }
+  if (mode === 'end') { if ((k === 'r' || k === 'enter' || k === 'e') && endT > 5) { if (window.afterEnd) afterEnd(); else location.reload(); } return; }
   if (k === 'tab') e.preventDefault();
   if (mode === 'craft') { craftKey(k); return; }
   if ((k === 'i' || k === 'tab') && mode === 'play' && window.openEquip) { openEquip(false); return; }
@@ -172,7 +172,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW + cam.x, y = (e.clientY - r.top) / r.height * VH + cam.y;
-  if (mode === 'end') { location.reload(); return; }
+  if (mode === 'end') { if (endT > 5) { if (window.afterEnd) afterEnd(); else location.reload(); } return; }
   if (mode === 'play' && !window.TOUCH && typeof MENU_BTN !== 'undefined') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, b = MENU_BTN; if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { openEquip(false); return; } }
   if (mode === 'craft' && (e.clientX - r.left) / r.width * VW > VW - 54 && (e.clientY - r.top) / r.height * VH < 24) { craftKey('q'); return; }
   if (mode === 'craft') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, i = craftCells.findIndex(c => px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h); if (i >= 0) { if (i === craftSel) craftKey('e'); else craftSel = i; } return; }
@@ -475,7 +475,7 @@ function update(dt) {
   if (hitStop > 0) { hitStop -= dt; return; }
   if (mode === 'intro') { fade = Math.max(0, fade - dt * .6); if (fade === 0) mode = 'play'; }
   if (mode === 'fall') { fade = Math.min(1, fade + dt * .8); if (fade >= 1) respawn(); }
-  if (mode === 'next') { fade = Math.min(1, fade + dt * .7); if (fade >= 1) { const f = window['startStage' + (STAGE + 1)]; if (f) f(); } return; }
+  if (mode === 'next') { fade = Math.min(1, fade + dt * .7); if (fade >= 1) { if (window.stageClear) { fade = 1; mode = 'leaving'; stageClear(); } else { const f = window['startStage' + (STAGE + 1)]; if (f) f(); } } return; }
   if (mode === 'craft') { for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 60) * dt; p.life -= dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1); return; }
   if (mode === 'play') S.playT += dt; if (S.crankHint > 0) S.crankHint -= dt;
   const FZ = HOOK.frozen && HOOK.frozen(); // 敵に時を止められている間は、少女も鳥も矢も動けない
@@ -1029,4 +1029,4 @@ function drawEnd() {
 let last = 0;
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); draw(); requestAnimationFrame(frame); }
 // 後から読み込むファイル（装備・敵・各面）がそろってから始める
-Promise.all([atlasReady, ...NAMES.map(load)]).then(() => { const go = () => { resize(); spawnEnemies(); requestAnimationFrame(frame); }; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go(); });
+Promise.all([atlasReady, ...NAMES.map(load)]).then(() => { const go = () => { resize(); spawnEnemies(); if (window.boot) boot(); requestAnimationFrame(frame); }; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go(); });

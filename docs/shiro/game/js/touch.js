@@ -104,8 +104,8 @@
   }
   (function loop() {
     try {
-      for (const d of B) { if (d.cv) paint(d, d.icx ? d.icx() : d.ic); d.el.classList.toggle('off', !d.ok()); d.el.style.display = mode === 'craft' ? 'none' : 'grid'; }
-      base.style.display = zone.style.display = mode === 'craft' ? 'none' : '';
+      for (const d of B) { if (d.cv) paint(d, d.icx ? d.icx() : d.ic); d.el.classList.toggle('off', !d.ok()); d.el.style.display = mode === 'play' || mode === 'intro' ? 'grid' : 'none'; }
+      base.style.display = zone.style.display = mode === 'play' || mode === 'intro' ? '' : 'none';
       esc.style.display = mode === 'craft' ? 'grid' : 'none'; menu.style.display = mode === 'play' ? 'grid' : 'none';
     } catch (e) { }
     requestAnimationFrame(loop);
