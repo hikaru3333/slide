@@ -160,7 +160,7 @@ function drawKeeperBody(n, k) {
 function drawKeeper(n) { flashDraw(() => drawKeeperBody(n, 1), n.flash > 0); if (n.st === 'spent' && n.hp > 0) { if (Math.random() < .2) steam(n.x, n.y - 50); stars(n.x, n.y - 54); } }
 
 // ---- ボス：時計番の長 ----
-function makeTBoss() { return { kind: 'tboss', x: 22.5 * TS, y: 28 * TS, hp: 300, maxHp: 300, st: 'sleep', t: 0, cd: 2, stopT: 5, flash: 0, stun: 0, vx: 0, vy: 0, face: 1, placed: 0, dd: [0, 0] }; }
+function makeTBoss() { return { kind: 'tboss', x: 22.5 * TS, y: 28 * TS, hp: 900, maxHp: 900, st: 'sleep', t: 0, cd: 2, stopT: 5, flash: 0, stun: 0, vx: 0, vy: 0, face: 1, placed: 0, dd: [0, 0] }; }
 function updateTBoss(n, dt) {
   if (n.st === 'sleep') { if (girl.x < 28.5 * TS && girl.y > 22.5 * TS && girl.x > 16.5 * TS) { n.st = 'walk'; n.t = 0; S3.bossOn = true; SFX.alert(); for (let k = 0; k < 3; k++) tone(330, 330, .6, 'triangle', .08, k * .5); } return; }
   if (n.hp <= 0) return;
@@ -228,7 +228,7 @@ function checkFall() {
 function stage3Hooks() {
   for (const k of Object.keys(HOOK)) delete HOOK[k];
   HOOK.solid = s3solid; HOOK.sight = s3sight; HOOK.tile = s3tile; HOOK.drawUnder = s3under; HOOK.objs = s3objs;
-  HOOK.loot = { '57,8': 'core', '45,32': 'goldgear', '3,36': 'w:beam', '19,20': 'goldgear', '44,20': 'card', '36,29': 'card' };
+  HOOK.loot = { '57,8': 'core', '45,32': 'goldgear', '3,36': 'w:beam', '19,20': 'goldgear', '44,20': 'w:blunder2', '36,29': 'card' };
   HOOK.groundAfter = gg => { gg.fillStyle = 'rgba(70,50,20,.10)'; gg.fillRect(0, 0, MW * TS, MH * TS); };
   HOOK.frozen = () => S3.stop > 0;
   HOOK.freeze = n => S3.stop > 0 && n !== S3.stopper;
@@ -289,7 +289,7 @@ function stage3Hooks() {
     checkFall();
     for (const b of BLADES3) { const o = bladeBob(b); if (Math.abs(girl.x - o.x) < 13 && Math.abs(girl.y - 10 - o.y) < 15) hurtGirl(1, girl.x + (girl.x < o.x ? 20 : -20), girl.y); }
     if (S3.bossDead) { S3.deadT += dt; if (S3.deadT > 2.5 && !S3.stairs) { S3.stairs = true; MAP[24][22] = 'U'; dirty = true; SFX.craft(); for (let k = 0; k < 30; k++) burst(22.5 * TS, 24.5 * TS, '#ffd27a', 1); } }
-    if (S3.stairs && Math.abs(girl.x - 22.5 * TS) < 14 && Math.abs(girl.y - 24.8 * TS) < 14) { mode = 'end'; endT = 0; }
+    if (S3.stairs && Math.abs(girl.x - 22.5 * TS) < 14 && Math.abs(girl.y - 24.8 * TS) < 14) { mode = 'next'; fade = 0; }
   };
 }
 

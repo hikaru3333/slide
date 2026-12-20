@@ -138,7 +138,7 @@ const cam = { x: 0, y: 0 };
 function makeRat(x, y, home) { return { kind: 'rat', x, y, hp: 3, st: 'idle', t: 0, vx: 0, vy: 0, cd: 0, stun: 0, dir: 1, flash: 0, home }; }
 function makeWar(x, y, dir) { return { kind: 'war', x, y, px: x, py: y, pdir: dir, hp: 18, maxHp: 18, st: 'post', t: 0, dir, vx: 0, vy: 0, stun: 0, flash: 0, step: 0 }; }
 function makeMachine(x, y) { return { kind: 'machine', x, y, hp: 24, maxHp: 24, t: 0, spawnT: 3, flash: 0, st: 'on' }; }
-function makeBoss(x, y) { return { kind: 'boss', x, y, hx: x, hy: y, hp: 170, maxHp: 170, st: 'sleep', t: 0, vx: 0, vy: 0, stun: 0, flash: 0, vuln: 0, chargeT: 5, spinT: 9, ring: null, dashDir: [0, 0], step: 0 }; }
+function makeBoss(x, y) { return { kind: 'boss', x, y, hx: x, hy: y, hp: 500, maxHp: 500, st: 'sleep', t: 0, vx: 0, vy: 0, stun: 0, flash: 0, vuln: 0, chargeT: 5, spinT: 9, ring: null, dashDir: [0, 0], step: 0 }; }
 const S1_FIXED = [
   { id: 'm1', k: 'machine', x: 29.5, y: 15.9 }, { id: 'm2', k: 'machine', x: 53.5, y: 17.9 },
   { id: 'w1', k: 'war', x: 6.5, y: 15.6, d: 'down' }, { id: 'w2', k: 'war', x: 13.5, y: 19.6, d: 'left' },

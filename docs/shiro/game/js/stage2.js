@@ -51,7 +51,7 @@ HOOK.solid = (c, tx, ty) => {
   return undefined;
 };
 HOOK.sight = (c) => { if (STAGE !== 2) return undefined; if ('123Ovbqjy'.includes(c)) return false; return undefined; };
-HOOK.loot = { '8,4': 'w:blunder', '28,20': 'core', '27,48': 'card', '5,56': 'goldgear' };
+HOOK.loot = { '8,4': 'w:blunder', '28,20': 'w:crossbow2', '27,48': 'card', '5,56': 'goldgear' };
 
 // ---- 地面の描画（タイルの上書き）----
 const WET = { bed: '#1e2a2e', bedL: '#2a3a3e', mud: '#3a3226', mudD: '#2a2418', mudL: '#5a4a32' };
@@ -212,8 +212,8 @@ HOOK.defeat = {
 const allValvesDown = () => !enemies.some(e => e.kind === 'valve' && e.hp > 0);
 
 // ---- ボス：大ポンプ ----
-function makePBoss() { return { kind: 'pboss', x: 40.5 * TS, y: 18.6 * TS, hp: 220, maxHp: 220, st: 'sleep', t: 0, cd: 2, flash: 0, stun: 0, vx: 0, vy: 0, vuln: 0, sweep: null, ringAt: null, hose: 0 }; }
-function makeValve(side) { return { kind: 'valve', side, x: 40.5 * TS + side * 46, y: 18.6 * TS - 6, hp: 44, maxHp: 44, st: 'on', t: 0, flash: 0, stun: 0, vx: 0, vy: 0 }; }
+function makePBoss() { return { kind: 'pboss', x: 40.5 * TS, y: 18.6 * TS, hp: 660, maxHp: 660, st: 'sleep', t: 0, cd: 2, flash: 0, stun: 0, vx: 0, vy: 0, vuln: 0, sweep: null, ringAt: null, hose: 0 }; }
+function makeValve(side) { return { kind: 'valve', side, x: 40.5 * TS + side * 46, y: 18.6 * TS - 6, hp: 100, maxHp: 100, st: 'on', t: 0, flash: 0, stun: 0, vx: 0, vy: 0 }; }
 function updatePBoss(n, dt) {
   n.vuln = Math.max(0, n.vuln - dt); n.hose += dt;
   if (n.st === 'sleep') { if (girl.y > 12.4 * TS && girl.x > 33.5 * TS) { n.st = 'wake'; n.t = 0; S2.bossOn = true; SFX.hiss(); } return; }

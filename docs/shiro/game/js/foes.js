@@ -27,6 +27,7 @@ function foesUpdate(dt) {
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i];
     if (h.k === 'wave') { h.r += h.speed * dt; const d = Math.hypot(girl.x - h.x, (girl.y - h.y) / .6); if (!h.hit && mode === 'play' && Math.abs(d - h.r) < 9) { h.hit = true; hurtGirl(h.dmg, h.x, h.y); } if (h.r > h.max) hazards.splice(i, 1); }
+    else if (h.k === 'line') { h.t += dt; if (h.t > 0 && !h.hit && mode === 'play' && segD(girl.x, girl.y - 14, h.x, h.y, h.x + Math.cos(h.a) * h.len, h.y + Math.sin(h.a) * h.len) < 8) { h.hit = true; hurtGirl(h.dmg, h.x, h.y); } if (h.t > h.dur) hazards.splice(i, 1); }
     else if (h.k === 'beam') { h.t += dt; h.a += h.va * dt; const x1 = h.x + Math.cos(h.a) * h.len, y1 = h.y + Math.sin(h.a) * h.len * .7; if (mode === 'play' && segD(girl.x, girl.y - 12, h.x, h.y, x1, y1) < 9) hurtGirl(h.dmg, h.x, h.y); if (h.t > h.dur) hazards.splice(i, 1); }
   }
 }
@@ -38,6 +39,7 @@ function foesLights(L) { for (const s of fshots) L.push({ x: s.x, y: s.y, r: 14 
 function foesGlowDraw() {
   for (const h of hazards) {
     if (h.k === 'wave') { g.strokeStyle = 'rgba(220,230,255,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 7); g.stroke(); g.strokeStyle = 'rgba(255,120,80,.5)'; g.lineWidth = 10; g.stroke(); }
+    if (h.k === 'line') { const x1 = h.x + Math.cos(h.a) * h.len, y1 = h.y + Math.sin(h.a) * h.len; if (h.t < 0) { g.strokeStyle = `rgba(255,80,60,${.3 + .4 * ((time * 12 | 0) % 2)})`; g.lineWidth = 2; } else { g.strokeStyle = 'rgba(255,200,160,.95)'; g.lineWidth = 6; } g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(x1, y1); g.stroke(); }
     if (h.k === 'beam') { const x1 = h.x + Math.cos(h.a) * h.len, y1 = h.y + Math.sin(h.a) * h.len * .7; g.strokeStyle = 'rgba(255,210,120,.35)'; g.lineWidth = 14; g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = 'rgba(255,245,210,.9)'; g.lineWidth = 3; g.stroke(); }
   }
 }
@@ -184,9 +186,9 @@ function midDefeat(n, weapon) {
   for (let k = 0; k < 40; k++) sparks(n.x, n.y - 20, k % 2 ? '#ffd27a' : '#cfd6e6', 1);
 }
 const wakeMid = (n, R = 230) => { if (n.st === 'sleep' && Math.hypot(girl.x - n.x, girl.y - n.y) < R && los(n.x, n.y - 24, girl.x, girl.y - 18)) { n.st = 'roar'; n.t = 0; SFX.alert(); tone(160, 90, .8, 'sawtooth', .07); shake = 5; } };
-window.makeHound = (x, y) => mk('hound', x, y, 170, { st: 'sleep', combo: 0 });
-window.makeCrab = (x, y) => mk('crab', x, y, 220, { st: 'sleep' });
-window.makeKnight = (x, y) => mk('knight', x, y, 280, { st: 'sleep', spin: 0 });
+window.makeHound = (x, y) => mk('hound', x, y, 340, { st: 'sleep', combo: 0 });
+window.makeCrab = (x, y) => mk('crab', x, y, 440, { st: 'sleep' });
+window.makeKnight = (x, y) => mk('knight', x, y, 560, { st: 'sleep', spin: 0 });
 
 Object.assign(FOES, {
   // 犬舎の番犬：走り回り、噛みつきの連続突進・飛びかかり・遠吠え
@@ -351,3 +353,88 @@ spawnEnemies = function () {
   for (const [x, y] of [[33, 19], [24, 21], [36, 14]]) enemies.push(makeSpider(x * TS, y * TS));
   enemies.push(makeBeetle(48 * TS, 8 * TS), makeBeetle(44 * TS, 16 * TS));
 };
+
+// 少し離れた所から、まっすぐの光線（予告の赤い点線のあとに撃つ）
+function lineShot(x, y, a, len, delay = .8, dmg = 1) { hazards.push({ k: 'line', x, y, a, len, t: -delay, dur: .25, dmg, hit: false }); }
+
+// ================= ボス・中ボス：体力で段階が変わる（速くなり、雑魚を呼ぶ） =================
+const BOSSCFG = {
+  boss: { on: n => S.bossLock && !['sleep', 'dying', 'wake'].includes(n.st), sum: [[9, ['rat', 'rat']], [7, ['rat', 'spider', 'spider']], [5, ['spider', 'spider', 'bat', 'bat']]] },
+  pboss: { on: n => S2.bossOn, sum: [[10, ['spider', 'spider']], [7, ['spider', 'bat', 'bat']], [5, ['beetle', 'spider', 'spider', 'bat']]] },
+  tboss: { on: n => S3.bossOn, sum: [[10, ['bat', 'bat']], [8, ['keeper', 'bat']], [6, ['keeper', 'bat', 'bat', 'spider']]] },
+  hound: { on: n => n.st !== 'sleep', sum: [[0], [9, ['rat', 'rat']], [6, ['rat', 'rat', 'spider']]] },
+  crab: { on: n => n.st !== 'sleep', sum: [[0], [9, ['spider', 'spider']], [6, ['spider', 'spider', 'bat']]] },
+  knight: { on: n => n.st !== 'sleep', sum: [[0], [10, ['bat', 'bat']], [7, ['brute']]] },
+};
+const phaseOf = n => { const r = n.hp / n.maxHp; return r > .6 ? 1 : r > .3 ? 2 : 3; };
+function summon(n, kind) {
+  for (let k = 0; k < 8; k++) {
+    const a = Math.random() * 6.28, r = 50 + Math.random() * 60, x = n.x + Math.cos(a) * r, y = n.y + Math.sin(a) * r * .7;
+    if (solidAt(x / TS | 0, y / TS | 0)) continue;
+    const m = kind === 'rat' ? makeRat(x, y) : kind === 'keeper' ? makeKeeper(x / TS, y / TS) : window['make' + kind[0].toUpperCase() + kind.slice(1)](x, y);
+    m.minion = true; m.st = kind === 'rat' ? 'chase' : kind === 'keeper' ? 'walk' : m.st; if (['bat'].includes(kind)) m.st = 'circle'; if (['spider'].includes(kind)) m.st = 'skitter'; if (['beetle'].includes(kind)) m.st = 'near'; if (kind === 'brute') m.st = 'walk';
+    enemies.push(m); for (let q = 0; q < 10; q++) sparks(x, y - 10, '#cfd6e6', 1); return;
+  }
+}
+const _updateEnemyF = updateEnemy;
+updateEnemy = function (n, dt) {
+  const C = BOSSCFG[n.kind] || (FOES[n.kind] && FOES[n.kind].cfg);
+  if (C && n.hp > 0 && C.on(n)) {
+    const p = phaseOf(n);
+    if (n.phase !== p) { if (n.phase) { SFX.alert(); tone(150, 80, .8, 'sawtooth', .07); shake = 8; shockwave(n.x, n.y, 160, 180, 1); rings.push({ x: n.x, y: n.y, r: 70, t: 0, dur: .4, wave: true }); } n.phase = p; n.sumT = 2; }
+    const [every, list] = C.sum[p - 1];
+    if (every) { n.sumT = (n.sumT ?? every) - dt; if (n.sumT <= 0) { n.sumT = every; if (enemies.filter(e => e.minion && e.hp > 0).length < 7) for (const k of list) summon(n, k); } }
+    dt *= [1, 1.15, 1.35][p - 1];
+  }
+  return _updateEnemyF(n, dt);
+};
+
+// ================= 4面から出る雑魚 =================
+window.makeGolem = (x, y) => mk('golem', x, y, 30);
+window.makeSentry = (x, y) => mk('sentry', x, y, 24, { aim: 0 });
+Object.assign(FOES, {
+  // 歯車の人形：重い足取りで近づき、歯車を投げ、近いと叩きつける
+  golem: {
+    kb: 30, hit: n => ({ x: n.x, y: n.y - 26, r: 14 }),
+    update(n, dt, dx, dy, d) {
+      if (n.hp <= 0) return; if (n.st === 'idle') { if (seesGirl(n, 220)) n.st = 'walk'; return; }
+      n.face = dx >= 0 ? 1 : -1;
+      if (n.st === 'walk') { if (d > 70) move(n, dx / d * 30 * dt, dy / d * 30 * dt, 9); n.cd -= dt;
+        if (n.cd <= 0) { if (d < 70) { n.st = 'slamprep'; n.t = 0; rings.push({ x: n.x, y: n.y, r: 56, t: 0, dur: .7, warn: true }); SFX.hiss(); } else { n.st = 'throw'; n.t = 0; } } }
+      else if (n.st === 'throw') { if (n.t > .5) { const a = Math.atan2(girl.y - 16 - (n.y - 30), girl.x - n.x); for (const o of [-.15, .15]) fshot(n.x, n.y - 30, Math.cos(a + o) * 160, Math.sin(a + o) * 160, { col: '#c8962e', r: 6 }); SFX.swing(); n.st = 'walk'; n.cd = 2.2; } }
+      else if (n.st === 'slamprep') { if (n.t > .7) { SFX.slam(); shake = 6; rings.push({ x: n.x, y: n.y, r: 56, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - n.x, (girl.y - n.y) / .6) < 56) hurtGirl(1, n.x, n.y); n.st = 'rest'; n.t = 0; } }
+      else if (n.st === 'rest') { if (n.t > .9) { n.st = 'walk'; n.cd = 1.4; } }
+    },
+    draw(n) {
+      const x = n.x, y = n.y, dead = n.hp <= 0, pr = (n.st === 'slamprep' || n.st === 'throw') && (n.t * 12 | 0) % 2; shadow(x, y, 14);
+      flashDraw(() => {
+        if (dead) { g.fillStyle = '#5a4a32'; g.fillRect(x - 14, y - 8, 28, 8); gearShape2(x + 6, y - 10, 6, '#a8752e'); return; }
+        const st = n.st === 'walk' ? Math.sin(n.t * 5) * 2 : 0;
+        g.fillStyle = '#4a3a24'; g.fillRect(x - 9 + st, y - 14, 7, 14); g.fillRect(x + 2 - st, y - 14, 7, 14);
+        g.fillStyle = pr ? '#ffffff' : '#7a6040'; g.fillRect(x - 13, y - 40, 26, 28); gearShape2(x, y - 27, 8, '#c8962e', time * 2); g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(x, y - 27, 3, 0, 7); g.fill();
+        g.fillStyle = '#6a5034'; g.fillRect(x - 8, y - 52, 16, 13); g.fillStyle = '#ffb060'; g.fillRect(x - 4 + n.face * 2, y - 47, 3, 3);
+        g.fillStyle = '#5a4430'; g.fillRect(x - 19, y - 38, 6, 20); g.fillRect(x + 13, y - 38, 6, 20);
+      }, n.flash > 0);
+      if (n.st === 'rest' && !dead) stars(x, y - 60);
+    },
+    defeat(n) { SFX.boom(); n.st = 'dead'; lootMats(n, 8, 20); cardDrop(n, .1); },
+  },
+  // 見張り砲台：動かない。赤い点線で狙い、少しして光線を撃つ
+  sentry: {
+    kb: 0, hit: n => ({ x: n.x, y: n.y - 16, r: 11 }),
+    update(n, dt, dx, dy, d) {
+      if (n.hp <= 0) return; n.cd -= dt;
+      if (n.cd <= 0 && d < 300 && los(n.x, n.y - 16, girl.x, girl.y - 16)) { n.cd = 2.6; n.aim = Math.atan2(girl.y - 14 - (n.y - 16), girl.x - n.x); lineShot(n.x, n.y - 16, n.aim, 320, .8, 1); tone(800, 1600, .6, 'sine', .03); }
+    },
+    draw(n) {
+      const x = n.x, y = n.y, dead = n.hp <= 0; shadow(x, y, 11);
+      flashDraw(() => {
+        g.fillStyle = '#3a3e4a'; g.fillRect(x - 10, y - 10, 20, 10); g.fillStyle = '#5a6070'; g.fillRect(x - 8, y - 24, 16, 14);
+        if (!dead) { g.save(); g.translate(x, y - 18); g.rotate(n.aim); g.fillStyle = '#2a2e38'; g.fillRect(0, -2, 14, 4); g.restore(); g.fillStyle = n.cd > 1.8 ? '#ff5a4a' : '#ff9a7a'; g.beginPath(); g.arc(x, y - 18, 3, 0, 7); g.fill(); }
+        else { g.fillStyle = '#2a2a2a'; g.fillRect(x - 6, y - 20, 12, 6); }
+      }, n.flash > 0);
+    },
+    defeat(n) { SFX.boom(); n.st = 'dead'; lootMats(n, 6, 16); cardDrop(n, .08); },
+  },
+});
+function gearShape2(cx, cy, R, col, a = 0) { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 16; k++) { const t = a + k * Math.PI / 8, r = k % 2 ? R : R + 3; g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); } g.closePath(); g.fill(); }
