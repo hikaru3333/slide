@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動画にアニメーションする輪を表示</title>
+    <style>
+        /* 動画のスタイル */
+        #videoContainer {
+            position: relative;
+            width: 600px;
+            height: 400px;
+        }
+
+        video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* canvasを動画の上に重ねる */
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* canvasをクリックしてもビデオの操作を妨げない */
+        }
+    </style>
+</head>
+<body>
+    <div id="videoContainer">
+        <!-- 動画を埋め込む -->
+        <video id="myVideo" autoplay muted loop>
+            <source src="VID.mp4" type="video/mp4">
+            お使いのブラウザでは動画を再生できません。
+        </video>
+
+        <!-- 動画の上にcanvasを重ねる -->
+        <canvas id="myCanvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('myCanvas');
+        const ctx = canvas.getContext('2d');
+        const videoContainer = document.getElementById('videoContainer');
+
+
+// Canvas要素からストリームを取得
+const stream = canvas.captureStream(); 
+const mediaRecorder = new MediaRecorder(stream);
+const chunks = [];
+
+        // canvasのサイズを動画コンテナに合わせる
+        canvas.width = videoContainer.offsetWidth;
+        canvas.height = videoContainer.offsetHeight;
+
+        let x = 300;  // 円の初期位置
+        let y = 10;
+        let radius = 30;  // 円の半径
+        let t = 0;  
+        let alpha = 0;
+
+        // 円をアニメーションさせる
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);  // 以前の描画をクリア
+
+            if(t<=120){
+            }
+            else if(t<=180){
+            // 薄まる円を描画
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = 'rgba(255, 255, 255, ${alpha})';  // 境界線の色を黒に設定
+            ctx.lineWidth = 2;  // 境界線の太さ
+            ctx.stroke();
+
+            alpha+=1/60;
+
+            // 円の位置と透明度を変更
+            x += 0;  // 横方向に移動
+            y += 1/3;  // 縦方向に移動
+            }
+            else if(t<=500){
+            // 薄まる円を描画
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';  // 境界線の色を黒に設定
+            ctx.lineWidth = 2;  // 境界線の太さ
+            ctx.stroke();
+
+            // 円の位置と透明度を変更
+            x += 0;  // 横方向に移動
+            y += 1/3;  // 縦方向に移動
+            }
+
+            // 透明度が0より小さくなったらリセット
+            t++
+            requestAnimationFrame(animate);  // 次のフレームで再度描画
+        }
+
+//　録画＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+mediaRecorder.ondataavailable = function (e) {
+  chunks.push(e.data);
+};
+mediaRecorder.onstop = function (e) {
+  const blob = new Blob(chunks, { 'type' : 'video/mp4' });
+  const videoURL = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = videoURL;
+  a.download = 'canvas_animation.mp4';
+  document.body.appendChild(a);
+  a.click();
+};
+
+
+        //録画開始
+mediaRecorder.start();
+
+        // アニメーションを開始
+        animate();
+
+
+//録画終了
+setTimeout(function () {mediaRecorder.stop();}, 10000); // 5秒後に録画停止
+
+
+
+
+
+    </script>
+</body>
+</html>

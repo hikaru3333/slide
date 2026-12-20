@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>波アニメーション</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+//　録画が可能
+// Canvas要素の取得
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+// Canvas要素からストリームを取得
+const stream = canvas.captureStream(); 
+const mediaRecorder = new MediaRecorder(stream);
+const chunks = [];
+
+// キャンバスのサイズをウィンドウサイズに合わせる
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// パラメータ
+var t=0;
+const v=1;
+const photon = {
+  x: 100, // 初期
+  y: 150, // 初期
+  rx: 10, // 
+  ry: 100, // 
+  ang: -1/4, //波面傾斜
+  vx: 0,
+  vy: 0
+};
+
+//配列
+let ptns = [];
+
+//光波の描画　x,y,r,R,t,
+function drawphoton(){
+  ptns.forEach((ptn, ptnIndex) => {
+    if(ptn.x>-20 && ptn.x<canvas.width+20){
+      if(ptn.x<=150){
+        x=ptn.x
+        y=ptn.y
+        w=ptn.rx
+        h=ptn.ry}
+      else if(ptn.x<=550){
+        x=ptn.x
+        y=Math.sqrt((x-350)**2+20)/2+150
+        w=ptn.rx
+        h=ptn.ry*(Math.sqrt((x-350/200)**2+10))
+      }
+      else{
+        x=ptn.x
+        y=ptn.y
+        w=ptn.rx
+        h=ptn.ry
+      }
+      if(ptn.type==0){
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, h);
+        gradient.addColorStop(0, 'rgba(139, 0, 0, 1)');   // 中央は青で不透明
+        gradient.addColorStop(1, 'rgba(139, 0, 0, 0)');   // 外側は透明
+        ctx.fillStyle = gradient;
+      }
+      else if(ptn.type==1){
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, h);
+        gradient.addColorStop(0, 'rgba(255, 0, 0, 1)');   // 中央は青で不透明
+        gradient.addColorStop(1, 'rgba(255, 0, 0, 0)');   // 外側は透明
+        ctx.fillStyle = gradient;
+      }
+      else if(ptn.type==2){
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, h);
+        gradient.addColorStop(0, 'rgba(0, 255, 0, 1)');   // 中央は青で不透明
+        gradient.addColorStop(1, 'rgba(0, 255, 0, 0)');   // 外側は透明
+        ctx.fillStyle = gradient;
+      }
+      
+      
+      ctx.beginPath();
+      ctx.fillRect(x-ptn.rx,y-ptn.ry,w,h*2)
+      ctx.fill(); 
+    }
+    // 削除
+    if(ptn.t==t){
+      ptns.splice(ptnIndex, 1);}
+  });
+  ptns = ptns.filter(ptn => {
+    ptn.x+=ptn.vx;
+    ptn.y-=ptn.vy;
+  return ptn.x > -1000 && ptn.x < canvas.width+1000 && ptn.y > -1000 && ptn.y < canvas.height+1000;
+  });
+}
+
+//生成
+function generatePhoton(t0, type){
+  ptns.push({
+    x: photon.x,
+    y: photon.y,
+    rx: photon.rx, // 
+    ry: photon.ry, // 
+    ang: photon.ang, //波面傾斜
+    vx: photon.vx,
+    vy: photon.vy,
+    t: t0,
+    type: type
+  });
+}
+
+let animationId; // requestAnimationFrame の戻り値
+let isAnimating = true; // アニメーションの状態を示すフラグ
+
+// アニメーションの描画
+function draw() {
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  //移動
+  //photon1
+  //signal
+  r=8
+  for (var i = 0; i <= r; i++) {
+    if(t==i+20){
+    photon.x=50; photon.y=25; photon.rx=1; photon.ry=15*Math.sqrt(1-((i-r/2)*2/r)**2); photon.ang=0; 
+    photon.vx=v;
+    photon.vy=0;
+    generatePhoton(500+i,0)}
+  }
+
+  for (var i = 0; i <= r; i++) {
+    if(t==i+35){
+    photon.x=50; photon.y=25; photon.rx=1; photon.ry=15*Math.sqrt(1-((i-r/2)*2/r)**2); photon.ang=0; 
+    photon.vx=v;
+    photon.vy=0;
+    generatePhoton(500+i,0)}
+  }
+
+  for (var i = 0; i <= r; i++) {
+    if(t==i+50){
+    photon.x=50; photon.y=25; photon.rx=1; photon.ry=15*Math.sqrt(1-((i-r/2)*2/r)**2); photon.ang=0; 
+    photon.vx=v;
+    photon.vy=0;
+    generatePhoton(500+i,0)}
+  }
+
+  r=70
+  for (var i = 0; i <= r; i++) {
+    if(t==i+0){
+    photon.x=50; photon.y=250+(i-r/2); photon.rx=1; photon.ry=5*Math.sqrt(1-((i-r/2)*2/r)**2); photon.ang=0; 
+    photon.vx=v;
+    photon.vy=0;
+    generatePhoton(500+i,1)}
+  }
+    
+
+
+  drawphoton();
+
+  /*
+  //線
+  ctx.strokeStyle = 'blue';  // 境界線の色を黒に設定
+  ctx.lineWidth = 1;  // 境界線の太さ
+  ctx.beginPath();
+  ctx.moveTo(0,90);
+  ctx.lineTo(300,90);
+  ctx.stroke();
+  //回折格子
+  ctx.lineWidth = 10;  // 境界線の太さ
+  ctx.fillStyle = 'white';
+  ctx.beginPath();
+  ctx.moveTo(300-Math.sqrt(2)*60/2,-30);
+  ctx.lineTo(300+Math.sqrt(2)*60,330);
+  ctx.lineTo(canvas.width,canvas.height);
+  ctx.lineTo(canvas.width,0);
+  ctx.fill();
+  */
+  //時間
+  t++;
+  animationId = requestAnimationFrame(draw);  
+}
+
+//　録画＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+mediaRecorder.ondataavailable = function (e) {
+  chunks.push(e.data);
+};
+mediaRecorder.onstop = function (e) {
+  const blob = new Blob(chunks, { 'type' : 'video/mp4' });
+  const videoURL = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = videoURL;
+  a.download = 'canvas_animation.mp4';
+  document.body.appendChild(a);
+  a.click();
+};
+
+//録画開始
+//mediaRecorder.start();
+
+// アニメーションの開始
+draw();
+
+//録画終了
+//setTimeout(function () {mediaRecorder.stop();}, 4000); // 5秒後に録画停止
+
+
+// ウィンドウサイズが変更された場合にCanvasのサイズも変更する
+window.addEventListener('resize', function() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+
+</script>
+</body>
+</html>

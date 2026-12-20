@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>将棋ゲーム</title>
+  <style>
+    body { font-family: Arial, sans-serif; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .game-area { display: flex; }
+    .board-container { margin: 0 20px; }
+    .board { display: grid; grid-template-columns: repeat(9, 40px); gap: 1px; border: 1px solid #333; }
+    .cell { width: 40px; height: 40px; display: flex; justify-content: center; align-items: center; border: 1px solid #ccc; box-sizing: border-box; background-color: #f8e8c8; }
+    .cell.selected { background-color: #c8e8f8; }
+    .cell.highlight { background-color: #d0ffd0; cursor: pointer; }
+    .piece { width: 100%; height: 100%; object-fit: contain; }
+    #turn { text-align: center; margin-bottom: 10px; font-size: 1.2em; font-weight: bold; }
+    .captured-pieces { border: 1px solid #000; padding: 5px; margin: 10px 0; min-height: 100px; width: 100px; display: flex; flex-wrap: wrap; align-content: flex-start; }
+    .captured-piece-item { display: flex; flex-direction: column; align-items: center; margin: 2px; border: 1px solid #eee; padding: 2px; cursor: pointer; }
+    .captured-piece-item.selected { background-color: #e0e0e0; }
+    .captured-piece-img { width: 30px; height: 30px; object-fit: contain; }
+    .promotion-dialog {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: white;
+      border: 2px solid black;
+      padding: 20px;
+      z-index: 100;
+      text-align: center;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    }
+    .promotion-dialog button {
+      margin: 10px;
+      padding: 10px 20px;
+      font-size: 1em;
+      cursor: pointer;
+    }
+    #game-over-message {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: rgba(255, 255, 255, 0.9);
+      border: 2px solid red;
+      padding: 30px;
+      font-size: 2em;
+      font-weight: bold;
+      color: red;
+      z-index: 200;
+      display: none; /* 最初は非表示 */
+    }
+  </style>
+</head>
+<body>
+  <div id="turn">Player 1's Turn</div>
+  <div class="game-area">
+    <div id="player2-captured-pieces" class="captured-pieces">
+      <h3>Player 2's Captured</h3>
+    </div>
+    <div class="board-container">
+      <div class="board" id="board"></div>
+    </div>
+    <div id="player1-captured-pieces" class="captured-pieces">
+      <h3>Player 1's Captured</h3>
+    </div>
+  </div>
+
+  <div id="promotion-dialog" class="promotion-dialog" style="display:none;">
+    <p>駒を成りますか？</p>
+    <button id="promote-yes">はい</button>
+    <button id="promote-no">いいえ</button>
+  </div>
+
+  <div id="game-over-message">
+    ゲーム終了！
+  </div>
+
+  <script>
+document.addEventListener('DOMContentLoaded', () => {
+  const boardElement = document.getElementById('board');
+  const turnElement = document.getElementById('turn');
+  const player1CapturedElement = document.getElementById('player1-captured-pieces');
+  const player2CapturedElement = document.getElementById('player2-captured-pieces');
+  const promotionDialog = document.getElementById('promotion-dialog');
+  const promoteYesButton = document.getElementById('promote-yes');
+  const promoteNoButton = document.getElementById('promote-no');
+  const gameOverMessage = document.getElementById('game-over-message');
+
+  const boardSize = 9;
+
+  // 駒の移動定義 (成駒を含む)
+  const directions = {
+    'P': [[-1, 0]], // 歩
+    'L': [[-1, 0]], // 香車
+    'N': [[-2, -1], [-2, 1]], // 桂馬
+    'S': [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 1]], // 銀
+    'G': [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0]], // 金
+    'K': [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]], // 玉
+    'R': [[-1, 0], [1, 0], [0, -1], [0, 1]], // 飛車
+    'B': [[-1, -1], [-1, 1], [1, -1], [1, 1]], // 角
+    'PR': [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]], // 成り飛車 (竜王)
+    'PB': [[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]], // 成り角 (竜馬)
+    'PP': [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0]], // 成り歩 (と金)
+    'PL': [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0]], // 成り香 (成香)
+    'PN': [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0]], // 成り桂 (成桂)
+    'PS': [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0]], // 成り銀 (成銀)
+
+    'p': [[1, 0]], // 相手の歩
+    'l': [[1, 0]], // 相手の香車
+    'n': [[2, -1], [2, 1]], // 相手の桂馬
+    's': [[1, -1], [1, 0], [1, 1], [-1, -1], [-1, 1]], // 相手の銀
+    'g': [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, 0]], // 相手の金
+    'k': [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, -1], [-1, 0], [-1, 1]], // 相手の玉
+    'r': [[1, 0], [-1, 0], [0, 1], [0, -1]], // 相手の飛車
+    'b': [[1, 1], [1, -1], [-1, 1], [-1, -1]], // 相手の角
+    'pr': [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], // 相手の成り飛車
+    'pb': [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]], // 相手の成り角
+    'pp': [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, 0]], // 相手の成り歩
+    'pl': [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, 0]], // 相手の成り香
+    'pn': [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, 0]], // 相手の成り桂
+    'ps': [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, 0]], // 相手の成り銀
+  };
+
+  // 成る前の駒と成った後の駒のマッピング
+  const promotionMap = {
+    'P': 'PP', 'L': 'PL', 'N': 'PN', 'S': 'PS', 'R': 'PR', 'B': 'PB',
+    'p': 'pp', 'l': 'pl', 'n': 'pn', 's': 'ps', 'r': 'pr', 'b': 'pb'
+  };
+
+  // 成れない駒
+  const cannotPromote = ['G', 'K', 'g', 'k'];
+
+  // 駒の画像パス (要修正：`images/` ディレクトリに画像ファイルが必要です)
+  const pieceImages = {
+    'P': 'images/Pawn.png', 'L': 'images/Lance.png', 'N': 'images/Knight.png',
+    'S': 'images/Silver.png', 'G': 'images/Gold.png', 'K': 'images/King.png',
+    'R': 'images/Rook.png', 'B': 'images/Bishop.png',
+    'PP': 'images/PromotedPawn.png', 'PL': 'images/PromotedLance.png',
+    'PN': 'images/PromotedKnight.png', 'PS': 'images/PromotedSilver.png',
+    'PR': 'images/PromotedRook.png', 'PB': 'images/PromotedBishop.png',
+
+    'p': 'images/Pawn_opponent.png', 'l': 'images/Lance_opponent.png', 'n': 'images/Knight_opponent.png',
+    's': 'images/Silver_opponent.png', 'g': 'images/Gold_opponent.png', 'k': 'images/King_opponent.png',
+    'r': 'images/Rook_opponent.png', 'b': 'images/Bishop_opponent.png',
+    'pp': 'images/PromotedPawn_opponent.png', 'pl': 'images/PromotedLance_opponent.png',
+    'pn': 'images/PromotedKnight_opponent.png', 'ps': 'images/PromotedSilver_opponent.png',
+    'pr': 'images/PromotedRook_opponent.png', 'pb': 'images/PromotedBishop_opponent.png'
+  };
+
+  let board = [
+    ["l", "n", "s", "g", "k", "g", "s", "n", "l"],
+    ["", "r", "", "", "", "", "", "b", ""],
+    ["p", "p", "p", "p", "p", "p", "p", "p", "p"],
+    ["", "", "", "", "", "", "", "", ""],
+    ["", "", "", "", "", "", "", "", ""],
+    ["", "", "", "", "", "", "", "", ""],
+    ["P", "P", "P", "P", "P", "P", "P", "P", "P"],
+    ["", "B", "", "", "", "", "", "R", ""],
+    ["L", "N", "S", "G", "K", "G", "S", "N", "L"]
+  ];
+
+  let currentPlayer = 1; // 1: 先手 (Player 1), 2: 後手 (Player 2)
+  let selectedPiece = null; // 選択中の駒の情報 { row, col, isCaptured: boolean }
+  let selectedCapturedPiece = null; // 選択中の持ち駒 { pieceType: string }
+
+  let player1Captured = []; // プレイヤー1の持ち駒
+  let player2Captured = []; // プレイヤー2の持ち駒
+
+  let lastMove = null; // { fromRow, fromCol, toRow, toCol, promoted } 打ち歩詰め判定用
+
+  function initializeBoard() {
+    for (let i = 0; i < boardSize; i++) {
+      for (let j = 0; j < boardSize; j++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.row = i;
+        cell.dataset.col = j;
+        cell.addEventListener('click', handleCellClick);
+        cell.addEventListener('mouseover', handleCellMouseOver);
+        cell.addEventListener('mouseout', handleCellMouseOut);
+        boardElement.appendChild(cell);
+      }
+    }
+    renderBoard();
+    renderCapturedPieces();
+  }
+
+  function renderBoard() {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach(cell => {
+      const row = cell.dataset.row;
+      const col = cell.dataset.col;
+      cell.innerHTML = '';
+
+      if (board[row][col]) {
+        const piece = document.createElement('img');
+        piece.className = 'piece';
+        piece.src = pieceImages[board[row][col]];
+        cell.appendChild(piece);
+      }
+
+      cell.classList.remove('selected', 'highlight');
+    });
+
+    if (selectedPiece && !selectedPiece.isCaptured) {
+      const selectedCell = document.querySelector(`.cell[data-row="${selectedPiece.row}"][data-col="${selectedPiece.col}"]`);
+      if (selectedCell) {
+        selectedCell.classList.add('selected');
+      }
+    }
+  }
+
+  function renderCapturedPieces() {
+    player1CapturedElement.innerHTML = '<h3>Player 1\'s Captured</h3>';
+    player2CapturedElement.innerHTML = '<h3>Player 2\'s Captured</h3>';
+
+    player1Captured.forEach((pieceType, index) => {
+      const item = document.createElement('div');
+      item.className = 'captured-piece-item';
+      item.dataset.pieceType = pieceType;
+      item.dataset.index = index;
+      const img = document.createElement('img');
+      img.className = 'captured-piece-img';
+      img.src = pieceImages[pieceType.toUpperCase()]; // 持ち駒は常に自分の向きに表示
+      item.appendChild(img);
+      const countSpan = document.createElement('span');
+      // 同じ駒をまとめるロジック（簡略化のため現状は個別に表示）
+      item.addEventListener('click', handleCapturedPieceClick);
+      player1CapturedElement.appendChild(item);
+      if (selectedCapturedPiece && selectedCapturedPiece.pieceType === pieceType && selectedCapturedPiece.index === index && currentPlayer === 1) {
+        item.classList.add('selected');
+      }
+    });
+
+    player2Captured.forEach((pieceType, index) => {
+      const item = document.createElement('div');
+      item.className = 'captured-piece-item';
+      item.dataset.pieceType = pieceType;
+      item.dataset.index = index;
+      const img = document.createElement('img');
+      img.className = 'captured-piece-img';
+      img.src = pieceImages[pieceType.toLowerCase()]; // 持ち駒は常に自分の向きに表示
+      item.appendChild(img);
+      item.addEventListener('click', handleCapturedPieceClick);
+      player2CapturedElement.appendChild(item);
+      if (selectedCapturedPiece && selectedCapturedPiece.pieceType === pieceType && selectedCapturedPiece.index === index && currentPlayer === 2) {
+        item.classList.add('selected');
+      }
+    });
+  }
+
+  function handleCellClick(event) {
+    const row = parseInt(event.currentTarget.dataset.row);
+    const col = parseInt(event.currentTarget.dataset.col);
+
+    if (selectedPiece) { // 盤上の駒が選択されている場合
+      if (selectedPiece.isCaptured) { // 選択されているのが持ち駒だった場合（このifは不要だが念のため）
+        // ここには来ないはず
+      } else {
+        // 盤上の駒を移動
+        if (isValidMove(selectedPiece.row, selectedPiece.col, row, col)) {
+          // 移動先に自分の駒があれば選択解除
+          if (board[row][col] && isPlayerPiece(board[row][col], board[row][col])) {
+              selectedPiece = null;
+              renderBoard();
+              return;
+          }
+
+          const fromRow = selectedPiece.row;
+          const fromCol = selectedPiece.col;
+          const pieceToMove = board[fromRow][fromCol];
+
+          // 成りの判定
+          let shouldPromote = false;
+          let mustPromote = false;
+
+          if (!cannotPromote.includes(pieceToMove.toUpperCase()) && !isPromoted(pieceToMove)) {
+            // 先手の駒が敵陣3段以内、または後手の駒が敵陣3段以内に入った場合
+            if ((currentPlayer === 1 && (row <= 2 || fromRow <= 2)) ||
+                (currentPlayer === 2 && (row >= 6 || fromRow >= 6))) {
+              shouldPromote = true;
+            }
+
+            // 行きどころのない駒の強制成
+            if (pieceToMove.toUpperCase() === 'P' && ((currentPlayer === 1 && row === 0) || (currentPlayer === 2 && row === 8))) {
+              mustPromote = true;
+            }
+            if (pieceToMove.toUpperCase() === 'L' && ((currentPlayer === 1 && row === 0) || (currentPlayer === 2 && row === 8))) {
+              mustPromote = true;
+            }
+            if (pieceToMove.toUpperCase() === 'N' && ((currentPlayer === 1 && row <= 1) || (currentPlayer === 2 && row >= 7))) {
+              mustPromote = true;
+            }
+          }
+
+          if (mustPromote) {
+            performMoveAndPromotion(fromRow, fromCol, row, col, true);
+          } else if (shouldPromote) {
+            showPromotionDialog(fromRow, fromCol, row, col);
+          } else {
+            performMoveAndPromotion(fromRow, fromCol, row, col, false);
+          }
+        } else {
+          // 無効な移動の場合は選択解除
+          selectedPiece = null;
+          renderBoard();
+        }
+      }
+    } else if (selectedCapturedPiece) { // 持ち駒が選択されている場合
+      // 持ち駒を打つ
+      if (board[row][col] === '') { // 空きマスにしか打てない
+        const pieceToDrop = selectedCapturedPiece.pieceType;
+
+        // 打ち歩詰め判定 (動く前に判定)
+        if (isPawn(pieceToDrop) && isCheckmateAfterDrop(row, col, pieceToDrop)) {
+          alert("打ち歩詰めです。その場所には歩を打てません。");
+          selectedCapturedPiece = null;
+          renderBoard();
+          renderCapturedPieces();
+          return;
+        }
+
+        // 二歩判定
+        if (isPawn(pieceToDrop) && checkDoublePawn(row, col)) {
+          alert("二歩です。同じ筋には歩を打てません。");
+          selectedCapturedPiece = null;
+          renderBoard();
+          renderCapturedPieces();
+          return;
+        }
+
+        // 行きどころのない駒の配置制限
+        if ((isPawn(pieceToDrop) && ((currentPlayer === 1 && row === 0) || (currentPlayer === 2 && row === 8))) ||
+            (isLance(pieceToDrop) && ((currentPlayer === 1 && row === 0) || (currentPlayer === 2 && row === 8))) ||
+            (isKnight(pieceToDrop) && ((currentPlayer === 1 && row <= 1) || (currentPlayer === 2 && row >= 7)))) {
+          alert("行きどころのない場所に駒は打てません。");
+          selectedCapturedPiece = null;
+          renderBoard();
+          renderCapturedPieces();
+          return;
+        }
+
+
+        dropPiece(row, col, pieceToDrop);
+        selectedCapturedPiece = null; // 選択解除
+        switchTurn();
+        checkGameEnd();
+        renderBoard();
+        renderCapturedPieces();
+      } else {
+        // 持ち駒を打てないマスをクリックした場合は選択解除
+        selectedCapturedPiece = null;
+        renderBoard();
+        renderCapturedPieces();
+      }
+    } else { // 駒が何も選択されていない場合
+      // 盤上の駒を選択
+      if (board[row][col] && isPlayerPiece(board[row][col], board[row][col])) {
+        selectedPiece = { row, col, isCaptured: false };
+        highlightMoves(row, col);
+        renderBoard();
+      }
+    }
+  }
+
+  function handleCapturedPieceClick(event) {
+    const pieceType = event.currentTarget.dataset.pieceType;
+    const index = parseInt(event.currentTarget.dataset.index);
+
+    if ((currentPlayer === 1 && isPlayer1Piece(pieceType)) || (currentPlayer === 2 && isPlayer2Piece(pieceType))) {
+      if (selectedCapturedPiece && selectedCapturedPiece.pieceType === pieceType && selectedCapturedPiece.index === index) {
+        // 同じ持ち駒を再度クリックしたら選択解除
+        selectedCapturedPiece = null;
+      } else {
+        selectedCapturedPiece = { pieceType: pieceType, index: index };
+        selectedPiece = null; // 盤上の駒選択を解除
+      }
+    } else {
+      // 相手の持ち駒をクリックした場合や、自分の駒ではない場合は選択解除
+      selectedCapturedPiece = null;
+    }
+    renderBoard(); // 盤上のハイライト解除
+    renderCapturedPieces(); // 持ち駒の選択状態を更新
+    highlightDropLocations(selectedCapturedPiece ? selectedCapturedPiece.pieceType : null);
+  }
+
+  function highlightDropLocations(pieceType) {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach(cell => {
+      const r = parseInt(cell.dataset.row);
+      const c = parseInt(cell.dataset.col);
+      cell.classList.remove('highlight');
+      if (pieceType && board[r][c] === '') {
+        // 打ち歩詰め、二歩、行きどころのない駒のチェックはここでせずに、
+        // 実際に打つ際に`handleCellClick`内で厳密にチェックする
+        // ただし、視覚的に打てない場所をハイライトしないようにすることも可能だが、
+        // 複雑になるためここでは空きマスは全てハイライトする
+        cell.classList.add('highlight');
+      }
+    });
+  }
+
+  function handleCellMouseOver(event) {
+    const row = parseInt(event.currentTarget.dataset.row);
+    const col = parseInt(event.currentTarget.dataset.col);
+    if (selectedPiece && !selectedPiece.isCaptured) {
+      if (isValidMove(selectedPiece.row, selectedPiece.col, row, col)) {
+        event.currentTarget.classList.add('highlight');
+      }
+    } else if (selectedCapturedPiece && board[row][col] === '') {
+      // 持ち駒を打つ場合のハイライト
+      event.currentTarget.classList.add('highlight');
+    }
+  }
+
+  function handleCellMouseOut(event) {
+    event.currentTarget.classList.remove('highlight');
+  }
+
+  // 駒の移動が有効か判定
+  function isValidMove(fromRow, fromCol, toRow, toCol) {
+    const piece = board[fromRow][fromCol];
+    if (!piece) return false;
+
+    // 自分の駒がある場所には移動できない
+    if (board[toRow][toCol] && isPlayerPiece(board[toRow][toCol], piece)) {
+      return false;
+    }
+
+    const directionsForPiece = directions[piece];
+    if (!directionsForPiece) return false;
+
+    // 自分の王様が危険にさらされる手（王手放置）は無効
+    if (willKingBeInCheck(fromRow, fromCol, toRow, toCol, piece)) {
+      return false;
+    }
+
+    // 各駒の移動方向をチェック
+    return directionsForPiece.some(([dr, dc]) => {
+      let r = fromRow + dr;
+      let c = fromCol + dc;
+
+      // 飛車、角、香車、成り駒のように複数マス移動できる駒
+      if (['L', 'l', 'R', 'r', 'B', 'b', 'PR', 'pr', 'PB', 'pb'].includes(piece.toUpperCase()) ||
+          (isPromoted(piece) && ['PL', 'pl', 'PN', 'pn', 'PS', 'ps'].includes(piece.toUpperCase()))) { // 成り香車、成り桂馬、成り銀も複数マス移動の場合
+        while (r >= 0 && r < boardSize && c >= 0 && c < boardSize) {
+          if (r === toRow && c === toCol) {
+            return true;
+          }
+          if (board[r][c] !== '') { // 途中に駒がある場合はそれ以上進めない
+            break;
+          }
+          r += dr;
+          c += dc;
+        }
+      } else { // その他の駒 (1マス移動または桂馬の飛び越し)
+        if (r === toRow && c === toCol) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  // 王手になるかを判定するヘルパー関数
+  function isCheck(testBoard, playerToCheck) {
+    let kingRow = -1;
+    let kingCol = -1;
+    const kingPiece = playerToCheck === 1 ? 'K' : 'k';
+
+    // 玉の場所を探す
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        if (testBoard[r][c] === kingPiece) {
+          kingRow = r;
+          kingCol = c;
+          break;
+        }
+      }
+      if (kingRow !== -1) break;
+    }
+
+    if (kingRow === -1) return false; // 玉がいない（ゲーム終了済み）
+
+    // 相手の駒が玉を攻撃できるかチェック
+    const opponentPlayer = playerToCheck === 1 ? 2 : 1;
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        const piece = testBoard[r][c];
+        if (piece && ((opponentPlayer === 1 && isPlayer1Piece(piece)) || (opponentPlayer === 2 && isPlayer2Piece(piece)))) {
+          // 相手の駒が、玉のマスに移動できるかをisValidMoveと同様のロジックでチェック（ただし、isPlayerPieceのチェックは不要）
+          const directionsForPiece = directions[piece];
+          if (!directionsForPiece) continue;
+
+          for (const [dr, dc] of directionsForPiece) {
+            let currR = r + dr;
+            let currC = c + dc;
+
+            if (['L', 'l', 'R', 'r', 'B', 'b', 'PR', 'pr', 'PB', 'pb'].includes(piece.toUpperCase()) ||
+                (isPromoted(piece) && ['PL', 'pl', 'PN', 'pn', 'PS', 'ps'].includes(piece.toUpperCase()))) { // 複数マス移動
+              while (currR >= 0 && currR < boardSize && currC >= 0 && currC < boardSize) {
+                if (currR === kingRow && currC === kingCol) {
+                  return true; // 王手
+                }
+                if (testBoard[currR][currC] !== '') {
+                  break; // 途中に駒がある
+                }
+                currR += dr;
+                currC += dc;
+              }
+            } else { // 1マス移動（桂馬も含む）
+              if (currR === kingRow && currC === kingCol) {
+                return true; // 王手
+              }
+            }
+          }
+        }
+      }
+    }
+    return false; // 王手ではない
+  }
+
+  // 移動によって自分の王が王手になるかを判定
+  function willKingBeInCheck(fromRow, fromCol, toRow, toCol, movingPiece) {
+    // 仮想的な盤面を作成
+    const tempBoard = JSON.parse(JSON.stringify(board));
+    const capturedPieceAtTarget = tempBoard[toRow][toCol]; // 移動先に駒があるか
+
+    tempBoard[toRow][toCol] = tempBoard[fromRow][fromCol]; // 駒を移動
+    tempBoard[fromRow][fromCol] = ''; // 元の場所を空にする
+
+    const result = isCheck(tempBoard, currentPlayer);
+
+    // 盤面を元に戻す（重要）
+    tempBoard[fromRow][fromCol] = movingPiece;
+    tempBoard[toRow][toCol] = capturedPieceAtTarget;
+    return result;
+  }
+
+  // 駒を移動させる共通処理 (成りのオプション付き)
+  function performMoveAndPromotion(fromRow, fromCol, toRow, toCol, promote) {
+    let capturedPiece = null;
+    if (board[toRow][toCol] && board[toRow][toCol] !== '') {
+      capturedPiece = board[toRow][toCol];
+      // 取った駒をひっくり返して持ち駒に追加 (成駒は元に戻す)
+      const unpromotedPiece = getUnpromotedPiece(capturedPiece);
+      if (currentPlayer === 1) { // Player 1が取った駒はPlayer 1の持ち駒に、ひっくり返して小文字に
+        player1Captured.push(unpromotedPiece.toLowerCase());
+      } else { // Player 2が取った駒はPlayer 2の持ち駒に、ひっくり返して大文字に
+        player2Captured.push(unpromotedPiece.toUpperCase());
+      }
+    }
+
+    let pieceToMove = board[fromRow][fromCol];
+    if (promote) {
+      pieceToMove = promotionMap[pieceToMove];
+    }
+
+    board[toRow][toCol] = pieceToMove;
+    board[fromRow][fromCol] = '';
+
+    selectedPiece = null; // 選択解除
+    lastMove = { fromRow, fromCol, toRow, toCol, promoted: promote, pieceType: pieceToMove }; // 打ち歩詰め判定用
+    switchTurn();
+    checkGameEnd(); // ゲーム終了判定
+    renderBoard();
+    renderCapturedPieces();
+  }
+
+  // 成りダイアログ表示
+  let promotionCallback = null; // 成り選択後の処理を保持する変数
+
+  function showPromotionDialog(fromRow, fromCol, toRow, toCol) {
+    promotionDialog.style.display = 'block';
+    promotionCallback = (promote) => {
+      performMoveAndPromotion(fromRow, fromCol, toRow, toCol, promote);
+      promotionDialog.style.display = 'none';
+      promotionCallback = null;
+    };
+  }
+
+  promoteYesButton.addEventListener('click', () => {
+    if (promotionCallback) {
+      promotionCallback(true);
+    }
+  });
+
+  promoteNoButton.addEventListener('click', () => {
+    if (promotionCallback) {
+      promotionCallback(false);
+    }
+  });
+
+  // 持ち駒を打つ
+  function dropPiece(row, col, pieceType) {
+    board[row][col] = pieceType;
+    if (currentPlayer === 1) {
+      player1Captured = player1Captured.filter((p, index) => !(p === pieceType && index === selectedCapturedPiece.index));
+    } else {
+      player2Captured = player2Captured.filter((p, index) => !(p === pieceType && index === selectedCapturedPiece.index));
+    }
+    selectedCapturedPiece = null;
+    lastMove = null; // 打ち歩詰め判定リセット
+  }
+
+  // 移動可能なマスをハイライト表示
+  function highlightMoves(row, col) {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach(cell => {
+      const r = parseInt(cell.dataset.row);
+      const c = parseInt(cell.dataset.col);
+      if (isValidMove(row, col, r, c)) {
+        cell.classList.add('highlight');
+      }
+    });
+  }
+
+  // 駒が現在のプレイヤーの駒であるか判定
+  function isPlayerPiece(piece, targetPiece = null) {
+    if (currentPlayer === 1) {
+      return piece === piece.toUpperCase();
+    } else {
+      return piece === piece.toLowerCase();
+    }
+  }
+
+  function isPlayer1Piece(piece) {
+    return piece === piece.toUpperCase();
+  }
+
+  function isPlayer2Piece(piece) {
+    return piece === piece.toLowerCase();
+  }
+
+  function isPromoted(piece) {
+    return ['PP', 'PL', 'PN', 'PS', 'PR', 'PB', 'pp', 'pl', 'pn', 'ps', 'pr', 'pb'].includes(piece);
+  }
+
+  function getUnpromotedPiece(piece) {
+    if (isPromoted(piece)) {
+      return piece.substring(1); // 'PP' -> 'P', 'pr' -> 'r'
+    }
+    return piece;
+  }
+
+  // ターンを交代
+  function switchTurn() {
+    currentPlayer = currentPlayer === 1 ? 2 : 1;
+    turnElement.innerText = `Player ${currentPlayer}'s Turn`;
+  }
+
+  // 二歩判定
+  function checkDoublePawn(targetRow, targetCol) {
+    if (!isPawn(selectedCapturedPiece.pieceType)) return false;
+
+    const pawnToCheck = currentPlayer === 1 ? 'P' : 'p';
+    for (let r = 0; r < boardSize; r++) {
+      if (board[r][targetCol] === pawnToCheck) {
+        return true; // 同じ筋に歩がある
+      }
+    }
+    return false;
+  }
+
+  function isPawn(piece) {
+    return piece.toUpperCase() === 'P';
+  }
+  function isLance(piece) {
+    return piece.toUpperCase() === 'L';
+  }
+  function isKnight(piece) {
+    return piece.toUpperCase() === 'N';
+  }
+
+
+  // 打ち歩詰め判定
+  function isCheckmateAfterDrop(dropRow, dropCol, droppedPieceType) {
+    // 仮想的に駒を打ってみる
+    const tempBoard = JSON.parse(JSON.stringify(board));
+    const currentCapturedPieces = currentPlayer === 1 ? [...player1Captured] : [...player2Captured];
+    const pieceIndexToRemove = currentCapturedPieces.findIndex(p => p === droppedPieceType);
+
+    tempBoard[dropRow][dropCol] = droppedPieceType;
+    if (pieceIndexToRemove !== -1) {
+        currentCapturedPieces.splice(pieceIndexToRemove, 1);
+    }
+
+    const opponentPlayer = currentPlayer === 1 ? 2 : 1;
+
+    // 相手の玉が王手状態か
+    if (!isCheck(tempBoard, opponentPlayer)) {
+        return false; // 王手になっていないので打ち歩詰めではない
+    }
+
+    // 相手が次の手で王手を解除できるかシミュレーション
+    // 玉が動けるか
+    let kingRow = -1;
+    let kingCol = -1;
+    const opponentKing = opponentPlayer === 1 ? 'K' : 'k';
+    for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+            if (tempBoard[r][c] === opponentKing) {
+                kingRow = r;
+                kingCol = c;
+                break;
+            }
+        }
+        if (kingRow !== -1) break;
+    }
+
+    // 玉の移動で王手解除できるか
+    const kingDirections = directions[opponentKing];
+    for (const [dr, dc] of kingDirections) {
+        const newKingR = kingRow + dr;
+        const newKingC = kingCol + dc;
+
+        if (newKingR >= 0 && newKingR < boardSize && newKingC >= 0 && newKingC < boardSize) {
+            // 移動先に自分の駒がいないか確認
+            const targetPiece = tempBoard[newKingR][newKingC];
+            if (!(targetPiece && isPlayerPiece(targetPiece, opponentKing))) { // 相手の駒を攻撃できる
+                const tempBoardAfterKingMove = JSON.parse(JSON.stringify(tempBoard));
+                tempBoardAfterKingMove[newKingR][newKingC] = tempBoardAfterKingMove[kingRow][kingCol];
+                tempBoardAfterKingMove[kingRow][kingCol] = '';
+                if (!isCheck(tempBoardAfterKingMove, opponentPlayer)) {
+                    return false; // 玉の移動で王手を解除できる
+                }
+            }
+        }
+    }
+
+    // 別の駒で王手を防げるか（王手を受けている玉以外の駒が、王手をしている駒を取る、または間に合って遮断する）
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        const piece = tempBoard[r][c];
+        if (piece && ((opponentPlayer === 1 && isPlayer1Piece(piece)) || (opponentPlayer === 2 && isPlayer2Piece(piece))) && piece !== opponentKing) {
+          for (let targetR = 0; targetR < boardSize; targetR++) {
+            for (let targetC = 0; targetC < boardSize; targetC++) {
+              // 仮想的なisValidMove (自分の王手放置チェックは行わない)
+              if (canPieceMoveTo(tempBoard, r, c, targetR, targetC, opponentPlayer)) {
+                const tempBoardAfterBlockOrCapture = JSON.parse(JSON.stringify(tempBoard));
+                tempBoardAfterBlockOrCapture[targetR][targetC] = tempBoardAfterBlockOrCapture[r][c];
+                tempBoardAfterBlockOrCapture[r][c] = '';
+
+                if (!isCheck(tempBoardAfterBlockOrCapture, opponentPlayer)) {
+                  return false; // 別の駒で王手を解除できる
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 持ち駒で王手を防げるか
+    const opponentCapturedPieces = opponentPlayer === 1 ? player1Captured : player2Captured;
+    for (const capturedP of opponentCapturedPieces) {
+      for (let targetR = 0; targetR < boardSize; targetR++) {
+        for (let targetC = 0; targetC < boardSize; targetC++) {
+          if (tempBoard[targetR][targetC] === '') { // 空きマスに打つ
+            // 打ち歩詰め・二歩・行き所のない駒のルールはここでは相手の駒を打つので無視
+            const tempBoardAfterDrop = JSON.parse(JSON.stringify(tempBoard));
+            tempBoardAfterDrop[targetR][targetC] = (opponentPlayer === 1) ? capturedP.toUpperCase() : capturedP.toLowerCase();
+            if (!isCheck(tempBoardAfterDrop, opponentPlayer)) {
+              return false; // 持ち駒を打って王手を解除できる
+            }
+          }
+        }
+      }
+    }
+    return true; // 王手を解除できない = 打ち歩詰め
+  }
+
+  // 仮想盤面での駒の移動判定（王手放置チェックなし）
+  function canPieceMoveTo(testBoard, fromRow, fromCol, toRow, toCol, player) {
+    const piece = testBoard[fromRow][fromCol];
+    if (!piece) return false;
+    if (!( (player === 1 && isPlayer1Piece(piece)) || (player === 2 && isPlayer2Piece(piece)) )) return false; // 自分の駒であること
+
+    if (testBoard[toRow][toCol] && ((player === 1 && isPlayer1Piece(testBoard[toRow][toCol])) || (player === 2 && isPlayer2Piece(testBoard[toRow][toCol])))) {
+      return false; // 自分の駒がある場所には移動できない
+    }
+
+    const directionsForPiece = directions[piece];
+    if (!directionsForPiece) return false;
+
+    return directionsForPiece.some(([dr, dc]) => {
+      let r = fromRow + dr;
+      let c = fromCol + dc;
+
+      if (['L', 'l', 'R', 'r', 'B', 'b', 'PR', 'pr', 'PB', 'pb'].includes(piece.toUpperCase()) ||
+          (isPromoted(piece) && ['PL', 'pl', 'PN', 'pn', 'PS', 'ps', 'PP', 'pp'].includes(piece.toUpperCase()))) {
+        while (r >= 0 && r < boardSize && c >= 0 && c < boardSize) {
+          if (r === toRow && c === toCol) {
+            return true;
+          }
+          if (testBoard[r][c] !== '') {
+            break;
+          }
+          r += dr;
+          c += dc;
+        }
+      } else {
+        if (r === toRow && c === toCol) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+
+  // ゲーム終了判定 (詰み判定)
+  function checkGameEnd() {
+    const opponentPlayer = currentPlayer === 1 ? 2 : 1;
+    if (isCheck(board, opponentPlayer)) { // 相手の玉が王手状態か
+      // 相手が王手を解除できるかチェック (玉の移動、合駒、駒取り)
+      if (!canEscapeCheck(opponentPlayer)) {
+        gameOver(`Player ${currentPlayer} の勝ちです！ (詰み)`);
+      }
+    }
+  }
+
+  // 王手状態から逃れられるか判定
+  function canEscapeCheck(player) {
+    const originalBoard = JSON.parse(JSON.stringify(board));
+    const originalPlayerCaptured = player === 1 ? [...player1Captured] : [...player2Captured];
+    const opponentPlayerCaptured = player === 1 ? [...player2Captured] : [...player1Captured];
+
+    // 1. 盤上の駒を動かして王手を解除できるか
+    for (let r = 0; r < boardSize; r++) {
+      for (let c = 0; c < boardSize; c++) {
+        const piece = originalBoard[r][c];
+        if (piece && ((player === 1 && isPlayer1Piece(piece)) || (player === 2 && isPlayer2Piece(piece)))) {
+          for (let toR = 0; toR < boardSize; toR++) {
+            for (let toC = 0; toC < boardSize; toC++) {
+              const tempBoard = JSON.parse(JSON.stringify(originalBoard));
+              // 仮に移動
+              const capturedPiece = tempBoard[toR][toC];
+              if ( (capturedPiece && isPlayerPiece(capturedPiece, piece)) || !canPieceMoveTo(originalBoard, r, c, toR, toC, player)) {
+                continue; // 自分の駒がいるマスには移動できない、またはそもそも移動できない手
+              }
+
+              tempBoard[toR][toC] = tempBoard[r][c];
+              tempBoard[r][c] = '';
+
+              if (!isCheck(tempBoard, player)) {
+                return true; // 王手を解除できる手が見つかった
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 2. 持ち駒を打って王手を解除できるか
+    const currentCaptured = (player === 1) ? player1Captured : player2Captured;
+    for (const capturedPieceType of currentCaptured) {
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          if (originalBoard[r][c] === '') { // 空きマスに打つ
+            const tempBoard = JSON.parse(JSON.stringify(originalBoard));
+            tempBoard[r][c] = (player === 1) ? capturedPieceType.toUpperCase() : capturedPieceType.toLowerCase();
+
+            // 打ち歩詰め、二歩、行きどころのない駒のルールはここでは相手の駒を打つので無視
+            // 仮想的な持ち駒の打ち筋判定（実際にはボードの状態を見て判定する必要がある）
+            let isValidDropLocation = true;
+            if (isPawn(capturedPieceType) && ((player === 1 && r === 0) || (player === 2 && r === 8))) isValidDropLocation = false;
+            if (isLance(capturedPieceType) && ((player === 1 && r === 0) || (player === 2 && r === 8))) isValidDropLocation = false;
+            if (isKnight(capturedPieceType) && ((player === 1 && r <= 1) || (player === 2 && r >= 7))) isValidDropLocation = false;
+            if (isPawn(capturedPieceType) && checkDoublePawnInTempBoard(tempBoard, r, c, player)) isValidDropLocation = false;
+
+            if (isValidDropLocation && !isCheck(tempBoard, player)) {
+              return true; // 持ち駒を打って王手を解除できる手が見つかった
+            }
+          }
+        }
+      }
+    }
+    return false; // 王手を解除できる手がない = 詰み
+  }
+
+  // 仮想盤面での二歩判定
+  function checkDoublePawnInTempBoard(testBoard, targetRow, targetCol, player) {
+    const pawnToCheck = player === 1 ? 'P' : 'p';
+    for (let r = 0; r < boardSize; r++) {
+      if (testBoard[r][targetCol] === pawnToCheck && r !== targetRow) { // 打とうとしているマスは除く
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ゲーム終了処理
+  function gameOver(message) {
+    turnElement.innerText = message;
+    gameOverMessage.innerText = message;
+    gameOverMessage.style.display = 'block';
+    // クリックイベントなどを無効にする
+    boardElement.removeEventListener('click', handleCellClick);
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach(cell => {
+        cell.removeEventListener('click', handleCellClick);
+        cell.removeEventListener('mouseover', handleCellMouseOver);
+        cell.removeEventListener('mouseout', handleCellMouseOut);
+    });
+    const capturedPieceItems = document.querySelectorAll('.captured-piece-item');
+    capturedPieceItems.forEach(item => {
+        item.removeEventListener('click', handleCapturedPieceClick);
+    });
+  }
+
+  initializeBoard();
+});
+  </script>
+</body>
+</html>

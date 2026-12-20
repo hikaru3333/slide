@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>波アニメーション</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+//　録画が可能
+// Canvas要素の取得
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+const canvas2 = document.getElementById('canvas');
+const ctx2 = canvas2.getContext('2d');
+// Canvas要素からストリームを取得
+const stream = canvas.captureStream(); 
+const mediaRecorder = new MediaRecorder(stream);
+const chunks = [];
+
+// キャンバスのサイズをウィンドウサイズに合わせる
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// パラメータ
+var t=0;
+const v=2;
+const wave = {
+  amplitude: 50, // 振幅
+  frequency: 0.01, // 周波数
+  phase: 0, // 位相
+  speed: 0.1 // 速度
+};
+const photon = {
+  x: 100, // 初期
+  y: 150, // 初期
+  rx: 10, // 
+  ry: 100, // 
+  ang: -1/4, //波面傾斜
+  vx: 0,
+  vy: 0
+};
+
+//配列
+let ptns = [];
+
+//光波の描画　x,y,r,R,t,
+function drawphoton(){
+  
+  ptns.forEach(ptn => {
+    if(ptn.x>-20 && ptn.x<canvas.width+20){
+      const gradient = ctx.createRadialGradient(ptn.x, ptn.y, 0, ptn.x, ptn.y, ptn.ry);
+      gradient.addColorStop(0, 'rgba(255, 150, 0, 1)');   // 中央は青で不透明
+      gradient.addColorStop(1, 'rgba(255, 150, 0, 0)');   // 外側は透明
+      ctx.fillStyle = gradient;
+
+      ctx.beginPath();
+      ctx.ellipse(ptn.x, ptn.y, ptn.rx, ptn.ry, -ptn.ang* Math.PI, 0, 2 * Math.PI);
+      ctx.fill(); 
+      //ctx.strokeStyle = 'black';  // 境界線の色を黒に設定
+      //ctx.lineWidth = 2;  // 境界線の太さ
+      //ctx.stroke();
+    }
+  });
+  ptns = ptns.filter(ptn => {
+    ptn.x+=ptn.vx;
+    ptn.y-=ptn.vy;
+  return ptn.x > -1000 && ptn.x < canvas.width+1000 && ptn.y > -1000 && ptn.y < canvas.height+1000;
+  });
+}
+
+//生成
+function generatePhoton(t0){
+  if(t0==t){
+    ptns.push({
+      x: photon.x,
+      y: photon.y,
+      rx: photon.rx, // 
+      ry: photon.ry, // 
+      ang: photon.ang, //波面傾斜
+      vx: photon.vx,
+      vy: photon.vy
+    });
+  }
+}
+
+let animationId; // requestAnimationFrame の戻り値
+let isAnimating = true; // アニメーションの状態を示すフラグ
+
+// アニメーションの描画
+ctx.fillStyle = 'white';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+function draw() {
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, canvas.width, 300);
+  //移動
+  if(t==0){
+    //photon2
+    photon.x=120; photon.y=160; 
+    photon.ry=27; photon.rx=4; 
+    photon.ang=-1/2; 
+    photon.vx=0;
+    photon.vy=-1/3;
+    generatePhoton(0)
+    //photon2
+    photon.x=170; photon.y=250; 
+    photon.ry=40; photon.rx=3; 
+    photon.ang=-1/4; 
+    photon.vx=1/3;
+    photon.vy=0;
+    generatePhoton(0)
+    //photon3
+    photon.x=400; photon.y=250; 
+    photon.ry=40; photon.rx=3; 
+    photon.ang=-1/4; 
+    photon.vx=1/3;
+    photon.vy=0;
+    generatePhoton(0)
+    //photon3
+    photon.x=210; photon.y=50; 
+    photon.ry=27; photon.rx=4; 
+    photon.ang=0; 
+    photon.vx=0;
+    photon.vy=0;
+    generatePhoton(0)
+    //photon3
+    photon.x=440; photon.y=250; 
+    photon.ang=0; 
+    generatePhoton(0)
+  }
+
+  //wave
+  ctx.beginPath();
+  ctx.moveTo(500, 218+46*t/190)
+  for (let y = 0; y < 11; y += 1) {
+    const x = 500 + Math.sin(y*Math.PI/10) * (t-30)*(210-t)/115/2;
+    ctx.lineTo(x, y+218+46*t/190);
+  }
+  ctx.closePath()
+  ctx.fillStyle = 'rgba(0, 0, 255, 0.3)';
+  ctx.fill(); 
+
+  ctx.fillStyle = 'white';
+  ctx.fillRect(450, 200, 50, 48);
+  ctx.fillRect(450, 251, 50, 100);
+  //
+  ctx.fillStyle = 'rgba(0, 150, 255, 0.5)';  // 青色、半透明
+  drawphoton();
+
+  //線
+  ctx.strokeStyle = 'orange';  // 境界線の色を黒に設定
+  ctx.lineWidth = 1;  // 境界線の太さ
+  ctx.beginPath();
+  ctx.moveTo(0,50);
+  ctx.lineTo(300,50);
+  ctx.lineTo(300,250);
+  ctx.lineTo(490,250);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'orange';  // 境界線の色を黒に設定
+  ctx.beginPath();
+  ctx.moveTo(0,100);
+  ctx.lineTo(t/8+140,100);
+  ctx.lineTo(t/8+140,130);
+  ctx.lineTo(120,130);
+  ctx.lineTo(120,251);
+  ctx.lineTo(490,251);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'black';  // 境界線の色を黒に設定
+  ctx.lineWidth = 2;  // 境界線の太さ
+  ctx.beginPath();
+  ctx.moveTo(t/8+148,108);
+  ctx.lineTo(t/8+132,92);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(t/8+148,122);
+  ctx.lineTo(t/8+132,138);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+  ctx.fillRect(t/8+128, 88, 24, 55);
+
+  ctx2.save();
+  ctx2.beginPath();
+  ctx2.ellipse(440, 250, 4, 27, 0, 0, 2 * Math.PI);
+  ctx2.clip();  // 楕円1をクリッピング領域に設定
+  // 楕円2を描く（重なった部分だけが表示される）
+  ctx2.beginPath();
+  ctx2.ellipse(400+t/3, 250, 3, 40, 1/4* Math.PI, 0, 2 * Math.PI); // 楕円2
+  ctx2.fillStyle = 'rgba(0, 150, 255, 0.5)';  // 青色、半透明
+  ctx2.fill();
+  // クリッピング領域をリセット
+  ctx2.restore();
+
+  //時間
+  t++;
+  animationId = requestAnimationFrame(draw);  
+}
+
+//　録画＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+mediaRecorder.ondataavailable = function (e) {
+  chunks.push(e.data);
+};
+mediaRecorder.onstop = function (e) {
+  const blob = new Blob(chunks, { 'type' : 'video/mp4' });
+  const videoURL = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = videoURL;
+  a.download = 'canvas_animation.mp4';
+  document.body.appendChild(a);
+  a.click();
+};
+
+//録画開始
+mediaRecorder.start();
+
+// アニメーションの開始
+draw();
+
+//録画終了
+setTimeout(function () {mediaRecorder.stop();}, 4000); // 5秒後に録画停止
+
+
+// ウィンドウサイズが変更された場合にCanvasのサイズも変更する
+window.addEventListener('resize', function() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+
+</script>
+</body>
+</html>
