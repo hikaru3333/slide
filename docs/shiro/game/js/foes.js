@@ -181,8 +181,10 @@ Object.assign(FOES, {
 // ================= 中ボス（倒すと先へ進める） =================
 function midDefeat(n, weapon) {
   SFX.boom(); shake = 10; n.st = 'dead'; S.mid[STAGE] = true; dirty = true; SFX.gate();
-  lootMats(n, 12, 40); drop(rollCard(), n.x - 18, n.y + 20, 1); drop(rollCard(), n.x + 18, n.y + 20, 1); drop('goldgear', n.x, n.y + 30, 2);
-  if (weapon && !owns(weapon)) drop('w:' + weapon, n.x, n.y + 6, 1); else drop(rollWeapon(), n.x, n.y + 6, 1);
+  // 初めて倒したときはたくさん落とす。2回目からは少なめ（確率で）
+  S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
+  if (first) { lootMats(n, 12, 40); drop(rollCard(), n.x - 18, n.y + 20, 1); drop(rollCard(), n.x + 18, n.y + 20, 1); drop('goldgear', n.x, n.y + 30, 2); if (weapon && !owns(weapon)) drop('w:' + weapon, n.x, n.y + 6, 1); else drop(rollWeapon(), n.x, n.y + 6, 1); }
+  else { lootMats(n, 5, 40); if (Math.random() < .25) drop(rollCard(), n.x - 18, n.y + 20, 1); if (Math.random() < .35) drop('goldgear', n.x, n.y + 30, 1); if (Math.random() < .1) drop(weapon && !owns(weapon) ? 'w:' + weapon : rollWeapon(), n.x, n.y + 6, 1); }
   for (let k = 0; k < 40; k++) sparks(n.x, n.y - 20, k % 2 ? '#ffd27a' : '#cfd6e6', 1);
 }
 const wakeMid = (n, R = 230) => { if (n.st === 'sleep' && Math.hypot(girl.x - n.x, girl.y - n.y) < R && los(n.x, n.y - 24, girl.x, girl.y - 18)) { n.st = 'roar'; n.t = 0; SFX.alert(); tone(160, 90, .8, 'sawtooth', .07); shake = 5; } };
@@ -345,6 +347,7 @@ function resetMids() { for (const n of enemies) if (FOES[n.kind] && FOES[n.kind]
 const _spawnEnemies = spawnEnemies;
 spawnEnemies = function () {
   _spawnEnemies();
+  enemies.push(makeJailer(12 * TS, 5.2 * TS));
   enemies.push(makeHound(50 * TS, 31 * TS));
   for (const [x, y] of [[46, 27], [53, 28], [48, 33], [56, 31], [47, 30]]) enemies.push(makeSpider(x * TS, y * TS));
   for (const [x, y] of [[50, 27], [43, 32]]) enemies.push(makeBat(x * TS, y * TS));
@@ -438,3 +441,46 @@ Object.assign(FOES, {
   },
 });
 function gearShape2(cx, cy, R, col, a = 0) { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 16; k++) { const t = a + k * Math.PI / 8, r = k % 2 ? R : R + 3; g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); } g.closePath(); g.fill(); }
+
+
+// ================= 1面のはじめ：牢番との戦い（戦い方を覚える） =================
+// 牢を出ると、牢番（弱い番兵）が向かってくる。振りかぶる → 赤い輪の中が危ない → 振り下ろしたあと疲れて止まる、の繰り返し。
+// 倒すと横の扉の鍵を落とす。以前の「見回りの番兵に見つからないように歩き、壁の鍵を取る」は無くした。
+S.keyOnHook = false; MAP[1][16] = 'w';
+updateGuard = function () { }; drawGuard = function () { }; guard.x = -99 * TS; guard.y = 99 * TS;
+window.makeJailer = (x, y) => mk('jailer', x, y, 9, { st: 'post', dir: 'left', unique: true, hits: 0 });
+FOES.jailer = {
+  kb: 70, hit: n => ({ x: n.x, y: n.y - 26, r: 12 }),
+  update(n, dt, dx, dy, d) {
+    if (n.hp <= 0) return;
+    if (n.st === 'post') { n.dir = 'left'; if (S.gate && girl.x > 6 * TS) { n.st = 'alert'; n.t = 0; SFX.alert(); } return; }
+    n.dir = dirTo(dx, dy);
+    if (n.st === 'alert') { if (n.t > .9) { n.st = 'walk'; n.cd = .6; } }
+    else if (n.st === 'walk') { if (d > 30) move(n, dx / d * 38 * dt, dy / d * 38 * dt, 7); n.cd -= dt;
+      if (d < 44 && n.cd <= 0) { n.st = 'wind'; n.t = 0; const v = DV[n.dir]; n.ax = n.x + v[0] * 18; n.ay = n.y + v[1] * 10; rings.push({ x: n.ax, y: n.ay, r: 34, t: 0, dur: .8, warn: true }); tone(500, 700, .3, 'triangle', .04); } }
+    else if (n.st === 'wind') { if (n.t > .8) { SFX.swing(); shake = 3; for (let k = 0; k < 8; k++) sparks(n.ax, n.ay - 8, '#ffd27a', 1); if (Math.hypot(girl.x - n.ax, (girl.y - n.ay) * 1.2) < 36) hurtGirl(1, n.x, n.y); n.st = 'rest'; n.t = 0; } }
+    else if (n.st === 'rest') { if (n.t > 1.4) { n.st = 'walk'; n.cd = .9; } } // 振り下ろしたあと、疲れて止まる（ここが叩きどき）
+  },
+  draw(n) {
+    const x = n.x, y = n.y, dead = n.hp <= 0, v = DV[n.dir || 'left'];
+    if (dead) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y - 2, 26, 6, 0, 0, 7); g.fill(); g.save(); g.translate(x, y - 4); g.rotate(-Math.PI / 2); spr(IMG.guard, 0, 0, 32, 56, -10, -30); g.restore(); g.drawImage(IMG.lantern, Math.round(x + 22), Math.round(y - 12)); return; }
+    const fr = n.st === 'walk' ? 1 + ((n.t * 4 | 0) % 2) : 0;
+    flashDraw(() => {
+      spr(IMG.guard, fr, ROW[n.dir || 'left'], 32, 56, x - 16, y - 54);
+      // 灯り：振りかぶると頭の上へ。点滅したら離れる合図
+      const up = n.st === 'wind', lx = up ? x - 5 : x - 5 + v[0] * 10 + (n.dir === 'down' ? 7 : 0), ly = up ? y - 66 + Math.min(1, n.t / .4) * -4 : y - 26;
+      if (n.dir !== 'up' || up) { if (up && (n.t * 10 | 0) % 2) { g.globalCompositeOperation = 'lighter'; g.drawImage(IMG.lantern, Math.round(lx), Math.round(ly)); g.globalCompositeOperation = 'source-over'; } g.drawImage(IMG.lantern, Math.round(lx), Math.round(ly)); }
+    }, n.flash > 0);
+    if (n.st === 'alert') { g.fillStyle = '#ffe29a'; g.fillRect(x - 1, y - 70, 3, 8); g.fillRect(x - 1, y - 60, 3, 2); }
+    if (n.st === 'rest') stars(x, y - 60);
+    // 戦い方の手ほどき：疲れて止まっている間は Z の札を少女の頭の上に出す（2回当てたら消える）
+    if (n.st !== 'post' && n.hits < 2 && mode === 'play') { const a = n.st === 'rest' ? 1 : .45, pulse = n.st === 'rest' ? Math.sin(time * 10) * 1.5 : 0; keycap(Math.round(girl.x + 14), Math.round(girl.y - 62 + pulse), 'Z', a); }
+  },
+  armor(n) { if (n.st !== 'post') n.hits++; return { mul: 1, armored: false }; },
+  defeat(n) { n.st = 'down'; SFX.wound(); shake = 4; drop('key', n.x, n.y + 10, 1); for (let k = 0; k < 16; k++) sparks(n.x, n.y - 26, '#ffd27a', 1); },
+};
+const _collectKey = collect;
+collect = function (p) { if (p.kind === 'key') { S.hasKey = true; SFX.pick(); dirty = true; burst(p.x, p.y - 16, '#ffd27a', 18); return; } return _collectKey(p); };
+// 倒れて牢に戻ったとき：牢番がまだ立っていれば、持ち場に戻して最初から
+const _respawnJ = respawn;
+respawn = function () { _respawnJ(); if (STAGE === 1) for (const n of enemies) if (n.kind === 'jailer' && n.hp > 0) { n.hp = n.maxHp; n.x = n.hx; n.y = n.hy; n.st = S.gate ? 'walk' : 'post'; n.hits = 0; n.vx = n.vy = 0; if (S.gate) n.st = 'post'; } };

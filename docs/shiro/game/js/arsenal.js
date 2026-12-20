@@ -1,4 +1,4 @@
-// 夜明けの城 — 装備（v11）
+// 夜明けの城 — 装備（v13）
 // 近接(Z)・右手(X)・左手(C)・使い魔(Q) の4枠に、拾った武器と使い魔を自由に付け替える。
 // 武器は「系統 × 段階（木→鉄→鋼→金）」。段階が上がるほど素の威力が大きく跳ね上がる。
 // 作業台の強化（1段 +12%）は伸びが緩いので、新しい段階の武器に持ち替えたほうが強い。
@@ -20,6 +20,18 @@ const WEAPONS = {
   spear: { g: 'spear', tier: 2, t: 'melee', dmg: 16, reach: 50, cd: .9 },
   spear2: { g: 'spear', tier: 3, t: 'melee', dmg: 30, reach: 54, cd: .85 },
   spear3: { g: 'spear', tier: 4, t: 'melee', dmg: 55, reach: 58, cd: .8 },
+  // arc：当たる向きの広さ（小さいほど後ろまで当たる。-1 で全周）　lash：鞭・鎖の絵　quake：当たった所のまわりにも衝撃
+  whip: { g: 'whip', tier: 2, t: 'melee', dmg: 4, reach: 70, cd: .3, arc: .45, lash: 1 },
+  whip2: { g: 'whip', tier: 3, t: 'melee', dmg: 9, reach: 74, cd: .28, arc: .45, lash: 1 },
+  whip3: { g: 'whip', tier: 4, t: 'melee', dmg: 17, reach: 78, cd: .26, arc: .45, lash: 1 },
+  axe: { g: 'axe', tier: 2, t: 'melee', dmg: 14, reach: 42, cd: .62, arc: -.15 },
+  axe2: { g: 'axe', tier: 3, t: 'melee', dmg: 28, reach: 44, cd: .6, arc: -.15 },
+  axe3: { g: 'axe', tier: 4, t: 'melee', dmg: 50, reach: 46, cd: .58, arc: -.15 },
+  hammer: { g: 'hammer', tier: 2, t: 'melee', dmg: 30, reach: 44, cd: 1.2, arc: 0, quake: 38 },
+  hammer2: { g: 'hammer', tier: 3, t: 'melee', dmg: 58, reach: 46, cd: 1.15, arc: 0, quake: 44 },
+  hammer3: { g: 'hammer', tier: 4, t: 'melee', dmg: 100, reach: 48, cd: 1.1, arc: 0, quake: 50 },
+  mstar: { g: 'mstar', tier: 3, t: 'melee', dmg: 40, reach: 74, cd: 1.45, arc: -1.01, lash: 1 },
+  mstar2: { g: 'mstar', tier: 4, t: 'melee', dmg: 80, reach: 80, cd: 1.4, arc: -1.01, lash: 1 },
   // 遠距離。cost は per 発ぶんの代金
   crossbow: { g: 'crossbow', tier: 1, t: 'gun', dmg: 3, cd: .5, cost: { nail: 1 }, per: 3 },
   crossbow2: { g: 'crossbow', tier: 2, t: 'gun', dmg: 8, cd: .45, cost: { nail: 1 }, per: 2 },
@@ -32,15 +44,24 @@ const WEAPONS = {
   laser2: { g: 'laser', tier: 4, t: 'gun', dmg: 52, cd: .95, cost: { gear: 2, nail: 1 }, per: 1 },
   bomb: { g: 'bomb', tier: 1, t: 'gun', dmg: 8, cd: .8, cost: { powder: 1 }, per: 1, R: 40 },
   bomb2: { g: 'bomb', tier: 3, t: 'gun', dmg: 20, cd: .8, cost: { powder: 1 }, per: 1, R: 54 },
+  // 火炎放射器：近くを焼き続ける（木を燃料にする）　二連ボウガン：2本同時　爆弾銃：まっすぐ飛んで当たると爆発
+  flamer: { g: 'flamer', tier: 2, t: 'gun', dmg: 2, cd: .12, cost: { wood: 1 }, per: 10 },
+  flamer2: { g: 'flamer', tier: 3, t: 'gun', dmg: 3.5, cd: .12, cost: { wood: 1 }, per: 12 },
+  flamer3: { g: 'flamer', tier: 4, t: 'gun', dmg: 6, cd: .11, cost: { wood: 1 }, per: 14 },
+  twinbow: { g: 'twinbow', tier: 2, t: 'gun', dmg: 6, cd: .5, cost: { nail: 1 }, per: 1, twin: 2 },
+  twinbow2: { g: 'twinbow', tier: 3, t: 'gun', dmg: 12, cd: .46, cost: { nail: 1 }, per: 1, twin: 2 },
+  twinbow3: { g: 'twinbow', tier: 4, t: 'gun', dmg: 21, cd: .42, cost: { nail: 1 }, per: 1, twin: 2 },
+  bombgun: { g: 'bombgun', tier: 3, t: 'gun', dmg: 18, cd: .75, cost: { powder: 1 }, per: 2, R: 46 },
+  bombgun2: { g: 'bombgun', tier: 4, t: 'gun', dmg: 34, cd: .7, cost: { powder: 1 }, per: 2, R: 56 },
 };
 // ================= エンチャントカード { t, lv } =================
 // multi：連射 +lv回（同系統は掛け算）　para：平行に ×(lv+1)　fan：扇に ×(lv+1)
 // blast：着弾の爆風　ghost：壁抜け（Lv2は敵も貫く）　fire：通った跡が燃える
 // shock：電撃（追加ダメージ・しびれ・隣へ連鎖）　ice：氷結（追加ダメージ・鈍る・4回で凍る）
-// homing：追尾　inf：素材を使わない（ボスだけが落とす）
-const CARD_T = ['multi', 'para', 'fan', 'blast', 'ghost', 'fire', 'shock', 'ice', 'homing', 'inf'];
-const CARD_COL = { multi: '#ffd27a', para: '#9fe08a', fan: '#9fd8ec', blast: '#ff8a5a', ghost: '#c8a0ff', fire: '#ff6a3d', shock: '#fff06a', ice: '#a8e8ff', homing: '#ff9ad8', inf: '#ffe8a0' };
-const CARD_MAX = { multi: 4, para: 4, fan: 4, blast: 4, ghost: 2, fire: 4, shock: 4, ice: 4, homing: 3, inf: 1 };
+// homing：追尾　knock：当てた敵を大きく弾き飛ばす（ボスは少しだけ）　inf：素材を使わない（ボスだけが落とす）
+const CARD_T = ['multi', 'para', 'fan', 'blast', 'ghost', 'fire', 'shock', 'ice', 'homing', 'knock', 'inf'];
+const CARD_COL = { multi: '#ffd27a', para: '#9fe08a', fan: '#9fd8ec', blast: '#ff8a5a', ghost: '#c8a0ff', fire: '#ff6a3d', shock: '#fff06a', ice: '#a8e8ff', homing: '#ff9ad8', knock: '#e0b880', inf: '#ffe8a0' };
+const CARD_MAX = { multi: 4, para: 4, fan: 4, blast: 4, ghost: 2, fire: 4, shock: 4, ice: 4, homing: 3, knock: 3, inf: 1 };
 const FAM_T = ['bird', 'bat', 'beetle', 'wyvern'];
 const FAM_CD = { bird: 4, bat: 2.4, beetle: 3, wyvern: 3.5 };
 const MATS = ['gear', 'nail', 'wood', 'powder', 'goldgear', 'core'];
@@ -63,26 +84,24 @@ const owns = id => S.inv.w.some(w => w.id === id);
 const cardKey = c => c.t + ':' + c.lv;
 // 武器にかかっているカードをまとめる（同系統は掛け算）
 function fx(w) {
-  const r = { vol: 1, para: 1, fan: 1, blast: 0, ghost: 0, fire: 0, shock: 0, ice: 0, homing: 0, inf: false };
+  const r = { vol: 1, para: 1, fan: 1, blast: 0, ghost: 0, fire: 0, shock: 0, ice: 0, homing: 0, knock: 0, inf: false };
   if (w) for (const c of w.ench) if (c) { if (c.t === 'multi') r.vol *= 1 + c.lv; else if (c.t === 'para') r.para *= c.lv + 1; else if (c.t === 'fan') r.fan *= c.lv + 1; else if (c.t === 'inf') r.inf = true; else r[c.t] += c.lv; }
   return r;
 }
 
 function addWeapon(id, quiet) {
   S.inv.w.push({ id, lv: 0, ench: [null, null] }); const i = S.inv.w.length - 1, W = WEAPONS[id];
-  // 今の装備より段階が上なら、自動で持ち替える
-  if (W.t === 'melee') { const m = wOf('melee'); if (!m || WEAPONS[m.id].tier < W.tier) S.eq.melee = i; }
-  else if (S.eq.right < 0) S.eq.right = i; else if (S.eq.left < 0) S.eq.left = i;
-  else { const r = wOf('right'), l = wOf('left'), weak = WEAPONS[r.id].tier <= WEAPONS[l.id].tier ? 'right' : 'left'; if (WEAPONS[wOf(weak).id].tier < W.tier) S.eq[weak] = i; }
+  // 持ち替えは自分で（装備画面）。手が空いているときだけ、そこに持たせる
+  if (W.t !== 'melee') { if (S.eq.right < 0) S.eq.right = i; else if (S.eq.left < 0) S.eq.left = i; }
   if (!quiet) notify('w:' + id);
 }
 function addCard(c, quiet) { if (typeof c === 'string') c = { t: c, lv: 1 }; S.inv.cards.push(c); if (!quiet) notify('c:' + cardKey(c)); }
 function addFam(t, quiet) { if (!S.inv.fams.includes(t)) S.inv.fams.push(t); if (!quiet) notify('f:' + t); }
 function notify(kind) { S.notes.push({ icon: kind, t: 0 }); SFX.craft(); burst(girl.x, girl.y - 30, '#ffd27a', 24); }
 // 面が進むほど、強いレベルのカードが出る。ボスは強いカードと無限カードを落とす
-function rollCard(boss) {
+function rollCard(boss, infP = .25) {
   const pool = CARD_T.filter(t => t !== 'inf'); let t = pool[Math.random() * pool.length | 0];
-  if (boss && Math.random() < .25) t = 'inf';
+  if (boss && Math.random() < infP) t = 'inf';
   const top = Math.min(CARD_MAX[t], boss ? STAGE + 1 : STAGE), low = Math.max(1, top - 1);
   const lv = Math.min(CARD_MAX[t], low + (Math.random() < .4 ? 1 : 0));
   return 'c:' + t + ':' + Math.min(lv, top);
@@ -105,6 +124,14 @@ function glyph(c, name, x, y, s = 1) {
     case 'g:blunder': R(1, 8, 5, 4, '#6a4428'); R(5, 7, 7, 3, '#a8752e'); c.fillStyle = '#c8962e'; c.beginPath(); c.moveTo(11, 6); c.lineTo(15, 4); c.lineTo(15, 12); c.lineTo(11, 10); c.closePath(); c.fill(); R(6, 10, 2, 3, '#4a3020'); break;
     case 'g:beam': R(2, 7, 9, 5, '#2e4a54'); R(3, 8, 7, 1, '#4e7a88'); R(4, 11, 3, 4, '#1e3038'); c.fillStyle = '#7fe6ff'; c.beginPath(); c.arc(13, 9, 3, 0, 7); c.fill(); R(12, 8, 2, 2, '#e8fbff'); break;
     case 'g:laser': R(1, 8, 6, 5, '#3a2a3a'); R(6, 8, 9, 2, '#6a5a6e'); R(14, 7, 2, 4, '#ff3a3a'); R(3, 12, 3, 3, '#2a1a2a'); R(7, 10, 5, 1, '#ff8080'); break;
+    case 'g:whip': c.strokeStyle = '#8a5a32'; c.lineWidth = 2; c.beginPath(); c.moveTo(3, 14); c.quadraticCurveTo(2, 4, 9, 5); c.quadraticCurveTo(15, 6, 14, 12); c.stroke(); c.strokeStyle = '#c89a6a'; c.lineWidth = 1; c.beginPath(); c.moveTo(14, 12); c.lineTo(12, 15); c.stroke(); R(1, 12, 4, 4, '#4a3020'); R(2, 13, 2, 2, '#a8752e'); break;
+    case 'g:axe': L(3, 14, 11, 4, '#7c5232', 2); c.fillStyle = '#d8e0ee'; c.beginPath(); c.moveTo(9, 2); c.quadraticCurveTo(16, 3, 15, 10); c.lineTo(11, 7); c.closePath(); c.fill(); c.fillStyle = '#8a94a8'; c.fillRect(9, 4, 3, 3); break;
+    case 'g:hammer': L(3, 15, 10, 6, '#7c5232', 2); c.fillStyle = '#8a94a8'; c.save(); c.translate(11, 5); c.rotate(-.7); c.fillRect(-6, -3, 12, 6); c.fillStyle = '#d8e0ee'; c.fillRect(-6, -3, 12, 2); c.restore(); break;
+    case 'g:mstar': R(1, 12, 3, 4, '#7c5232'); c.strokeStyle = '#a0a8b8'; c.lineWidth = 1; c.beginPath(); c.moveTo(3, 12); c.lineTo(6, 9); c.lineTo(8, 9); c.lineTo(9, 7); c.stroke(); c.fillStyle = '#5a6070'; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? 3 : 5.5; c.lineTo(11.5 + Math.cos(a) * rr, 5 + Math.sin(a) * rr); } c.closePath(); c.fill(); c.fillStyle = '#9aa4b8'; c.fillRect(10, 4, 2, 2); break;
+    case 'g:flamer': R(1, 9, 4, 5, '#5a3a28'); R(4, 7, 4, 6, '#a83a2a'); R(5, 8, 2, 4, '#d85a3a'); R(8, 9, 5, 2, '#6a6a7a'); c.fillStyle = '#ff9a3d'; c.beginPath(); c.moveTo(13, 7); c.lineTo(16, 10); c.lineTo(13, 12); c.closePath(); c.fill(); R(13, 9, 2, 2, '#ffe29a'); break;
+    case 'g:twinbow': { const i = ATLAS.icons2.indexOf('crossbow'); c.globalAlpha = .75; c.drawImage(IMG.icons2, (i % 8) * 16, (i / 8 | 0) * 16, 16, 16, 2, -2, 14, 14); c.globalAlpha = 1; c.drawImage(IMG.icons2, (i % 8) * 16, (i / 8 | 0) * 16, 16, 16, -1, 3, 14, 14); break; }
+    case 'g:bombgun': R(1, 8, 5, 4, '#6a4428'); R(5, 6, 8, 5, '#3a3e4a'); R(5, 6, 8, 1, '#6a7080'); R(12, 5, 3, 7, '#2a2e38'); R(6, 11, 2, 3, '#4a3020'); c.fillStyle = '#1a1a22'; c.beginPath(); c.arc(14, 3, 2.5, 0, 7); c.fill(); R(15, 0, 1, 2, '#ffb060'); break;
+    case 'key': c.drawImage(IMG.icons, 16, 0, 16, 16, 0, 0, 16, 16); break;
     case 'boot': R(5, 2, 5, 9, '#7c5232'); R(5, 10, 9, 4, '#7c5232'); R(4, 13, 11, 2, '#3a2414'); R(6, 4, 3, 1, '#a8752e'); L(1, 6, 4, 6, '#ffe29a', 1); L(0, 9, 3, 9, '#ffe29a', 1); break;
     case 'f:bat': c.fillStyle = '#3a3448'; c.beginPath(); c.moveTo(8, 6); c.lineTo(1, 3); c.lineTo(3, 9); c.lineTo(5, 8); c.lineTo(8, 12); c.lineTo(11, 8); c.lineTo(13, 9); c.lineTo(15, 3); c.closePath(); c.fill(); R(6, 6, 4, 4, '#5a5068'); R(6, 7, 1, 1, '#ff5a4a'); R(9, 7, 1, 1, '#ff5a4a'); break;
     case 'f:beetle': c.fillStyle = '#3e5a2e'; c.beginPath(); c.ellipse(8, 9, 6, 5, 0, 0, 7); c.fill(); L(8, 4, 8, 14, '#1e2e16', 1); R(6, 2, 4, 3, '#2a3a20'); R(7, 0, 2, 2, '#a8752e'); R(4, 7, 2, 1, '#8ab06a'); break;
@@ -143,6 +170,7 @@ function drawCard(c, card, x, y, s = 1) {
   if (t === 'shock') { c.fillStyle = col; c.beginPath(); c.moveTo(14, 5); c.lineTo(7, 17); c.lineTo(12, 17); c.lineTo(9, 27); c.lineTo(17, 13); c.lineTo(12, 13); c.closePath(); c.fill(); }
   if (t === 'ice') { c.strokeStyle = col; c.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(12 - Math.cos(a) * 8, 16 - Math.sin(a) * 8); c.lineTo(12 + Math.cos(a) * 8, 16 + Math.sin(a) * 8); c.stroke(); } c.fillStyle = '#ffffff'; c.fillRect(11, 15, 2, 2); }
   if (t === 'homing') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(5, 25); c.quadraticCurveTo(6, 8, 16, 10); c.stroke(); arrow(16, 10, .15, col, 2); c.strokeStyle = '#efe6d2'; c.lineWidth = 1; c.beginPath(); c.arc(17, 20, 3, 0, 7); c.stroke(); }
+  if (t === 'knock') { c.fillStyle = col; c.fillRect(13, 11, 7, 11); c.fillStyle = '#1a1520'; c.fillRect(15, 14, 1, 2); c.fillRect(18, 14, 1, 2); arrow(7, 16, 0, '#efe6d2', 6); c.fillStyle = col; for (let k = 0; k < Math.min(3, lv); k++) c.fillRect(21, 12 + k * 4, 2 + k, 1); c.fillRect(4, 26, 17, 1); }
   if (t === 'inf') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(8, 16, 4, 3, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(16, 16, 4, 3, 0, 0, 7); c.stroke(); }
   // レベル：右上の小さな札
   if (t !== 'inf') { c.fillStyle = '#efe6d2'; c.fillRect(15, 0, 9, 8); const sym = t === 'multi' ? '+' : t === 'para' || t === 'fan' ? 'x' : ''; c.fillStyle = '#2a2230'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText(sym + (t === 'para' || t === 'fan' ? lv + 1 : lv), 19.5, 7); c.textAlign = 'start'; }
@@ -150,7 +178,7 @@ function drawCard(c, card, x, y, s = 1) {
 }
 const _icon = icon;
 icon = function (name, x, y, a = 1) {
-  if (WEAPONS[name] || /^[wcf]:/.test(name) || name === 'boot') { g.globalAlpha = a; glyph(g, name.startsWith('w:') ? name.slice(2) : name, x, y); g.globalAlpha = 1; return; }
+  if (WEAPONS[name] || /^[wcf]:/.test(name) || name === 'boot' || name === 'key') { g.globalAlpha = a; glyph(g, name.startsWith('w:') ? name.slice(2) : name, x, y); g.globalAlpha = 1; return; }
   _icon(name, x, y, a);
 };
 window.iconTo = (c, name, x, y, s) => glyph(c, name.startsWith('w:') ? name.slice(2) : name, x, y, s);
@@ -158,6 +186,11 @@ window.iconTo = (c, name, x, y, s) => glyph(c, name.startsWith('w:') ? name.slic
 // ================= 当たったときの属性 =================
 const zaps = [];
 function onHit(n, h, f, dmg) {
+  if (f.knock && n.hp > 0 && !n.frozen) { // ノックバック：少女から遠ざかる向きに弾く
+    const ux = n.x - girl.x, uy = n.y - girl.y, d = Math.hypot(ux, uy) || 1, big = isBig(n), p = (big ? 18 : 150) * f.knock;
+    n.vx = (n.vx || 0) + ux / d * p; n.vy = (n.vy || 0) + uy / d * p; const sp = Math.hypot(n.vx, n.vy), mx = big ? 60 : 520; if (sp > mx) { n.vx *= mx / sp; n.vy *= mx / sp; }
+    if (!big) n.stun = Math.max(n.stun || 0, .1 * f.knock);
+  }
   if (n.hp <= 0) return;
   if (f.shock) { // 電撃：追加ダメージ・しびれ・近くの1体へ飛び移る
     _damage(n, dmg * .25 * f.shock, h.x, h.y, 'shock'); popAdd(n, dmg * .25 * f.shock, '#fff06a');
@@ -177,8 +210,10 @@ function onHit(n, h, f, dmg) {
 attack = function () {
   if (mode !== 'play' || girl.atkCd > 0) return;
   const w = wOf('melee'), W = WEAPONS[w.id], f = fx(w);
-  girl.idleT = 0; girl.mw = w; girl.atkMax = Math.min(.22, W.cd * .7); girl.atk = girl.atkMax; girl.atkCd = W.cd; girl.hitList = new Set(); SFX.swing();
-  girl.reSwing = f.vol - 1; girl.reT = .1;
+  // 連射のカード：何回振っても、次に振れるまで（W.cd）の間に収める
+  const vol = Math.min(8, f.vol), slot = W.cd * .9 / vol;
+  girl.idleT = 0; girl.mw = w; girl.atkMax = Math.min(.22, slot * .7); girl.atk = girl.atkMax; girl.atkCd = W.cd; girl.hitList = new Set(); SFX.swing();
+  girl.reSwing = vol - 1; girl.reGap = Math.max(.02, slot - girl.atkMax); girl.reT = girl.reGap;
   if (f.ghost || f.homing) slashWave(w, f);
 };
 function slashWave(w, f) { // すり抜け・追尾のカード：振るたびに斬撃が飛ぶ
@@ -186,12 +221,13 @@ function slashWave(w, f) { // すり抜け・追尾のカード：振るたび�
   for (let k = 0; k < n; k++) { const a = (k - (n - 1) / 2) * .22, c = Math.cos(a), s = Math.sin(a); bolts.push(mkShot('slash', girl.x + dx * 10, girl.y - 18 + dy * 6, (dx * c - dy * s) * 320, (dx * s + dy * c) * 320, wDmg(w) * .6, f, { life: .4 + .2 * f.homing, pierce: 99, ghost: !!f.ghost })); }
 }
 const BACK = -.35; // これより後ろは当たらない（約110度まで）
+function meleeBack(w, f) { const a = WEAPONS[w.id].arc ?? BACK; return Math.min(a, f.fan >= 3 ? -1.01 : f.fan >= 2 ? -.6 : 9); }
 function meleeR(w, f) { return WEAPONS[w.id].reach + 6 * (f.para - 1) + 6 * (f.fan - 1); }
 function meleeTick(dt) {
-  if (girl.reSwing > 0 && girl.atk <= 0) { girl.reT -= dt; if (girl.reT <= 0) { girl.reSwing--; girl.reT = .1; girl.atk = girl.atkMax; girl.hitList = new Set(); SFX.swing(); const f = fx(girl.mw); if (f.ghost || f.homing) slashWave(girl.mw, f); } }
+  if (girl.reSwing > 0 && girl.atk <= 0) { girl.reT -= dt; if (girl.reT <= 0) { girl.reSwing--; girl.reT = girl.reGap || .1; girl.atk = girl.atkMax; girl.hitList = new Set(); SFX.swing(); const f = fx(girl.mw); if (f.ghost || f.homing) slashWave(girl.mw, f); } }
   if (girl.atk <= .03) return;
   const w = girl.mw || wOf('melee'), f = fx(w), [dx, dy] = DV[girl.dir];
-  const cx = girl.x, cy = girl.y - 16, R = meleeR(w, f), back = f.fan >= 3 ? -1.01 : f.fan >= 2 ? -.6 : BACK;
+  const cx = girl.x, cy = girl.y - 16, R = meleeR(w, f), back = meleeBack(w, f);
   for (const n of enemies) {
     if (girl.hitList.has(n)) continue; const h = enemyHitbox(n), ex = h.x - cx, ey = h.y - cy, d = Math.hypot(ex, ey) || 1;
     if (d - h.r <= R && ((ex * dx + ey * dy) / d >= back || d - h.r < 8)) { girl.hitList.add(n); meleeHit(n, h, w); }
@@ -204,18 +240,28 @@ function meleeTick(dt) {
 }
 function drawSwing() {
   const w = girl.mw || wOf('melee'); if (!w) return; const f = fx(w), [dx, dy] = DV[girl.dir];
-  const k = 1 - girl.atk / girl.atkMax, base = Math.atan2(dy, dx), sweep = f.fan >= 3 ? 3.1 : f.fan >= 2 ? 2.3 : 1.95, a = base - sweep + k * sweep * 2;
+  const k = 1 - girl.atk / girl.atkMax, base = Math.atan2(dy, dx), sweep = Math.min(3.1, Math.acos(Math.max(-1, Math.min(1, meleeBack(w, f)))) + .02), a = base - sweep + k * sweep * 2;
   const cx = girl.x, cy = girl.y - 16, R = meleeR(w, f);
   const col = f.shock ? [255, 240, 120] : f.ice ? [168, 232, 255] : f.fire ? [255, 150, 80] : WEAPONS[w.id].tier >= 4 ? [255, 220, 140] : [230, 236, 250];
   for (let q = 0; q < 3; q++) { g.strokeStyle = `rgba(${col},${(.8 - q * .22) * (1 - k * .5)})`; g.lineWidth = 3 + q * 3; g.beginPath(); g.arc(cx, cy, R - 4 - q * 3, base - sweep, a); g.stroke(); }
-  g.save(); g.translate(cx, cy); g.rotate(a + Math.PI / 4); const sc = Math.max(1, R / 20);
+  const WW = WEAPONS[w.id];
+  if (WW.lash) { // 鞭・モーニングスター：腕から先へ伸びる紐（鎖）と先端
+    const tx = cx + Math.cos(a) * (R - 4), ty = cy + Math.sin(a) * (R - 4), mx = cx + Math.cos(a - .35) * R * .55, my = cy + Math.sin(a - .35) * R * .55;
+    g.strokeStyle = WW.g === 'whip' ? '#8a5a32' : '#a0a8b8'; g.lineWidth = WW.g === 'whip' ? 2 : 2; if (WW.g !== 'whip') g.setLineDash([3, 2]);
+    g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(mx, my, tx, ty); g.stroke(); g.setLineDash([]);
+    if (WW.g === 'mstar') { g.fillStyle = WW.tier >= 4 ? '#c8a050' : '#5a6070'; g.beginPath(); for (let q = 0; q < 16; q++) { const b = q * Math.PI / 8 + time * 9, rr = q % 2 ? 5 : 9; g.lineTo(tx + Math.cos(b) * rr, ty + Math.sin(b) * rr); } g.closePath(); g.fill(); g.fillStyle = '#d8e0ee'; g.fillRect(tx - 2, ty - 3, 3, 3); }
+    else { g.fillStyle = '#ffe29a'; g.fillRect(tx - 1, ty - 1, 3, 3); }
+    return;
+  }
+  g.save(); g.translate(cx, cy); g.rotate(a + Math.PI / 4); const sc = Math.max(1, Math.min(2.6, R / 20));
   if (w.id === 'wrench') { g.rotate(-Math.PI / 4); g.drawImage(IMG.wrench, R - 20, -3); } else { g.scale(sc, sc); g.drawImage(wIcon(w.id), -3, -13); }
   g.restore();
 }
 meleeHit = function (n, h, w) {
-  w = w || wOf('melee'); const f = fx(w), heavy = ['sword', 'spear'].includes(WEAPONS[w.id].g), dmg = wDmg(w);
+  w = w || wOf('melee'); const f = fx(w), WW = WEAPONS[w.id], heavy = ['sword', 'spear', 'axe', 'hammer', 'mstar'].includes(WW.g), dmg = wDmg(w);
   damage(n, dmg, girl.x, girl.y, heavy ? 'heavy' : 'melee');
   if (heavy) { for (let k = 0; k < 8; k++) sparks(h.x, h.y, '#e8eef8', 1); shake = Math.max(shake, 2); }
+  if (WW.quake && !girl.quaked) { girl.quaked = true; setTimeout(() => girl.quaked = false, 0); explodeAt(h.x, h.y + 10, WW.quake, dmg * .5, { quiet: true }); shake = Math.max(shake, 5); SFX.slam && SFX.slam(); }
   if (f.blast) explodeAt(h.x, h.y + 10, 24 + 8 * f.blast, dmg * (.3 + .1 * f.blast), { quiet: true });
   if (f.fire) for (let k = 0; k < 1 + f.fire; k++) flame(h.x + (Math.random() - .5) * 24, h.y + 10 + (Math.random() - .5) * 16, f.fire);
   onHit(n, h, f, dmg);
@@ -229,7 +275,7 @@ function fireHand(slot) {
   const W = WEAPONS[w.id], f = fx(w);
   if (!f.inf) { if (w.left > 0) w.left--; else if (pay(W.cost)) w.left = (W.per || 1) - 1; else { SFX.clank(); girl[cdk] = .3; S.noAmmo = { slot, t: .6 }; return; } }
   girl[cdk] = W.cd; girl.idleT = 0;
-  const dir = girl.dir; for (let k = 0; k < Math.min(8, f.vol); k++) volleys.push({ t: k * .09, w, dir, mul: k ? .8 : 1 });
+  const dir = girl.dir, nV = Math.min(8, f.vol), gap = Math.min(.09, W.cd * .9 / nV); for (let k = 0; k < nV; k++) volleys.push({ t: k * gap, w, dir, mul: k ? .8 : 1 });
 }
 shoot = () => fireHand('right');
 throwBomb = () => fireHand('left');
@@ -244,21 +290,25 @@ function mkShot(kind, x, y, vx, vy, dmg, f, o = {}) {
 function emit(w, dir, mul = 1) {
   const W = WEAPONS[w.id], f = fx(w), [dx, dy] = aimDir(dir), ox = girl.x + dx * 10, oy = girl.y - 18 + dy * 6, dmg0 = wDmg(w) * mul;
   // 扇（fan）× 平行（para）。数が多くなりすぎないよう上限を置く
-  const nF = Math.min(7, f.fan), nP = Math.min(6, f.para), cap = W.g === 'laser' ? 8 : W.g === 'bomb' ? 6 : 40;
+  const nF = Math.min(7, f.fan), nP = Math.min(8, f.para * (W.twin || 1)), cap = W.g === 'laser' ? 8 : W.g === 'bomb' || W.g === 'bombgun' ? 6 : W.g === 'flamer' ? 16 : 40;
   let made = 0;
   for (let i = 0; i < nF; i++) {
     const a = (i - (nF - 1) / 2) * (nF > 4 ? .16 : .22), c = Math.cos(a), s = Math.sin(a), ux = dx * c - dy * s, uy = dx * s + dy * c, px = -uy, py = ux, dmg = a ? dmg0 * .85 : dmg0;
     for (let j = 0; j < nP; j++) {
       if (made >= cap) break; made++;
       const off = (j - (nP - 1) / 2) * 7, sx = ox + px * off, sy = oy + py * off;
-      if (W.g === 'crossbow') bolts.push(mkShot('bolt', sx, sy, ux * 300, uy * 300, dmg, f));
+      if (W.g === 'crossbow' || W.g === 'twinbow') bolts.push(mkShot('bolt', sx, sy, ux * 300, uy * 300, dmg, f));
+      else if (W.g === 'flamer') for (let k = 0; k < 2; k++) { const b = (Math.random() - .5) * .34, sp = 220 + Math.random() * 50, c2 = Math.cos(b), s2 = Math.sin(b); bolts.push(mkShot('jet', sx, sy, (ux * c2 - uy * s2) * sp, (ux * s2 + uy * c2) * sp, dmg, f, { life: .38, pierce: 99 })); }
+      else if (W.g === 'bombgun') bolts.push(mkShot('shell', sx, sy, ux * 270, uy * 270, dmg, f, { life: .85, R: W.R + 10 * f.blast }));
       else if (W.g === 'blunder') { const np = nF * nP > 4 ? 3 : W.pellets; for (let k = 0; k < np; k++) { const b = (Math.random() - .5) * .62, sp = 300 + Math.random() * 60, c2 = Math.cos(b), s2 = Math.sin(b); bolts.push(mkShot('pellet', sx, sy, (ux * c2 - uy * s2) * sp, (ux * s2 + uy * c2) * sp, dmg, f, { life: .42 })); } }
       else if (W.g === 'beam') bolts.push(mkShot('orb', sx, sy, ux * 380, uy * 380, dmg, f, { life: 1, pierce: W.pierce + (f.ghost >= 2 ? 2 : 0) }));
       else if (W.g === 'laser') laserShot(sx, sy, ux, uy, dmg, f);
       else if (W.g === 'bomb') lobBomb(ux, uy, dmg, f, W.R, off);
     }
   }
-  if (W.g === 'blunder') { shake = Math.max(shake, 3); SFX.boom(); } else if (W.g === 'laser') tone(1800, 300, .25, 'sawtooth', .05); else if (W.g === 'beam') tone(900, 1400, .12, 'triangle', .05); else if (W.g === 'bomb') SFX.swing(); else SFX.bolt();
+  if (W.g === 'flamer') { noise(.1, .025, 700); }
+  else if (W.g === 'bombgun') { shake = Math.max(shake, 2); tone(160, 90, .15, 'square', .05); }
+  else if (W.g === 'blunder') { shake = Math.max(shake, 3); SFX.boom(); } else if (W.g === 'laser') tone(1800, 300, .25, 'sawtooth', .05); else if (W.g === 'beam') tone(900, 1400, .12, 'triangle', .05); else if (W.g === 'bomb') SFX.swing(); else SFX.bolt();
   for (let k = 0; k < 5; k++) sparks(ox + dx * 6, oy + dy * 6, W.g === 'beam' ? '#7fe6ff' : W.g === 'laser' ? '#ff6a6a' : '#ffe29a', 1);
 }
 const beams = [];
@@ -312,16 +362,17 @@ updateBolts = function (dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     let gone = false;
     for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || b.hits.has(n)) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + (b.kind === 'orb' ? 6 : 3)) {
-      b.hits.add(n); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : 'bolt'); onHit(n, h, b.f || {}, b.dmg);
+      if (b.kind === 'shell') { explodeAt(b.x, b.y + 12, b.R, b.dmg, { f: b.f }); gone = true; break; }
+      b.hits.add(n); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); onHit(n, h, b.f || {}, b.dmg);
       if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * b.blast, b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
     if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0)) {
-      gone = true; if (b.kind !== 'pellet') SFX.thunk();
+      gone = true; if (b.kind === 'shell') explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, b.R, b.dmg, { f: b.f }); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
       const tx = b.x / TS | 0, ty = (b.y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty);
       if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * b.blast, b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
     }
-    if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) gone = true;
+    if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) { if (!gone && b.kind === 'shell') explodeAt(b.x, b.y + 12, b.R, b.dmg, { f: b.f }); gone = true; }
     if (gone) bolts.splice(i, 1);
   }
   for (let i = shocks.length - 1; i >= 0; i--) { shocks[i].t += dt; if (shocks[i].t > .25) shocks.splice(i, 1); }
@@ -331,6 +382,8 @@ function drawShots() {
   for (const b of bolts) {
     const tint = b.ice ? '#a8e8ff' : b.shock ? '#fff06a' : b.fire ? '#ff9a4d' : null;
     if (b.kind === 'bolt') { g.strokeStyle = tint || '#c8a070'; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .025, b.y - b.vy * .025); g.stroke(); g.fillStyle = b.ghost ? '#d8c0ff' : '#e8eef8'; g.fillRect(b.x - 1, b.y - 1, 2, 2); }
+    else if (b.kind === 'jet') { const age = .38 - b.life, rr = 3 + age * 16; g.fillStyle = tint ? tint : age < .12 ? 'rgba(255,240,170,.9)' : `rgba(255,${150 - age * 200 | 0},60,${Math.max(0, .85 - age * 1.8)})`; g.beginPath(); g.arc(b.x, b.y, rr, 0, 7); g.fill(); }
+    else if (b.kind === 'shell') { g.fillStyle = '#1a1a22'; g.beginPath(); g.arc(b.x, b.y, 5, 0, 7); g.fill(); g.fillStyle = '#4a4a58'; g.fillRect(b.x - 2, b.y - 3, 2, 2); g.fillStyle = (time * 20 | 0) % 2 ? '#ffd166' : '#ff6a3d'; g.fillRect(b.x - b.vx * .02 - 1, b.y - b.vy * .02 - 1, 3, 3); }
     else if (b.kind === 'pellet') { g.fillStyle = tint || '#ffe29a'; g.fillRect(b.x - 1.5, b.y - 1.5, 3, 3); }
     else if (b.kind === 'orb') { g.fillStyle = 'rgba(127,230,255,.35)'; g.beginPath(); g.arc(b.x - b.vx * .02, b.y - b.vy * .02, 4, 0, 7); g.fill(); g.fillStyle = tint || '#7fe6ff'; g.beginPath(); g.arc(b.x, b.y, 4, 0, 7); g.fill(); g.fillStyle = '#e8fbff'; g.fillRect(b.x - 1, b.y - 1, 2, 2); }
     else if (b.kind === 'slash') { const a = Math.atan2(b.vy, b.vx); g.strokeStyle = b.homing ? `rgba(255,154,216,${Math.min(1, b.life * 4)})` : `rgba(216,200,255,${Math.min(1, b.life * 4)})`; g.lineWidth = 3; g.beginPath(); g.arc(b.x - Math.cos(a) * 10, b.y - Math.sin(a) * 10, 12, a - 1.1, a + 1.1); g.stroke(); }
@@ -339,7 +392,23 @@ function drawShots() {
 
 // ================= 敵の鈍り・凍結 =================
 const _updateEnemy = updateEnemy;
+// 雑魚は、少女が遠く（約11マス）へ離れてしばらくすると見失い、元の場所へ帰る。ボス・中ボスはどこまでも追う
+const LEASH = 360, LEASH_BACK = 220;
+function leash(n, dt) {
+  if (n.hp <= 0 || isBig(n) || n.minion || n.unique || n.st === 'sleep') return false;
+  if (n.hx === undefined) { n.hx = n.x; n.hy = n.y; } if (n.st0 === undefined) n.st0 = n.st;
+  const d = Math.hypot(girl.x - n.x, girl.y - n.y);
+  if (n.home) {
+    if (d < LEASH_BACK) { n.home = false; n.lostT = 0; return false; }
+    const ex = n.hx - n.x, ey = n.hy - n.y, e = Math.hypot(ex, ey);
+    if (Math.abs(n.x - girl.x) > VW * .75 || Math.abs(n.y - girl.y) > VH * .75 || e < 6) { n.x = n.hx; n.y = n.hy; n.home = false; n.lostT = 0; return true; } // 見えない所では、すぐ持ち場に戻る
+    move(n, ex / e * 70 * dt, ey / e * 70 * dt, 6); n.t = (n.t || 0) + dt; n.flash = Math.max(0, (n.flash || 0) - dt); return true;
+  }
+  if (d > LEASH) { n.lostT = (n.lostT || 0) + dt; if (n.lostT > 1.5) { n.home = true; n.st = n.st0; n.vx = n.vy = 0; n.cd = 1; return true; } } else n.lostT = 0;
+  return false;
+}
 updateEnemy = function (n, dt) {
+  if (mode === 'play' && leash(n, dt)) return;
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
   if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; }
   return _updateEnemy(n, dt);
@@ -347,10 +416,14 @@ updateEnemy = function (n, dt) {
 
 // ================= 使い魔（Q） =================
 const famPow = () => 1 + .7 * (STAGE - 1);
+// 使い魔の強化（作業台）：1段ごとに攻撃力 +25%、攻撃の速さ +12%
+S.famLv = S.famLv || {};
+const famLv = t => (S.famLv && S.famLv[t]) || 0, famMul = t => 1 + .25 * famLv(t), famSpd = t => 1 + .12 * famLv(t);
+const hpMulNow = () => HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5);
 function famHit(n) {
-  const t = S.eq.fam || 'bird', big = isBig(n), P = famPow(), h = enemyHitbox(n);
-  bird.cd = FAM_CD[t];
-  if (t === 'bird') { n.stun = Math.max(n.stun || 0, big ? 1.2 : n.kind === 'war' ? 2.6 : 3); SFX.wind(); sparks(n.x, bird.y, '#ffd27a', 6); if (n.kind === 'war' || n.kind === 'boss') { n.st = n.st === 'sleep' ? n.st : 'stun'; } }
+  const t = S.eq.fam || 'bird', big = isBig(n), P = famPow() * famMul(t), h = enemyHitbox(n);
+  bird.cd = FAM_CD[t] / famSpd(t);
+  if (t === 'bird') { const L = famLv('bird'); if (L) damage(n, 2 * L * famPow(), bird.x, bird.y, 'melee'); n.stun = Math.max(n.stun || 0, (big ? 1.2 : n.kind === 'war' ? 2.6 : 3) * (1 + .1 * L)); SFX.wind(); sparks(n.x, bird.y, '#ffd27a', 6); if (n.kind === 'war' || n.kind === 'boss') { n.st = n.st === 'sleep' ? n.st : 'stun'; } }
   else if (t === 'bat') sonic(h.x, h.y, 64, 5 * P, .3);
   else if (t === 'beetle') { // 指定した敵へ強烈な体当たり
     damage(n, 18 * P, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, 6); hitStop = .05; SFX.slam(); for (let k = 0; k < 18; k++) sparks(h.x, h.y, k % 2 ? '#8ab06a' : '#e8eef8', 1);
@@ -371,13 +444,13 @@ function famPassive(dt) {
   const t = S.eq.fam, R = t === 'bat' ? 62 : 74; let near = null, bd = R;
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - girl.x, h.y - girl.y + 16); if (d < bd) { bd = d; near = n; } }
   if (!near) return;
-  const P = famPow(), h = enemyHitbox(near);
-  if (t === 'bat') { sonic(girl.x, girl.y - 16, R, 2 * P, .2); S.famT = 1.4; }
-  else if (t === 'wyvern') { damage(near, 1.5 * P, bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); S.famT = 2; }
+  const P = famPow() * famMul(t), h = enemyHitbox(near), sp = famSpd(t);
+  if (t === 'bat') { sonic(girl.x, girl.y - 16, R, 2 * P, .2); S.famT = 1.4 / sp; }
+  else if (t === 'wyvern') { damage(near, 6.5 * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); S.famT = 2 / sp; }
   else S.famT = .5;
 }
 const _hurtGirl = hurtGirl;
-const DMGMUL = { 1: 1, 2: 1, 3: 1.5, 4: 2 };
+const DMGMUL = { 1: 1, 2: 1, 3: 1.5, 4: 2, 5: 2.5 };
 hurtGirl = function (amt, fx2, fy) {
   if (girl.inv > 0 || mode !== 'play') return _hurtGirl(amt, fx2, fy);
   if (S.eq.fam === 'beetle' && bird.st === 'shoulder' && S.inv.fams.includes('beetle') && Math.random() < .3) { // 甲虫が身代わりに受け止める
@@ -404,10 +477,10 @@ function setFam(t) {
 }
 
 // ================= 敵の強さは面ごとに上がる =================
-const HPMUL = { 1: 1, 2: 2, 3: 3.5, 4: 5.5 };
+const HPMUL = { 1: 1, 2: 2, 3: 3.5, 4: 5.5, 5: 7.5 };
 function scaleEnemy(n) {
   if (n.sc) return; n.sc = 1; if (isBig(n)) return;
-  const m = HPMUL[STAGE] || 7; n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
+  const m = HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5); n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
 }
 
 // ================= ドロップ =================
@@ -416,21 +489,24 @@ function lootMats(n, count, spread = 14) {
   for (let k = 0; k < count; k++) { const r = Math.random(), m = r < .36 ? 'gear' : r < .66 ? 'nail' : r < .86 ? 'wood' : 'powder'; drop(m, n.x + (Math.random() - .5) * spread * 2, n.y + 4 + (Math.random() - .5) * spread, 1); }
 }
 const LOOT = { rat: [3, .01, 0], war: [6, .06, .02], machine: [8, .15, .03], pump: [5, .05, .01], keeper: [6, .08, .03], valve: [3, 0, 0] };
-const BREAD = { rat: .1, war: .25, machine: .4, pump: .2, keeper: .25, bat: .12, beetle: .15, wyvern: .2, spider: .1, brute: .35, golem: .3, sentry: .2 };
-const BOSS_W = { boss: 'w:crossbow2', pboss: 'w:dagger2', tboss: 'w:sword2', colossus: 'w:sword3' };
+const BREAD = { mole: .2, pickman: .3, rat: .1, war: .25, machine: .4, pump: .2, keeper: .25, bat: .12, beetle: .15, wyvern: .2, spider: .1, brute: .35, golem: .3, sentry: .2 };
+const BOSS_W = { boss: 'w:crossbow2', pboss: 'w:dagger2', tboss: 'w:sword2', colossus: 'w:sword3', driller: 'w:mstar2' };
 const _defeat = defeat;
 defeat = function (n) {
   _defeat(n);
   if (Math.random() < (BREAD[n.kind] || 0)) drop('bread', n.x - 6, n.y + 10, 1);
   if (FOES[n.kind] && FOES[n.kind].mid) for (let k = 0; k < 3; k++) drop('bread', n.x - 30 + k * 30, n.y + 40, 1);
   const L = LOOT[n.kind]; if (L) { lootMats(n, L[0]); if (Math.random() < L[1]) drop(rollCard(), n.x, n.y + 14, 1); if (Math.random() < L[2]) drop(rollWeapon(), n.x - 10, n.y + 16, 1); }
-  if (['boss', 'pboss', 'tboss', 'colossus'].includes(n.kind)) {
-    const o = { x: n.x, y: n.y + 46 }; lootMats(o, 12, 30);
-    for (let k = 0; k < 3; k++) drop('bread', n.x - 30 + k * 30, n.y + 80, 1);
-    drop(rollCard(true), n.x - 40, n.y + 50, 1); drop(rollCard(true), n.x + 40, n.y + 50, 1); drop(rollCard(true), n.x, n.y + 96, 1);
-    drop('goldgear', n.x - 20, n.y + 64, 2); drop('core', n.x + 20, n.y + 64, 2);
-    if (BOSS_W[n.kind]) drop(BOSS_W[n.kind], n.x + 60, n.y + 70, 1);
+  if (['boss', 'pboss', 'tboss'].includes(n.kind) || (FOES[n.kind] && FOES[n.kind].boss)) {
+    // 初めて倒したときはたくさん落とす。2回目からは少なめ（確率で）
+    S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
+    const o = { x: n.x, y: n.y + 46 }; lootMats(o, first ? 12 : 5, 30);
+    for (let k = 0; k < (first ? 3 : 2); k++) drop('bread', n.x - 30 + k * 30, n.y + 80, 1);
+    if (first) { drop(rollCard(true), n.x - 40, n.y + 50, 1); drop(rollCard(true), n.x + 40, n.y + 50, 1); drop(rollCard(true), n.x, n.y + 96, 1); drop('goldgear', n.x - 20, n.y + 64, 2); drop('core', n.x + 20, n.y + 64, 2); }
+    else { if (Math.random() < .35) drop(rollCard(true, .04), n.x - 40, n.y + 50, 1); if (Math.random() < .15) drop(rollCard(true, .04), n.x + 40, n.y + 50, 1); if (Math.random() < .4) drop('goldgear', n.x - 20, n.y + 64, 1); if (Math.random() < .4) drop('core', n.x + 20, n.y + 64, 1); }
+    if (BOSS_W[n.kind] && (first || Math.random() < .12)) drop(BOSS_W[n.kind], n.x + 60, n.y + 70, 1);
   }
+
 };
 const _collect = collect;
 collect = function (p) {
@@ -446,7 +522,7 @@ for (const [k, v] of Object.entries({ '15,4': 'card', '22,14': 'w:bomb', '34,4':
 const NO_RESPAWN = ['boss', 'pboss', 'valve', 'tboss', 'cboss'];
 function snapshotSpawns() {
   S.tplStage = STAGE; S.tpl = [];
-  enemies.forEach((n, i) => { if (n.hp <= 0 || NO_RESPAWN.includes(n.kind) || (FOES[n.kind] && (FOES[n.kind].mid || FOES[n.kind].boss)) || n.minion) return; n.sid = n.sid || 's' + STAGE + '_' + i; S.tpl.push({ sid: n.sid, d: JSON.stringify(Object.assign({}, n, { chill: 0, frozen: 0, frost: 0, stun: 0 })) }); });
+  enemies.forEach((n, i) => { if (n.hp <= 0 || NO_RESPAWN.includes(n.kind) || (FOES[n.kind] && (FOES[n.kind].mid || FOES[n.kind].boss)) || n.minion || n.unique) return; n.sid = n.sid || 's' + STAGE + '_' + i; S.tpl.push({ sid: n.sid, d: JSON.stringify(Object.assign({}, n, { chill: 0, frozen: 0, frost: 0, stun: 0 })) }); });
 }
 const RESPAWN_T = 35, RESPAWN_D = 420;
 function trickleRespawn() {
@@ -627,14 +703,16 @@ drawCraft = function () {
     { ic: 'boot', lv: S.grow.spd, cost: spdCost(S.grow.spd), buy: () => { S.grow.spd++; } },
     ...['melee', 'right', 'left'].map(s => wOf(s)).filter(Boolean).map(w => ({ ic: w.id, lv: w.lv, cost: powCost(w.lv, WEAPONS[w.id].tier), buy: () => { w.lv++; } })),
   ];
+  const ft = S.eq.fam; if (ft && S.inv.fams.includes(ft) && !(ft === 'bird' && bird.st === 'broken')) G.push({ ic: 'f:' + ft, lv: famLv(ft), cost: powCost(famLv(ft), 3), buy: () => { S.famLv[ft] = famLv(ft) + 1; } });
+  const pitch = Math.min(114, (W - 56) / G.length), cw = pitch - 6;
   G.forEach((o, i) => {
-    const x = X0 + 50 + i * 114, y = GY, ci = cells.length;
-    cells.push({ x, y, w: 108, h: 92, act: () => { if (!bench) { SFX.clank(); return; } if (!pay(o.cost)) { SFX.clank(); return; } o.buy(); SFX.craft(); shake = 2; burst(girl.x, girl.y - 30, '#9fe08a', 20); } });
-    box(x, y, 108, 92, sel(ci), bench ? null : 'rgba(0,0,0,.35)');
+    const x = X0 + 50 + i * pitch, y = GY, ci = cells.length;
+    cells.push({ x, y, w: cw, h: 92, act: () => { if (!bench) { SFX.clank(); return; } if (!pay(o.cost)) { SFX.clank(); return; } o.buy(); SFX.craft(); shake = 2; burst(girl.x, girl.y - 30, '#9fe08a', 20); } });
+    box(x, y, cw, 92, sel(ci), bench ? null : 'rgba(0,0,0,.35)');
     g.globalAlpha = bench ? 1 : .45;
     glyph(g, o.ic, x + 6, y + 8, 2);
     g.fillStyle = '#9fe08a'; g.fillRect(x + 44, y + 18, 7, 2); g.fillRect(x + 46.5, y + 15.5, 2, 7); digitsC(o.lv, x + 56, y + 20, '#ffe29a');
-    Object.entries(o.cost).forEach(([k, n], j) => { icon(k, x + 6 + (j % 2) * 50, y + 48 + (j >> 1) * 20); digitsC(n, x + 24 + (j % 2) * 50, y + 57 + (j >> 1) * 20, matN(k) >= n ? '#9fe08a' : '#e07a6a'); });
+    const colW = Math.min(50, cw / 2); Object.entries(o.cost).forEach(([k, n], j) => { icon(k, x + 6 + (j % 2) * colW, y + 48 + (j >> 1) * 20); digitsC(n, x + 24 + (j % 2) * colW, y + 57 + (j >> 1) * 20, matN(k) >= n ? '#9fe08a' : '#e07a6a'); });
     g.globalAlpha = 1;
   });
   craftCells = cells;
@@ -652,7 +730,7 @@ craftKey = function (k) {
 
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v12.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v13.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   const per = Math.min(18, Math.floor((VW - 140) / Math.max(1, girl.maxHp)));
   for (let k = 0; k < girl.maxHp; k++) icon(k < girl.hp ? 'lamp_on' : 'lamp_off', 8 + k * per, 8);

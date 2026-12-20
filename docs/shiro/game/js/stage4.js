@@ -208,7 +208,7 @@ function stage4Hooks() {
     for (let i = saws.length - 1; i >= 0; i--) { const s = saws[i], o = s.owner; if (!s.back) { s.x += Math.cos(s.a) * 260 * dt; s.y += Math.sin(s.a) * 260 * dt; s.out += 260 * dt; if (s.out > 230 || blocksSight(s.x / TS | 0, (s.y + 14) / TS | 0)) s.back = true; } else { const ex = o.x - s.x, ey = o.y - 22 - s.y, e = Math.hypot(ex, ey); if (e < 16 || o.hp <= 0) { saws.splice(i, 1); continue; } s.x += ex / e * 300 * dt; s.y += ey / e * 300 * dt; } if (Math.hypot(girl.x - s.x, girl.y - 16 - s.y) < 13) hurtGirl(1, s.x, s.y); }
     // 大工作機を倒したら、直す。直すと、上への階段が見える
     if (S4.bossDead) { S4.deadT += dt; }
-    if (S4.stairs && Math.abs(girl.x - 9.5 * TS) < 14 && Math.abs(girl.y - 12.8 * TS) < 14) { mode = 'end'; endT = 0; }
+    if (S4.stairs && Math.abs(girl.x - 9.5 * TS) < 14 && Math.abs(girl.y - 12.8 * TS) < 14) { mode = 'next'; fade = 0; }
   };
 }
 function fixColossus() {
