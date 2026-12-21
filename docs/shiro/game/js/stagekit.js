@@ -64,6 +64,7 @@ function defineStage(n, D) {
     };
     HOOK.glow = G => { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'h') G.push({ x: TC(x), y: y * TS + 6, r: 50, c: 'rgba(255,140,60,.25)' }); if (SK.stairs) G.push({ x: TC(D.stairs[0]), y: TC(D.stairs[1]), r: 60, c: 'rgba(255,220,150,.3)' }); if (D.glow) D.glow(G); };
     if (D.drawGlow) HOOK.drawGlow = D.drawGlow;
+    HOOK.ambient = D.ambient || 0;
     HOOK.hud = () => { };
     if (D.explode) HOOK.explode = D.explode;
     HOOK.respawn = () => {

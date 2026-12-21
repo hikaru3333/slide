@@ -25,6 +25,10 @@ const FAVOR = {
   tapster: [['w:flamer', .04], ['c:fire', .03]],
   cagebot: [['c:shock', .04], ['w:beam', .03]],
   doll: [['w:dagger', .05], ['c:multi', .03]],
+  // 第2章
+  cook: [['w:flameaxe', .03], ['c:poison', .04], ['wood', .15]], potlid: [['w:axe', .04], ['c:knock', .04], ['tin', .08]], cauldron: [['c:poison', .3], ['c:fire', .25]],
+  pincrab: [['w:thunderblade', .03], ['nail', .2], ['c:shock', .03]], bubble: [['can', .06], ['c:knock', .02]], eel: [['c:shock', .08], ['magnet', .1], ['f:thunderbird', .03]], tub: [['c:shock', .3], ['c:ice', .25]],
+  bookworm: [['w:shadowdagger', .03], ['c:split', .04], ['wood', .15]], flybook: [['c:homing', .03], ['oldlamp', .05]], inkblob: [['c:poison', .04], ['powder', .1], ['f:moth', .02]], tome: [['c:split', .3], ['c:homing', .25]],
   // 中ボス
   hound: [['w:blunder', .25]], crab: [['c:shock', .25]], knight: [['w:twinbow', .25]], sawbot: [['w:whip', .25]],
   drillmole: [['w:bomb', .25]], yeti: [['f:icedrake', .35], ['w:spear', .2]], graveknight: [['c:vamp', .08]], barrelgolem: [['w:flamer', .25]],
@@ -53,7 +57,7 @@ const dexHas = k => {
 famDrop = function () {};
 // 出やすいものを落とす
 function favorItem(k) {
-  if (k.startsWith('w:')) { const fam = k.slice(2), hi = tierMax(STAGE); let ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1); if (!ids.length) ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi); if (!ids.length) return null; return 'w:' + ids[Math.random() * ids.length | 0]; }
+  if (k.startsWith('w:')) { const fam = k.slice(2), hi = tierMax(STAGE); let ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1 && wAvail(id)); if (!ids.length) ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi); if (!ids.length) return null; return 'w:' + ids[Math.random() * ids.length | 0]; }
   if (k.startsWith('c:')) { const t = k.slice(2), top = Math.min(CARD_MAX[t], cardTop(STAGE)); return 'c:' + t + ':' + Math.max(1, top - (Math.random() < .6 ? 1 : 0)); }
   if (k.startsWith('f:')) { const t = k.slice(2); return S.inv.fams.includes(t) || pickups.some(q => q.kind === k) ? null : k; }
   return k;
@@ -65,16 +69,18 @@ function favorItem(k) {
     return r; }; }
 // 敵が出てくる面（図鑑で、どの面で倒すとどの段階が出るかを正しく示すため）
 const ENEMY_ST = {
-  rat: [1, 2, 3], war: [1, 2, 3], machine: [1], spider: [1, 2, 3, 4, 5, 6, 7], bat: [1, 2, 3, 4, 5, 6, 7, 8, 9], brute: [1, 2, 3, 4, 5, 6, 8],
+  rat: [1, 2, 3, 11], war: [1, 2, 3], machine: [1], spider: [1, 2, 3, 4, 5, 6, 7, 11, 12, 13], bat: [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13], brute: [1, 2, 3, 4, 5, 6, 8],
   beetle: [1, 2, 3, 4, 5], wyvern: [2, 3, 4, 5], pump: [2], keeper: [3], golem: [4, 5, 6, 8], sentry: [4, 5, 6, 8], mole: [5], pickman: [5, 6, 8, 9],
-  snowman: [6], wraith: [7], armork: [7], snuffer: [7], corker: [8], tapster: [8], cagebot: [9], doll: [10],
+  snowman: [6], wraith: [7], armork: [7], snuffer: [7], corker: [8], tapster: [8], cagebot: [9], doll: [10], cook: [11], potlid: [11], cauldron: [11], chef: [11], pincrab: [12], bubble: [12], eel: [12], tub: [12], washer: [12], bookworm: [13], flybook: [13], inkblob: [13], tome: [13], owl: [13],
   hound: [1], crab: [2], knight: [3], sawbot: [4], drillmole: [5], yeti: [6], graveknight: [7], barrelgolem: [8],
   boss: [1], pboss: [2], tboss: [3], colossus: [4], driller: [5], frostworks: [6], priest: [7], brewer: [8], winch: [9], marionette: [10], pierrot: [10],
 };
 // 中ボスが初めて倒れたときに必ず落とす武器
-const MID_W = { hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
+const MID_W = { cauldron: 'flameaxe_7', tub: 'thunderblade_7', tome: 'shadowdagger_7', hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
 // 武器の段階 T が、面 s の敵の落とし物として出るか（その面の上から二段）／隠し部屋で出るか（その面の上と、さらに一つ上）
 const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
+// 上位の新しい種類は from の面から
+const wFromOk = (id, s) => !WEAPONS[id].from || s >= WEAPONS[id].from;
 const wTierSecret = (T, s) => T <= tierMax(s) + 1 && T >= tierMax(s);
 // どこから出るか：[{ kind, st:[面…] }]。'*any' はどの敵でも（ふだんの落とし物・箱）、'*secret' は隠し部屋
 function dexSources(k) {

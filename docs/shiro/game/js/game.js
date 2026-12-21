@@ -1039,7 +1039,7 @@ function glowLights() {
 function shade(ox, oy) {
   const Ls = lightsNow().filter(l => l.x + l.r > ox && l.x - l.r < ox + VW && l.y + l.r > oy && l.y - l.r < oy + VH), d = LI.data;
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
-    const wx = ox + x * 2 + 1, wy = oy + y * 2 + 1; let L = 0;
+    const wx = ox + x * 2 + 1, wy = oy + y * 2 + 1; let L = HOOK.ambient || 0; // 第2章（城の中）は部屋そのものがほの明るい
     for (const l of Ls) {
       const dx = wx - l.x, dy = wy - l.y, r2 = dx * dx + dy * dy; if (r2 > l.r * l.r) continue;
       const dist = Math.sqrt(r2); let v = 1 - dist / l.r;

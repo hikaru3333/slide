@@ -36,7 +36,14 @@ function foesUpdate(dt) {
 }
 function segD(px, py, x0, y0, x1, y1) { const vx = x1 - x0, vy = y1 - y0, t = Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(px - x0 - vx * t, py - y0 - vy * t); }
 function foesObjs(objs) {
-  for (const s of fshots) if (s.card || s.dove) objs.push({ y: s.y + 16, d: () => { g.save(); g.translate(s.x, s.y);
+  // 包丁（第2章）：回りながら飛ぶ小さな刃
+  for (const s of fshots) if (s.knife) objs.push({ y: s.y + 16, d: () => { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx) + Math.sin(time * 30 + s.x) * .2); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-7, 3, 14, 2); g.fillStyle = '#e8eef8'; g.beginPath(); g.moveTo(8, 0); g.lineTo(-2, -3); g.lineTo(-2, 2); g.closePath(); g.fill(); g.fillStyle = '#6a4428'; g.fillRect(-8, -1.5, 6, 3); g.fillStyle = '#ffffff'; g.fillRect(1, -1, 4, 1); g.restore(); } });
+  // 紙きれ（ひらひら）と、呪文の文字（光るしるし）
+  for (const s of fshots) if (s.paper || s.glyph) objs.push({ y: s.y + 16, d: () => { g.save(); g.translate(s.x, s.y);
+    if (s.paper) { g.rotate(time * 7 + s.x * .1); g.scale(1, Math.abs(Math.sin(time * 9 + s.y * .1)) * .7 + .3); g.fillStyle = '#efe6d2'; g.fillRect(-5, -4, 10, 8); g.fillStyle = '#8a8070'; g.fillRect(-3, -2, 6, 1); g.fillRect(-3, 1, 5, 1); }
+    else { const k = ((s.x * 7 + s.y * 3) | 0) % 4; g.strokeStyle = s.col; g.lineWidth = 2; g.beginPath(); if (k === 0) { g.moveTo(-4, -5); g.lineTo(-4, 5); g.moveTo(-4, -5); g.lineTo(4, 0); g.lineTo(-4, 0); } else if (k === 1) { g.moveTo(0, -5); g.lineTo(0, 5); g.moveTo(-4, -2); g.lineTo(4, 2); } else if (k === 2) { g.moveTo(-4, 5); g.lineTo(0, -5); g.lineTo(4, 5); g.moveTo(-2, 1); g.lineTo(2, 1); } else { g.arc(0, 0, 4, 0, 5); } g.stroke(); g.globalAlpha = .3; g.fillStyle = s.col; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill(); g.globalAlpha = 1; }
+    g.restore(); } });
+  for (const s of fshots) if (s.knife || s.paper || s.glyph) continue; else if (s.card || s.dove) objs.push({ y: s.y + 16, d: () => { g.save(); g.translate(s.x, s.y);
     if (s.card) { g.rotate(time * 9 + s.x * .05); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-3, -4, 8, 11); g.fillStyle = s.col; g.fillRect(-4, -6, 8, 11); g.strokeStyle = '#8a8070'; g.lineWidth = 1; g.strokeRect(-3.5, -5.5, 7, 10); g.fillStyle = (s.x | 0) % 2 ? '#c0203a' : '#1a1a22'; g.fillRect(-1, -2, 2, 3); }
     else { const fl = Math.sin(time * 18 + s.x) * 5; g.scale(Math.sign(s.vx) || 1, 1); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, 6, 4, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-2, -1); g.lineTo(-8, -6 - fl); g.lineTo(3, -2); g.closePath(); g.fill(); g.beginPath(); g.arc(6, -2, 3, 0, 7); g.fill(); g.fillStyle = '#e0a040'; g.fillRect(8, -2, 3, 1); g.fillStyle = '#1a1a22'; g.fillRect(6, -3, 1, 1); }
     g.restore(); } });

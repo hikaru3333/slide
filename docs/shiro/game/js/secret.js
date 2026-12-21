@@ -18,6 +18,9 @@ const SECRET = {
   8: { room: [59, 19, 63, 23], door: [59, 21], kind: 'lever', at: [[50, 18]] },
   9: { room: [34, 12, 40, 16], door: [34, 14], kind: 'trio', at: [[23, 12], [26, 12], [30, 12]] },
   10: { room: [15, 12, 21, 16], door: [21, 14], kind: 'emblem', at: [[22, 3]] },
+  11: { room: [47, 19, 53, 23], door: [50, 19], kind: 'lever', at: [[58, 6]] },
+  12: { room: [41, 21, 47, 25], door: [44, 21], kind: 'emblem', at: [[33, 2]] },
+  13: { room: [15, 23, 21, 27], door: [15, 25], kind: 'trio', at: [[4, 20], [10, 20], [13, 20]] },
 };
 const SEC = { st: 0, map: null, open: false, got: false, lit: [], litT: 0, lever: false, openT: 0, lid: 0 };
 const secD = () => SECRET[STAGE];
@@ -42,11 +45,11 @@ function secRoll() {
   const top = Math.random() < .2;
   if (Math.random() < .5) {
     const hi = tierMax(STAGE) + 1, want = top ? hi : hi - 1;
-    let ids = Object.keys(WEAPONS).filter(id => id !== 'wrench' && WEAPONS[id].tier === want);
+    let ids = Object.keys(WEAPONS).filter(id => id !== 'wrench' && WEAPONS[id].tier === want && wAvail(id));
     if (!ids.length) ids = Object.keys(WEAPONS).filter(id => id !== 'wrench' && WEAPONS[id].tier <= hi);
     return 'w:' + ids[Math.random() * ids.length | 0];
   }
-  const pool = CARD_T.filter(t => !RARE_CARDS.includes(t)), t = pool[Math.random() * pool.length | 0];
+  const pool = CARD_T.filter(t => !RARE_CARDS.includes(t) && cardOk(t)), t = pool[Math.random() * pool.length | 0];
   const mx = Math.min(CARD_MAX[t], cardTop(STAGE) + 1), lv = top ? mx : Math.max(1, mx - 1);
   return 'c:' + t + ':' + lv;
 }
