@@ -208,7 +208,7 @@ function rollWeapon() {
 
 // ---- 絵（文字なし）。c は描く先のキャンバス ----
 function glyph(c, name, x, y, s = 1) {
-  if (WEAPONS[name]) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(s, s); c.drawImage(wIcon(name), 0, 0); c.restore(); return; }
+  if (WEAPONS[name]) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(s, s); c.drawImage(wIcon(name), 0, 0, 16, 16); c.restore(); return; }
   c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(s, s);
   const L = (x0, y0, x1, y1, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
   const R = (x0, y0, w, h, col) => { c.fillStyle = col; c.fillRect(x0, y0, w, h); };
@@ -266,7 +266,7 @@ function cardMini(c, t, lv) {
   switch (t) {
     case 'multi': for (let k = 0; k < 3; k++) { c.fillStyle = D; c.beginPath(); c.moveTo(3 + k * 3.5, 4); c.lineTo(7 + k * 3.5, 8); c.lineTo(3 + k * 3.5, 12); c.lineTo(5 + k * 3.5, 8); c.closePath(); c.fill(); } break;
     case 'para': for (let k = 0; k < 3; k++) ar(7, 4 + k * 4, 0, 7); break;
-    case 'fan': for (let k = -1; k <= 1; k++) ar(8, 9, -Math.PI / 2 + k * .6, 7); break;
+    case 'fan': { c.strokeStyle = D; c.lineWidth = 1.6; for (let k = -1; k <= 1; k++) { const a = k * .6, tx = 3 + Math.cos(a) * 10, ty = 8 + Math.sin(a) * 10; c.beginPath(); c.moveTo(3, 8); c.lineTo(tx, ty); c.stroke(); c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = D; c.beginPath(); c.moveTo(2, 0); c.lineTo(-2, -2.5); c.lineTo(-2, 2.5); c.closePath(); c.fill(); c.restore(); } R(2, 7, 2, 2, D); break; } // 一点から広がる矢
     case 'blast': c.fillStyle = D; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? 2.5 : 6; c.lineTo(8 + Math.cos(a) * rr, 8 + Math.sin(a) * rr); } c.closePath(); c.fill(); break;
     case 'ghost': R(7, 2, 3, 12, '#6a5a4a'); c.globalAlpha = .6; ar(8, 8, 0, 10); c.globalAlpha = 1; break;
     case 'fire': c.fillStyle = D; c.beginPath(); c.moveTo(8, 2); c.quadraticCurveTo(13, 8, 11, 12); c.quadraticCurveTo(8, 15, 5, 12); c.quadraticCurveTo(4, 8, 8, 2); c.fill(); R(7, 9, 2, 3, col); break;
@@ -279,7 +279,7 @@ function cardMini(c, t, lv) {
     case 'split': ar(5, 8, 0, 5); ar(11, 8, -.6, 3); ar(11, 8, 0, 3); ar(11, 8, .6, 3); break;
     case 'inf': c.strokeStyle = D; c.lineWidth = 2; c.beginPath(); c.ellipse(5.5, 8, 3, 2.5, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(10.5, 8, 3, 2.5, 0, 0, 7); c.stroke(); break;
   }
-  if (t !== 'inf') { const n = t === 'para' || t === 'fan' ? lv + 1 : lv; for (let k = 0; k < Math.min(5, n); k++) R(3 + k * 2.5, 13, 2, 2, k < n - 5 ? '#ffc23a' : '#ffffff'); }
+  if (t !== 'inf') { const n = t === 'para' || t === 'fan' || t === 'multi' ? lv + 1 : lv; for (let k = 0; k < Math.min(5, n); k++) R(3 + k * 2.5, 13, 2, 2, k < n - 5 ? '#ffc23a' : '#ffffff'); }
 }
 // 武器の絵：元の絵に、段階の色の縁取りと右下の段階の点（作ったら覚えておく）
 const WICON = {};
@@ -308,7 +308,7 @@ function drawCard(c, card, x, y, s = 1) {
   const arrow = (ax, ay, a, cl = '#efe6d2', len = 8) => { c.save(); c.translate(ax, ay); c.rotate(a); c.fillStyle = cl; c.fillRect(-len / 2, -1, len, 2); c.beginPath(); c.moveTo(len / 2 + 3, 0); c.lineTo(len / 2 - 1, -3); c.lineTo(len / 2 - 1, 3); c.closePath(); c.fill(); c.restore(); };
   if (t === 'multi') { const n = Math.min(4, lv + 1); for (let k = 0; k < n; k++) arrow(5 + k * 4, 17, 0, col, 4); }
   if (t === 'para') { const n = Math.min(4, lv + 1); for (let k = 0; k < n; k++) arrow(12, 8 + k * (16 / Math.max(1, n - 1 || 1)) + (n === 1 ? 8 : 0), 0, col, 10); }
-  if (t === 'fan') { const n = Math.min(5, lv + 1); for (let k = 0; k < n; k++) arrow(12, 18, -Math.PI / 2 + (k - (n - 1) / 2) * .45, col, 9); }
+  if (t === 'fan') { const n = Math.min(5, lv + 1); c.strokeStyle = col; c.lineWidth = 2; for (let k = 0; k < n; k++) { const a = (k - (n - 1) / 2) * (n > 3 ? .32 : .45), tx = 5 + Math.cos(a) * 14, ty = 18 + Math.sin(a) * 14; c.beginPath(); c.moveTo(5, 18); c.lineTo(tx, ty); c.stroke(); c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(3, 0); c.lineTo(-2, -3); c.lineTo(-2, 3); c.closePath(); c.fill(); c.restore(); } c.fillStyle = col; c.beginPath(); c.arc(5, 18, 2, 0, 7); c.fill(); } // 一点から広がる
   if (t === 'blast') { arrow(8, 22, -.8, '#efe6d2', 7); c.fillStyle = col; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, r = k % 2 ? 4 : 8; c.lineTo(15 + Math.cos(a) * r, 11 + Math.sin(a) * r); } c.closePath(); c.fill(); c.fillStyle = '#fff0c0'; c.fillRect(14, 10, 3, 3); }
   if (t === 'ghost') { c.fillStyle = '#6a5a4a'; c.fillRect(10, 6, 5, 20); c.fillStyle = '#4a3a2e'; for (let k = 0; k < 4; k++) c.fillRect(10, 9 + k * 5, 5, 1); c.globalAlpha = .55; arrow(12, 16, 0, col, 14); c.globalAlpha = 1; arrow(19, 16, 0, col, 2); arrow(4, 16, 0, col, 2); }
   if (t === 'fire') { arrow(15, 9, -Math.PI / 2 + .6, '#efe6d2', 6); for (let k = 0; k < 4; k++) { const fx2 = 13 - k * 2.6, fy = 13 + k * 3.6; c.fillStyle = k % 2 ? '#ffd166' : col; c.beginPath(); c.moveTo(fx2 - 3, fy + 2); c.quadraticCurveTo(fx2, fy - 5, fx2 + 3, fy + 2); c.closePath(); c.fill(); } }
@@ -324,7 +324,7 @@ function drawCard(c, card, x, y, s = 1) {
   if (t === 'split') { arrow(8, 16, 0, '#efe6d2', 8); for (const a of [-.6, 0, .6]) arrow(17, 16, a, col, 6); c.fillStyle = '#ffffff'; c.fillRect(12, 15, 2, 2); }
   if (t === 'inf') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(8, 16, 4, 3, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(16, 16, 4, 3, 0, 0, 7); c.stroke(); }
   // レベル：右上の小さな札
-  if (t !== 'inf') { c.fillStyle = t === 'vamp' ? '#ffd27a' : '#efe6d2'; c.fillRect(15, 0, 9, 8); const sym = t === 'multi' ? '+' : t === 'para' || t === 'fan' ? 'x' : ''; c.fillStyle = '#2a2230'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText(sym + (t === 'para' || t === 'fan' ? lv + 1 : lv), 19.5, 7); c.textAlign = 'start'; }
+  if (t !== 'inf') { c.fillStyle = t === 'vamp' ? '#ffd27a' : '#efe6d2'; c.fillRect(15, 0, 9, 8); const xm = t === 'multi' || t === 'para' || t === 'fan', sym = xm ? 'x' : ''; c.fillStyle = '#2a2230'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText(sym + (xm ? lv + 1 : lv), 19.5, 7); c.textAlign = 'start'; }
   c.restore();
 }
 const _icon = icon;
@@ -396,7 +396,7 @@ attack = function () {
   if (mode !== 'play' || girl.atkCd > 0) return;
   const w = wOf('melee'), W = WEAPONS[w.id], f = fx(w);
   // 連射のカード：何回振っても、次に振れるまで（W.cd）の間に収める
-  const vol = Math.min(8, f.vol), slot = W.cd * .9 / vol;
+  const vol = Math.max(1, Math.round(f.vol)), slot = W.cd * .9 / vol; // 上限なし
   girl.idleT = 0; girl.mw = w; girl.atkMax = Math.min(.22, slot * .7); girl.atk = girl.atkMax; girl.atkCd = W.cd; girl.hitList = new Set(); SFX.swing();
   girl.reSwing = vol - 1; girl.reGap = Math.max(.02, slot - girl.atkMax); girl.reT = girl.reGap;
   if (f.ghost || f.homing) slashWave(w, f);
@@ -417,7 +417,7 @@ function bladeBolt(w) {
   _damage(best, dmg, x0, y0, 'shock'); popAdd(best, dmg, '#fff06a'); if (window.onShockHit) onShockHit(best, h, dmg); if (!isBig(best) && Math.random() < .25) best.stun = Math.max(best.stun || 0, .5); tone(2200, 500, .12, 'square', .03);
 }
 function slashWave(w, f) { // すり抜け・追尾のカード：振るたびに斬撃が飛ぶ
-  const [dx, dy] = DV[girl.dir], n = Math.min(5, f.para * f.fan);
+  const [dx, dy] = DV[girl.dir], n = Math.max(1, Math.round(f.para * f.fan));
   for (let k = 0; k < n; k++) { const a = (k - (n - 1) / 2) * .22, c = Math.cos(a), s = Math.sin(a); bolts.push(mkShot('slash', girl.x + dx * 10, girl.y - 18 + dy * 6, (dx * c - dy * s) * 320, (dx * s + dy * c) * 320, wDmg(w) * .6, f, { life: .4 + .2 * f.homing, pierce: 99, ghost: !!f.ghost, shade: !!WEAPONS[w.id].shade })); }
 }
 const BACK = -.35; // これより後ろは当たらない（約110度まで）
@@ -458,7 +458,7 @@ function drawSwing() {
     return;
   }
   g.save(); g.translate(cx, cy); g.rotate(a + Math.PI / 4); const sc = Math.max(1, Math.min(2.6, R / 20));
-  if (w.id === 'wrench') { g.rotate(-Math.PI / 4); g.drawImage(IMG.wrench, R - 20, -3); } else { g.scale(sc, sc); g.drawImage(wIcon(w.id), -3, -13); }
+  if (w.id === 'wrench') { g.rotate(-Math.PI / 4); g.drawImage(IMG.wrench, R - 20, -3); } else { g.scale(sc, sc); g.drawImage(wIcon(w.id), -3, -13, 16, 16); }
   g.restore();
 }
 meleeHit = function (n, h, w) {
@@ -480,39 +480,43 @@ function fireHand(slot) {
   const W = WEAPONS[w.id], f = fx(w);
   if (!f.inf) { if (w.left > 0) w.left--; else if (pay(W.cost)) w.left = (W.per || 1) - 1; else { SFX.clank(); girl[cdk] = .3; S.noAmmo = { slot, t: .6 }; return; } }
   girl[cdk] = W.cd; girl.idleT = 0;
-  const dir = girl.dir, nV = Math.min(8, f.vol), gap = Math.min(.09, W.cd * .9 / nV), vc = f.vol / nV; for (let k = 0; k < nV; k++) volleys.push({ t: k * gap, w, dir, mul: (k ? .8 : 1) * vc }); // 8回を超える連射は、1回の威力に上乗せ
+  const dir = girl.dir, wV = Math.max(1, Math.round(f.vol)), nV = Math.min(wV, 10), vk = wV / nV, gap = Math.min(.09, W.cd * .9 / nV); for (let k = 0; k < nV; k++) volleys.push({ t: k * gap, w, dir, mul: (k ? .8 : 1) * vk }); // 連射：10回を超える分は1回の威力に
 }
 shoot = () => fireHand('right');
 throwBomb = () => fireHand('left');
-function aimDir(dir) {
+function aimDir(dir, lead = 1) { // lead：弾が届くまでの敵の動きを先読みする（一瞬で届くレーザーは 0）
   let [dx, dy] = DV[dir || girl.dir], best = null, bd = 1e9;
-  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), ex = h.x - girl.x, ey = h.y - (girl.y - 18), d = Math.hypot(ex, ey); if (d > 320) continue; if ((ex * dx + ey * dy) / d > .82 && d < bd) { bd = d; const lt = d / 300, lx = ex + (n.evx || 0) * lt, ly = ey + (n.evy || 0) * lt, ld = Math.hypot(lx, ly) || 1; best = [lx / ld, ly / ld]; } }
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), ex = h.x - girl.x, ey = h.y - (girl.y - 18), d = Math.hypot(ex, ey); if (d > 320) continue; if ((ex * dx + ey * dy) / d > .82 && d < bd) { bd = d; const lt = lead ? d / 300 : 0, lx = ex + (n.evx || 0) * lt, ly = ey + (n.evy || 0) * lt, ld = Math.hypot(lx, ly) || 1; best = [lx / ld, ly / ld]; } }
   return best || [dx, dy];
 }
 function mkShot(kind, x, y, vx, vy, dmg, f, o = {}) {
   return Object.assign({ kind, x, y, vx, vy, life: 1.2, hits: new Set(), dmg, pierce: f.ghost >= 2 ? 2 : 0, ghost: f.ghost > 0, blast: f.blast, fire: f.fire, shock: f.shock, ice: f.ice, homing: f.homing, poison: f.poison, split: f.split, fd: 0, f }, o);
 }
+let BUNDLE = 1; // まとめた本数（見た目を太く・重ねて描くため）
 function emit(w, dir, mul = 1) {
-  const W = WEAPONS[w.id], f = fx(w), [dx, dy] = aimDir(dir), ox = girl.x + dx * 10, oy = girl.y - 18 + dy * 6, dmg0 = wDmg(w) * mul;
-  // 扇（fan）× 平行（para）。数が多くなりすぎないよう上限を置く
-  const nF = Math.min(12, f.fan), nP = Math.min(12, f.para * (W.twin || 1)), cap = WB(W) === 'laser' ? 8 : WB(W) === 'bomb' || WB(W) === 'bombgun' ? 6 : WB(W) === 'flamer' ? 16 : 48;
-  // 上限で撃てなかった分は、1発の威力に上乗せ（合計の強さは 扇×平行 のまま）
-  const want = f.fan * f.para * (W.twin || 1), got = Math.min(cap, nF * nP), dmgC = dmg0 * want / got;
-  let made = 0;
+  const W = WEAPONS[w.id], f = fx(w), [dx, dy] = aimDir(dir, WB(W) !== 'laser'), ox = girl.x + dx * 10, oy = girl.y - 18 + dy * 6, dmg0 = wDmg(w) * mul;
+  // 扇（fan）× 平行（para）。倍率（＝強さ）に上限はない。ただし実際に出す本数には上限を置いて処理を軽くし、
+  // 減らした本数の分だけ1本の威力を上げる（合計の強さは倍率どおり）。減らすときも、全体の広がりと左右対称は変えない
+  const wF = Math.max(1, Math.round(f.fan)), wP = Math.max(1, Math.round(f.para * (W.twin || 1))), B0 = WB(W);
+  const capT = B0 === 'laser' ? 12 : B0 === 'bomb' || B0 === 'bombgun' ? 8 : B0 === 'flamer' ? 12 : B0 === 'blunder' ? 9 : 24;
+  let nF = Math.min(wF, 9), nP = Math.min(wP, 6); while (nF * nP > capT) { if (nP > 1 && nP >= nF) nP--; else nF--; }
+  // 左右対称：本数を減らしても、元の数の両端の間に等間隔で並べる（奇数なら真ん中も残る）
+  const stepW = wF > 4 ? Math.min(.16, 2.6 / (wF - 1)) : .22, span = (wF - 1) * stepW, step = nF > 1 ? span / (nF - 1) : 0, spanP = (wP - 1) * 7, stepP = nP > 1 ? spanP / (nP - 1) : 0;
+  const bundle = (wF / nF) * (wP / nP), dmgC = dmg0 * bundle; BUNDLE = bundle;
   for (let i = 0; i < nF; i++) {
-    const a = (i - (nF - 1) / 2) * (nF > 4 ? .16 : .22), c = Math.cos(a), s = Math.sin(a), ux = dx * c - dy * s, uy = dx * s + dy * c, px = -uy, py = ux, dmg = a ? dmgC * .85 : dmgC;
+    const a = (i - (nF - 1) / 2) * step, c = Math.cos(a), s = Math.sin(a), ux = dx * c - dy * s, uy = dx * s + dy * c, px = -uy, py = ux, dmg = a ? dmgC * .85 : dmgC;
     for (let j = 0; j < nP; j++) {
-      if (made >= cap) break; made++;
-      const off = (j - (nP - 1) / 2) * 7, sx = ox + px * off, sy = oy + py * off;
+      const off = (j - (nP - 1) / 2) * stepP, sx = ox + px * off, sy = oy + py * off;
       if (WB(W) === 'crossbow' || WB(W) === 'twinbow') bolts.push(mkShot('bolt', sx, sy, ux * 300, uy * 300, dmg, f));
       else if (WB(W) === 'flamer') for (let k = 0; k < 2; k++) { const b = (Math.random() - .5) * .34, sp = 220 + Math.random() * 50, c2 = Math.cos(b), s2 = Math.sin(b); bolts.push(mkShot('jet', sx, sy, (ux * c2 - uy * s2) * sp, (ux * s2 + uy * c2) * sp, dmg, f, { life: .38, pierce: 99 })); }
       else if (WB(W) === 'bombgun') bolts.push(mkShot('shell', sx, sy, ux * 270, uy * 270, dmg, f, { life: .85, R: W.R + 10 * f.blast }));
-      else if (WB(W) === 'blunder') { const np = nF * nP > 4 ? 3 : W.pellets, pd = dmg * W.pellets / np; for (let k = 0; k < np; k++) { const b = (Math.random() - .5) * .62, sp = 300 + Math.random() * 60, c2 = Math.cos(b), s2 = Math.sin(b); bolts.push(mkShot('pellet', sx, sy, (ux * c2 - uy * s2) * sp, (ux * s2 + uy * c2) * sp, pd, f, { life: .42 })); } /* 粒を減らした分も威力に上乗せ */ }
+      else if (WB(W) === 'blunder') { const np = Math.max(2, Math.min(W.pellets, Math.floor(40 / (nF * nP)))), pd = dmg * W.pellets / np; /* 粒を減らした分は1粒の威力に */ for (let k = 0; k < np; k++) { const b = (Math.random() - .5) * .62, sp = 300 + Math.random() * 60, c2 = Math.cos(b), s2 = Math.sin(b); bolts.push(mkShot('pellet', sx, sy, (ux * c2 - uy * s2) * sp, (ux * s2 + uy * c2) * sp, pd, f, { life: .42 })); } /* 粒を減らした分も威力に上乗せ */ }
       else if (WB(W) === 'beam') bolts.push(mkShot('orb', sx, sy, ux * 380, uy * 380, dmg, f, { life: 1, pierce: W.pierce + (f.ghost >= 2 ? 2 : 0) }));
       else if (WB(W) === 'laser') laserShot(sx, sy, ux, uy, dmg, f);
       else if (WB(W) === 'bomb') lobBomb(ux, uy, dmg, f, W.R, off);
     }
   }
+  BUNDLE = 1;
   if (WB(W) === 'flamer') { noise(.1, .025, 700); }
   else if (WB(W) === 'bombgun') { shake = Math.max(shake, 2); tone(160, 90, .15, 'square', .05); }
   else if (WB(W) === 'blunder') { shake = Math.max(shake, 3); SFX.boom(); } else if (WB(W) === 'laser') tone(1800, 300, .25, 'sawtooth', .05); else if (WB(W) === 'beam') tone(900, 1400, .12, 'triangle', .05); else if (W.g === 'bomb') SFX.swing(); else SFX.bolt();
@@ -835,7 +839,7 @@ function extraObjs(objs) { if (window.foesObjs) foesObjs(objs); }
 function extraLights(L) { for (const f of flames) L.push({ x: f.x, y: f.y - 6, r: 18 }); for (const b of beams) L.push({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: 60 }); if (window.foesLights) foesLights(L); }
 function extraGlow(G) { for (const f of flames) G.push({ x: f.x, y: f.y - 6, r: 22, c: 'rgba(255,120,40,.25)' }); }
 function extraGlowDraw() {
-  for (const b of beams) { const a = 1 - b.t / .16; g.strokeStyle = `rgba(${b.col},${a})`; g.lineWidth = 6 * a + 1; g.beginPath(); g.moveTo(b.x0, b.y0); g.lineTo(b.x1, b.y1); g.stroke(); g.strokeStyle = `rgba(255,240,240,${a})`; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x0, b.y0); g.lineTo(b.x1, b.y1); g.stroke(); }
+  for (const b of beams) { const a = 1 - b.t / .16, k = Math.min(4, Math.sqrt(b.w || 1)); g.strokeStyle = `rgba(${b.col},${a})`; g.lineWidth = (6 * a + 1) * k; g.beginPath(); g.moveTo(b.x0, b.y0); g.lineTo(b.x1, b.y1); g.stroke(); g.strokeStyle = `rgba(255,240,240,${a})`; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(b.x0, b.y0); g.lineTo(b.x1, b.y1); g.stroke(); }
   for (const z of zaps) { g.strokeStyle = `rgba(255,245,150,${1 - z.t / .15})`; g.lineWidth = 2; g.beginPath(); g.moveTo(z.x0, z.y0); for (let q = 1; q < 5; q++) { const f = q / 5; g.lineTo(z.x0 + (z.x1 - z.x0) * f + (Math.random() - .5) * 10, z.y0 + (z.y1 - z.y0) * f + (Math.random() - .5) * 10); } g.lineTo(z.x1, z.y1); g.stroke(); }
   for (const f of flames) { const a = Math.min(1, (f.life - f.t) * 2); const r = g.createRadialGradient(f.x, f.y - 4, 0, f.x, f.y - 4, f.r + 6); r.addColorStop(0, `rgba(255,140,50,${.45 * a})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(f.x - f.r - 6, f.y - f.r - 10, (f.r + 6) * 2, (f.r + 6) * 2); }
   for (const b of bolts) if (b.kind === 'orb') { const r = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, 14); r.addColorStop(0, 'rgba(127,230,255,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(b.x - 14, b.y - 14, 28, 28); }
@@ -1155,7 +1159,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v17.1', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v17.4', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

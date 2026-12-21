@@ -37,7 +37,7 @@ let CUR_W = null;
 const _emit2 = emit; emit = function (w, dir, mul) { CUR_W = WEAPONS[w.id]; try { return _emit2(w, dir, mul); } finally { CUR_W = null; } };
 const _mkShot2 = mkShot;
 mkShot = function (kind, x, y, vx, vy, dmg, f, o) {
-  const b = _mkShot2(kind, x, y, vx, vy, dmg, f, o);
+  const b = _mkShot2(kind, x, y, vx, vy, dmg, f, o); if (BUNDLE > 1) b.bundle = BUNDLE;
   if (f.giant) { b.big = 1 + .35 * f.giant; b.dmg *= 1 + .12 * f.giant; }
   if (f.reflect) { b.refl = f.reflect; b.life += .25 * f.reflect; }
   if (f.gravity) b.grav = f.gravity;
@@ -47,7 +47,7 @@ mkShot = function (kind, x, y, vx, vy, dmg, f, o) {
 // レーザー：反射のLvだけ壁で跳ね返る。プリズムは虹の色
 const _laser2 = laserShot;
 laserShot = function (x, y, ux, uy, dmg, f, depth = 0, hue = 0) {
-  _laser2(x, y, ux, uy, dmg, f);
+  _laser2(x, y, ux, uy, dmg, f); if (BUNDLE > 1 && beams.length) beams[beams.length - 1].w = BUNDLE;
   if (f.prism && beams.length) beams[beams.length - 1].col = ['255,90,90', '255,220,90', '90,255,140', '90,200,255', '200,120,255'][(hue + depth) % 5];
   if (!(f.reflect > depth) || f.ghost > 0) return;
   let L = 0; for (; L < 380; L += 4) if (solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)) break;
@@ -86,6 +86,10 @@ drawShots = function () {
   // 巨大化した弾は大きく描く
   const bigs = bolts.filter(b => b.big > 1); for (const b of bigs) { g.fillStyle = 'rgba(255,160,64,.25)'; g.beginPath(); g.arc(b.x, b.y, 4 * b.big + 3, 0, 7); g.fill(); }
   _drawShots2();
+  // まとめた弾：同じ弾を少しずらして重ねて描く（多いほど重なりと光が増える）
+  for (const b of bolts) { if (!(b.bundle > 1) || b.kind === 'jet') continue; const n = Math.min(5, 1 + Math.ceil(Math.log2(b.bundle))), sp = Math.hypot(b.vx, b.vy) || 1, px = -b.vy / sp, py = b.vx / sp, col = b.fire ? '255,154,77' : b.ice ? '168,232,255' : b.shock ? '255,240,106' : b.poison ? '138,224,74' : b.kind === 'orb' ? '127,230,255' : '255,226,154';
+    g.fillStyle = `rgba(${col},.18)`; g.beginPath(); g.arc(b.x, b.y, 4 + 2.5 * n, 0, 7); g.fill();
+    for (let k = 1; k < n; k++) { const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3, bx = b.x + px * o - b.vx * .012 * k, by = b.y + py * o - b.vy * .012 * k; g.fillStyle = `rgba(${col},.75)`; g.beginPath(); g.arc(bx, by, b.kind === 'pellet' ? 1.6 : 2.6, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(bx - .5, by - .5, 1, 1); } }
   for (const b of bigs) { if (b.kind === 'jet') continue; g.fillStyle = '#ffd8a0'; g.beginPath(); g.arc(b.x, b.y, 2.5 * b.big, 0, 7); g.fill(); }
   for (const b of bolts) {
     if (b.rifle) { g.strokeStyle = 'rgba(255,240,200,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .04, b.y - b.vy * .04); g.stroke(); g.strokeStyle = 'rgba(255,200,120,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .07, b.y - b.vy * .07); g.stroke(); }
