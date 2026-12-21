@@ -372,11 +372,12 @@ wing2(18, {
   solid: (c, x, y) => c === '~' ? !(W2.br18 > 0 && y >= 10 && y <= 12) : undefined, sight: c => c === '~' ? false : undefined,
   tile(gg, x, y, c) { if (c !== '~') return false; const X = x * TS, Y = y * TS; gg.fillStyle = '#1a2a34'; gg.fillRect(X, Y, TS, TS); gg.fillStyle = '#24404e'; gg.fillRect(X + 2, Y + 4, TS - 4, TS - 4); return true; },
   interact(L) { if (!(W2.br18 > 0)) for (const lx of [41, 46]) if (Math.hypot(girl.x - TC(lx), girl.y - TC(9) - 26) < 50) L.push({ p: [TC(lx), TC(9) + 22], act: lower18 }); },
-  onStart() { W2.br18 = 0; W2.mine18 = MINES18.map(p => ({ p, t: 0, gone: 0 })); }, onRespawn() { W2.br18 = 0; if (W2.mine18) for (const q of W2.mine18) { q.t = 0; q.gone = 0; } },
+  under() { drawMoat18(); },
+  onStart() { W2.br18 = 0; W2.ang18 = 0; W2.mine18 = MINES18.map(p => ({ p, t: 0, gone: 0 })); }, onRespawn() { W2.br18 = 0; W2.ang18 = 0; if (W2.mine18) for (const q of W2.mine18) { q.t = 0; q.gone = 0; } },
   update(dt) {
-    if (!W2.mine18) return; const was = W2.br18 > 0; W2.br18 = Math.max(0, W2.br18 - dt);
+    if (!W2.mine18) return; const was = W2.br18 > 0; W2.br18 = Math.max(0, W2.br18 - dt); W2.ang18 = W2.ang18 || 0; W2.ang18 += ((W2.br18 > 0 ? 1 : 0) - W2.ang18 > 0 ? 1 : -1) * Math.min(Math.abs((W2.br18 > 0 ? 1 : 0) - W2.ang18), dt / .7);
     if (was && !(W2.br18 > 0)) { SFX.clank(); dirty = true; if (typeof reachT !== 'undefined') reachT = -1; const onB = e => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; return (tx === 43 || tx === 44) && ty >= 10 && ty <= 12; };
-      if (mode === 'play' && onB(girl)) { hurtGirl(2, girl.x, girl.y); girl.x = TC(42); } for (const e of enemies) if (e.hp > 0 && !isBig(e) && onB(e)) _damage(e, e.maxHp * 9, e.x, e.y, 'heavy'); }
+      if (mode === 'play' && onB(girl)) { for (let k = 0; k < 14; k++) parts.push({ x: girl.x, y: girl.y - 4, vx: (Math.random() - .5) * 120, vy: -60 - Math.random() * 60, life: .6, col: k % 2 ? '#7ab0c8' : '#d8eef8', g: 220 }); tone(500, 60, .9, 'sine', .06); SFX.hurt(); girl.inv = 0; girl.hp = 0; mode = 'fall'; fade = 0; } /* 橋が上がって足場が消えたら堀に落ちて即死 */ for (const e of enemies) if (e.hp > 0 && !isBig(e) && onB(e)) _damage(e, e.maxHp * 9, e.x, e.y, 'heavy'); }
     if (mode === 'play' && !(W2.br18 > 0) && (hitBy2(TC(41), TC(9), 50) || hitBy2(TC(46), TC(9), 50))) lower18();
     for (const q of W2.mine18) { if (q.gone) continue; const [x, y] = q.p; const on = e => onTile2(e, x, y);
       if (!q.t && ((mode === 'play' && on(girl)) || enemies.some(e => e.hp > 0 && !isBig(e) && on(e)))) { q.t = .45; tone(1800, 1800, .1, 'square', .04); }
@@ -384,8 +385,7 @@ wing2(18, {
   },
   objs(objs) {
     if (!W2.mine18) return; const down = W2.br18 > 0;
-    objs.push({ y: TC(12) + 6, d: () => { const X = 43 * TS, Y = 10 * TS; if (down) { g.fillStyle = '#6a4a2a'; g.fillRect(X - 4, Y, 2 * TS + 8, 3 * TS); g.fillStyle = '#4a3020'; for (let k = 0; k < 6; k++) g.fillRect(X - 4, Y + k * 16, 2 * TS + 8, 2); if (W2.br18 < 2.5 && (time * 8 | 0) % 2) { g.fillStyle = 'rgba(255,90,60,.4)'; g.fillRect(X, Y, 2 * TS, 3 * TS); } }
-      else { g.fillStyle = '#6a4a2a'; g.fillRect(X + 2 * TS + 2, Y - 3 * TS, 10, 3 * TS + 6); g.strokeStyle = '#8a8a96'; g.lineWidth = 1; g.beginPath(); g.moveTo(X + 2 * TS + 6, Y - 3 * TS); g.lineTo(X - 4, Y); g.stroke(); } } });
+    drawBridge18(objs);
     for (const [lx] of [[41], [46]]) objs.push({ y: TC(9) + 8, d: () => { const X = TC(lx), Y = TC(9); g.fillStyle = '#3a3a46'; g.fillRect(X - 6, Y - 2, 12, 12); g.save(); g.translate(X, Y); g.rotate(down ? .7 : -.7); g.fillStyle = '#8a8a96'; g.fillRect(-2, -16, 4, 16); g.fillStyle = '#c83a2a'; g.beginPath(); g.arc(0, -17, 4, 0, 7); g.fill(); g.restore(); } });
     for (const q of W2.mine18) if (!q.gone) { const [x, y] = q.p; objs.push({ y: TC(y), d: () => { const X = TC(x), Y = TC(y) + 6; g.fillStyle = '#3a3a2a'; g.beginPath(); g.ellipse(X, Y, 7, 3, 0, 0, 7); g.fill(); g.fillStyle = q.t ? ((time * 16 | 0) % 2 ? '#ff5a3a' : '#ffd166') : '#6a6a5a'; g.fillRect(X - 1, Y - 2, 2, 2); } }); }
   },
@@ -430,3 +430,43 @@ wing2(19, {
 function startGen19(i) { W2.gen19[i] = 22; SFX.clank(); tone(200, 800, .8, 'sawtooth', .05); const [gx, gy] = GENS19[i];
   // 近くの水槽が次々に割れる
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'V' && Math.hypot(x - gx, y - gy) < 10 && x > 25 && x < 62) { const X = x, Y = y; later(.6 + Math.random() * 2.5, () => { if (MAP[Y][X] === 'V') { S19.vats[X + ',' + Y] = 2; hitVat19(X, Y); } }); } }
+
+// ---- 18面の跳ね橋：東の岸に蝶番。下りると板張りの橋、上がると東の岸に立つ。鎖は門柱の滑車から ----
+function drawMoat18() { // 堀の水：ゆっくり流れるさざ波と、石の縁
+  const X = 43 * TS, W = 2 * TS;
+  for (let y = 3; y <= 19; y++) { const Y = y * TS;
+    g.strokeStyle = 'rgba(160,210,230,.18)'; g.lineWidth = 1; for (let k = 0; k < 2; k++) { const yy = Y + ((time * 14 + k * 16 + y * 7) % TS); g.beginPath(); g.moveTo(X + 6 + k * 20, yy); g.quadraticCurveTo(X + 14 + k * 20, yy - 3, X + 22 + k * 20, yy); g.stroke(); }
+    g.fillStyle = '#4a4a52'; g.fillRect(X - 3, Y, 3, TS); g.fillRect(X + W, Y, 3, TS); g.fillStyle = '#5e5e68'; g.fillRect(X - 3, Y + (y % 2 ? 0 : 16), 3, 2); g.fillRect(X + W, Y + (y % 2 ? 8 : 24), 3, 2); }
+}
+function deck18(L) { // 蝶番を原点に、西へ -L..0、北→南 0..H の板の面（呼ぶ側で傾きをかける）
+  const H = 3 * TS - 4, x = -L, y = 2;
+  const n = Math.max(1, Math.round(L / 9)), bw = L / n;
+  for (let k = 0; k < n; k++) { const bx = x + k * bw, sh = ((k * 37) % 5) * 5; g.fillStyle = `rgb(${112 + sh},${78 + sh * .7},${44 + sh * .4})`; g.fillRect(bx, y, bw - 1, H);
+    g.fillStyle = 'rgba(60,38,20,.35)'; g.fillRect(bx + bw * .3, y + 6 + (k * 13) % 20, 1, 16); g.fillRect(bx + bw * .65, y + 30 + (k * 7) % 30, 1, 20);
+    g.fillStyle = 'rgba(255,230,180,.12)'; g.fillRect(bx, y, 1, H); g.fillStyle = 'rgba(30,18,10,.7)'; g.fillRect(bx + bw - 1, y, 1, H); }
+  g.fillStyle = '#4a3220'; g.fillRect(x - 1, y - 3, L + 2, 5); g.fillRect(x - 1, y + H - 2, L + 2, 5);
+  for (const fx of [.08, .5, .92]) { const bx = x + L * fx - 3; g.fillStyle = '#3a3a44'; g.fillRect(bx, y - 3, 6, H + 6); g.fillStyle = '#8a8a96'; g.fillRect(bx + 2, y + 4, 2, 2); g.fillRect(bx + 2, y + H / 2, 2, 2); g.fillRect(bx + 2, y + H - 6, 2, 2); }
+  g.fillStyle = '#5a5a66'; g.fillRect(x - 2, y - 3, 4, H + 6);
+}
+function drawBridge18(objs) {
+  const X = 43 * TS, Y = 10 * TS, a = W2.ang18 || 0, hx = X + 2 * TS + 6, full = 2 * TS + 12, warn = W2.br18 > 0 && W2.br18 < 2.5 && (time * 8 | 0) % 2;
+  const th = (1 - Math.max(a, .24)) * Math.PI / 2, L = full * Math.cos(th), lift = full * Math.sin(th) * .8;
+  const posts = [[hx + 8, Y - 2], [hx + 8, Y + 3 * TS + 2]];
+  // 床に描く（下りている間）：少女や敵より下
+  objs.push({ y: a > .55 ? -1e5 : Y + 3 * TS - 1, d: () => {
+    const Yb = Y + 3 * TS - 2, H = 3 * TS - 4;
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(hx - L, Y + 6, L, H); // 水面の影
+    // 南の側面（板の厚み）：蝶番は地面、先は持ち上がる
+    if (lift > 1) { g.fillStyle = '#3a2618'; g.beginPath(); g.moveTo(hx, Yb + 2); g.lineTo(hx - L, Yb + 2 - lift); g.lineTo(hx - L, Yb + 9 - lift); g.lineTo(hx, Yb + 9); g.closePath(); g.fill(); }
+    g.save(); g.transform(1, lift / Math.max(L, 1), 0, 1, hx, Y); deck18(L); if (lift > 1) { g.fillStyle = `rgba(0,0,0,${.18 * (1 - a)})`; g.fillRect(-L, 0, L, H + 4); } g.restore();
+    if (warn && a > .9) { g.fillStyle = 'rgba(255,90,60,.35)'; g.fillRect(X, Y, 2 * TS, 3 * TS); }
+    // 鎖：門柱の上の滑車から、板の西の端へ。下りている間はたるむ
+    const tipY = k => Y + 2 + k * H - lift, tx = hx - L + 2;
+    for (const [px, py] of posts) { const north = py < Y + TS, ey = tipY(north ? 0 : 1), sx = px, sy = py - 34, my = Math.max(sy, ey) + 14 * a;
+      g.strokeStyle = '#2a2a30'; g.lineWidth = 3; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + tx) / 2, my, tx, ey); g.stroke();
+      g.strokeStyle = '#8a8a96'; g.lineWidth = 1.5; g.setLineDash([3, 2]); g.lineDashOffset = -a * 40; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + tx) / 2, my, tx, ey); g.stroke(); g.setLineDash([]); }
+  } });
+  // 門柱：石の柱と滑車（ふつうの高さで並べる）
+  for (const [px, py] of posts) objs.push({ y: py + 6, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(px, py + 6, 10, 4, 0, 0, 7); g.fill(); g.fillStyle = '#5a5a64'; g.fillRect(px - 8, py - 36, 16, 42); g.fillStyle = '#6e6e7a'; g.fillRect(px - 8, py - 36, 16, 4); g.fillStyle = '#44444e'; for (let k = 0; k < 3; k++) g.fillRect(px - 8, py - 24 + k * 10, 16, 1);
+    g.fillStyle = '#3a3a44'; g.beginPath(); g.arc(px, py - 36, 6, 0, 7); g.fill(); g.strokeStyle = '#8a8a96'; g.lineWidth = 1; g.beginPath(); g.arc(px, py - 36, 6, time * (W2.br18 > 0 !== (a > .99) ? 6 : 0), time * (W2.br18 > 0 !== (a > .99) ? 6 : 0) + 4); g.stroke(); } });
+}

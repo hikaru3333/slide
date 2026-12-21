@@ -76,7 +76,7 @@ function growBridge14(b, vi = 0) {
 function sinkBridge14(b) {
   for (const [x, y] of b.tiles) MAP[y][x] = 'v'; dirty = true; S14.bridge[b.id] = 0; if (typeof reachT !== 'undefined') reachT = -1; noise(.4, .05, 400);
   const onIt = e => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; return b.tiles.some(([x, y]) => x === tx && y === ty); };
-  if (mode === 'play' && onIt(girl)) { splash14(girl.x, girl.y); outOfWater14(girl); hurtGirl(1, girl.x, girl.y - 20); }
+  if (mode === 'play' && onIt(girl)) { splash14(girl.x, girl.y); tone(500, 60, .9, 'sine', .06); SFX.hurt(); girl.inv = 0; girl.hp = 0; mode = 'fall'; fade = 0; } /* 足場が消えたら水路に落ちて即死 */
   for (const n of enemies) if (n.hp > 0 && !isBig(n) && onIt(n)) { splash14(n.x, n.y); _damage(n, n.maxHp * 2, n.x, n.y, 'heavy'); }
 }
 function outOfWater14(e) { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; for (let r = 1; r < 6; r++) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) if (!solidAt(tx + a, ty + b)) { e.x = TC(tx + a); e.y = TC(ty + b) + 6; return; } }
@@ -279,7 +279,7 @@ defineStage(14, {
       for (const [ex, ey] of ends) objs.push({ y: TC(ey) + 12, d: () => { const X = TC(ex), Y = TC(ey) + 8; g.fillStyle = '#5a3a24'; g.beginPath(); g.ellipse(X, Y + 2, 9, 4, 0, 0, 7); g.fill(); const h = on ? 18 : 10 + Math.sin(time * 2 + ex) * 1;
         g.strokeStyle = '#4a9a3a'; g.lineWidth = on ? 6 : 2.5; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X - 4, Y - h / 2, X, Y - h); g.stroke(); g.fillStyle = '#7ad05a'; g.beginPath(); g.ellipse(X - 5, Y - h + 2, 5, 2.5, -.6, 0, 7); g.ellipse(X + 5, Y - h, 5, 2.5, .6, 0, 7); g.fill(); } });
       if (!on) continue;
-      objs.push({ y: TC(y1) + 14, d: () => { const sh = wilt ? Math.sin(time * 20) * 1.5 : 0, A = horiz ? [TC(x0) - 16, TC((y0 + y1) / 2) + 4] : [TC((x0 + x1) / 2), TC(y0) - 16], B = horiz ? [TC(x1) + 16, A[1]] : [A[0], TC(y1) + 16], L = Math.hypot(B[0] - A[0], B[1] - A[1]) * grow, ux = (B[0] - A[0]) / Math.hypot(B[0] - A[0], B[1] - A[1]), uy = (B[1] - A[1]) / Math.hypot(B[0] - A[0], B[1] - A[1]), px = -uy, py = ux;
+      objs.push({ y: -1e5, d: () => { const sh = wilt ? Math.sin(time * 20) * 1.5 : 0, A = horiz ? [TC(x0) - 16, TC((y0 + y1) / 2) + 4] : [TC((x0 + x1) / 2), TC(y0) - 16], B = horiz ? [TC(x1) + 16, A[1]] : [A[0], TC(y1) + 16], L = Math.hypot(B[0] - A[0], B[1] - A[1]) * grow, ux = (B[0] - A[0]) / Math.hypot(B[0] - A[0], B[1] - A[1]), uy = (B[1] - A[1]) / Math.hypot(B[0] - A[0], B[1] - A[1]), px = -uy, py = ux;
         const col = wilt ? ['#6a6a2a', '#8a7a3a', '#9a8a3a'] : ['#2e6a24', '#4a9a3a', '#7ad05a'];
         // 二本の茎がねじれあう
         for (let s2 = 0; s2 < 2; s2++) { g.strokeStyle = col[s2]; g.lineWidth = 9 - s2 * 3; g.beginPath(); for (let t = 0; t <= L; t += 4) { const w = Math.sin(t / 14 + s2 * Math.PI) * 7, x = A[0] + ux * t + px * w + sh, y = A[1] + uy * t + py * w * .6; t ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
