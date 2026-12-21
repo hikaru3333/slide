@@ -21,6 +21,12 @@ const SECRET = {
   11: { room: [47, 19, 53, 23], door: [50, 19], kind: 'lever', at: [[58, 6]] },
   12: { room: [41, 21, 47, 25], door: [44, 21], kind: 'emblem', at: [[33, 2]] },
   13: { room: [15, 23, 21, 27], door: [15, 25], kind: 'trio', at: [[4, 20], [10, 20], [13, 20]] },
+  14: { room: [21, 19, 27, 23], door: [24, 19], kind: 'lever', at: [[13, 20]] },
+  15: { room: [41, 25, 47, 29], door: [41, 27], kind: 'crack' },
+  16: { room: [13, 34, 19, 38], door: [16, 34], kind: 'emblem', at: [[16, 22]] },
+  17: { room: [8, 19, 14, 23], door: [11, 19], kind: 'trio', at: [[9, 30], [11, 30], [13, 30]] },
+  18: { room: [49, 34, 55, 38], door: [55, 36], kind: 'crack' },
+  19: { room: [46, 28, 52, 32], door: [46, 30], kind: 'lever', at: [[40, 26]] },
 };
 const SEC = { st: 0, map: null, open: false, got: false, lit: [], litT: 0, lever: false, openT: 0, lid: 0 };
 const secD = () => SECRET[STAGE];

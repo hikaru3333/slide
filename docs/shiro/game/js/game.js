@@ -299,6 +299,8 @@ function enemyHitbox(n) {
 }
 function damage(n, amt, fromX, fromY, kind) {
   if (n.hp <= 0 || n.st === 'sleep') return;
+  // 属性の効き方（炎系に炎と氷、雪系に氷、電気系に雷は効かない）
+  if (window.elemMul) { const em = elemMul(n, kind); if (em === 0) { if (!(n.immT > time)) { n.immT = time + .4; sparks(n.x, enemyHitbox(n).y, '#9a9aaa', 4); } return; } amt *= em; }
   let mul = 1, armored = false;
   if (n.kind === 'war') {
     const fv = DV[n.dir], ux = fromX - n.x, uy = fromY - n.y, d = Math.hypot(ux, uy) || 1;
@@ -307,10 +309,11 @@ function damage(n, amt, fromX, fromY, kind) {
   if (FOES[n.kind] && FOES[n.kind].armor) { const a = FOES[n.kind].armor(n, kind, fromX, fromY); mul = a.mul; armored = a.armored; if (mul === 0) { SFX.armor(); sparks(n.x, enemyHitbox(n).y, '#cfd6e6', 5); return; } }
   else if (HOOK.armor && HOOK.armor[n.kind]) { const a = HOOK.armor[n.kind](n, kind); mul = a.mul; armored = a.armored; if (mul === 0) { SFX.armor(); sparks(n.x, enemyHitbox(n).y, '#cfd6e6', 5); return; } }
   else if (n.kind === 'boss') { if (n.vuln > 0) mul = 1.5; else { mul = kind === 'bomb' ? .7 : .45; armored = true; } }
-  n.hp -= amt * mul; n.flash = .12; if (kind !== 'fire') hitStop = .05;
+  const quiet = kind === 'fire' || kind === 'poison'; // 燃える・毒の継続ダメージは、止まりも音もなし
+  n.hp -= amt * mul; n.flash = .12; if (!quiet) hitStop = .05;
   const ux = n.x - fromX, uy = n.y - fromY, d = Math.hypot(ux, uy) || 1;
   const kb = (n.kind === 'rat' ? 220 : n.kind === 'war' ? 90 : FOES[n.kind] ? FOES[n.kind].kb || 0 : 0) * (kind === 'heavy' ? 2.2 : 1); n.vx += ux / d * kb; n.vy += uy / d * kb;
-  if (kind !== 'fire') armored ? SFX.armor() : SFX.hit();
+  if (!quiet) armored ? SFX.armor() : SFX.hit();
   sparks(n.x, enemyHitbox(n).y, armored ? '#cfd6e6' : '#ffb060', armored ? 6 : 10);
   if (n.hp <= 0) defeat(n);
 }

@@ -19,11 +19,11 @@ function later(t, fn) { pend.push({ t, fn }); }
 function foesUpdate(dt) {
   for (let i = pend.length - 1; i >= 0; i--) { pend[i].t -= dt; if (pend[i].t <= 0) { const p = pend[i]; pend.splice(i, 1); if (mode === 'play' || mode === 'craft') p.fn(); } }
   for (let i = fshots.length - 1; i >= 0; i--) {
-    const s = fshots[i];
+    const s = fshots[i]; if (window.TSTOP > 0) continue;
     // 追尾弾：少女の方へ少しずつ曲がる（曲がる強さ s.home、速さは変えない）。尾を引く
     if (s.home && mode === 'play') { const sp = Math.hypot(s.vx, s.vy) || 1, a = Math.atan2(s.vy, s.vx), ta = Math.atan2(girl.y - 16 - s.y, girl.x - s.x); let da = ta - a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; const na = a + Math.max(-s.home * dt, Math.min(s.home * dt, da)); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (Math.random() < .5) parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: .35, col: s.col, g: 0 }); }
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    let gone = s.life <= 0 || blocksSight(s.x / TS | 0, (s.y + 14) / TS | 0);
+    let gone = s.life <= 0 || (s.over ? (at(s.x / TS | 0, (s.y + 14) / TS | 0) === '#' || at(s.x / TS | 0, (s.y + 14) / TS | 0) === 'w') : blocksSight(s.x / TS | 0, (s.y + 14) / TS | 0));
     if (!gone && mode === 'play' && Math.hypot(girl.x - s.x, girl.y - 16 - s.y) < s.r + 5) { hurtGirl(s.dmg, s.x - s.vx * .1, s.y - s.vy * .1); gone = true; }
     if (gone) { sparks(s.x, s.y, s.col, 3); fshots.splice(i, 1); }
   }

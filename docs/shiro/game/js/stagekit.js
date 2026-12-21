@@ -43,7 +43,7 @@ function defineStage(n, D) {
     girl.coal = false; girl.slowT = 0;
     HOOK.solid = (c, x, y) => c === 'U' ? false : c === 'h' ? true : D.solid ? D.solid(c, x, y) : undefined;
     HOOK.sight = (c, x, y) => c === 'U' || c === 'h' ? false : D.sight ? D.sight(c, x, y) : undefined;
-    HOOK.tile = (gg, x, y, c) => c === 'U' ? (stairsTile(gg, x, y), true) : c === 'h' ? (floorTile(gg, x, y, D.floorTint), true) : D.tile ? D.tile(gg, x, y, c) : false;
+    HOOK.tile = (gg, x, y, c) => c === 'U' ? (stairsTile(gg, x, y), true) : c === 'h' ? (floorTile(gg, x, y, D.floorTint), true) : D.tile ? (D.tile(gg, x, y, c) || (!'#wMnBmTLGKREDsSpr|gxdZqJ'.includes(c) && c !== '.' && D.tile(gg, x, y, '.'))) : false;
     if (D.under) HOOK.drawUnder = D.under;
     HOOK.objs = objs => { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'h') { const X = x, Y = y; objs.push({ y: (Y + 1) * TS, d: () => brazierDraw(X, Y) }); } objs.push({ y: girl.y + 1, d: carryDraw }); if (D.objs) D.objs(objs); };
     HOOK.loot = D.loot || {};
@@ -110,3 +110,6 @@ drawGirl = function () { _drawGirlK(); if (girl.slowT > 0 && mode === 'play') { 
 
 // ---- 共通の小さな絵 ----
 function crack(x, y, s = 1) { g.strokeStyle = 'rgba(20,14,10,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 6 * s, y - 8 * s); g.lineTo(x, y); g.lineTo(x + 4 * s, y + 8 * s); g.stroke(); }
+
+// 時止め（カード）：敵が止まる（呼び出しも止まる）。いちばん外側で包む
+{ const _uE = updateEnemy; updateEnemy = function (n, dt) { if (window.TSTOP > 0 && n.hp > 0) return; return _uE(n, dt); }; }

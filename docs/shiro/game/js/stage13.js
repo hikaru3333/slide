@@ -72,9 +72,19 @@ function initInk13() { S13.ink = MAP.map(r => r.map(c => c === 'i' ? 1e9 : 0)); 
 function addInk13(px, py, R, life = 10) { const tx = px / TS | 0, ty = py / TS | 0; for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++) if (S13.ink[y] && x >= 0 && x < MW && Math.hypot(x - tx, y - ty) <= R + .3 && !solidAt(x, y)) S13.ink[y][x] = Math.max(S13.ink[y][x], life); }
 function drawInk13(ox, oy) {
   if (!S13.ink) return; const x0 = Math.max(0, ox / TS | 0), y0 = Math.max(0, oy / TS | 0), x1 = Math.min(MW - 1, (ox + VW) / TS | 0), y1 = Math.min(MH - 1, (oy + VH) / TS | 0);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const v = S13.ink[y][x]; if (!(v > 0) || solidAt(x, y)) continue; const X = x * TS, Y = y * TS, a = Math.min(1, v / 2);
-    g.fillStyle = `rgba(14,10,30,${.62 * a})`; g.beginPath(); g.ellipse(X + 16, Y + 18, 17 + ((x * 3 + y) % 4), 13 + ((x + y * 5) % 3), 0, 0, 7); g.fill();
-    g.fillStyle = `rgba(120,110,200,${.25 * a})`; g.fillRect(X + 8 + ((x * 5) % 10), Y + 12, 5, 1); }
+  const on = (x, y) => S13.ink[y] && S13.ink[y][x] > 0 && !solidAt(x, y), hsh = (x, y, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5; return v - Math.floor(v); };
+  // 1) 墨のかたまり：つながったマスは一つの水たまりに。ふちは不規則な丸の重なり
+  for (let pass = 0; pass < 2; pass++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!on(x, y)) continue; const v = S13.ink[y][x], a = Math.min(1, v / 2), X = x * TS, Y = y * TS;
+    g.fillStyle = pass ? `rgba(8,6,18,${.9 * a})` : `rgba(70,56,120,${.45 * a})`; const grow = pass ? 0 : 3;
+    g.beginPath(); for (let k = 0; k < 5; k++) { const cx = X + 6 + hsh(x, y, k) * 20, cy = Y + 8 + hsh(x, y, k + 9) * 18, r = 6 + hsh(x, y, k + 20) * 6 + grow; g.moveTo(cx + r, cy); g.ellipse(cx, cy, r, r * .78, 0, 0, 7); }
+    g.fill(); g.beginPath(); if (on(x + 1, y)) g.ellipse(X + TS, Y + 17, 15 + grow, 9 + grow, 0, 0, 7); if (on(x, y + 1)) { g.moveTo(X + 27 + grow, Y + TS + 1); g.ellipse(X + 16, Y + TS + 1, 11 + grow, 14 + grow, 0, 0, 7); } g.fill();
+    if (pass && !on(x + 1, y) && !on(x - 1, y) && !on(x, y + 1)) { // ふちのしずく
+      for (let k = 0; k < 4; k++) { const ang = hsh(x, y, k + 40) * 6.28, rr = 17 + hsh(x, y, k + 50) * 6; g.beginPath(); g.arc(X + 16 + Math.cos(ang) * rr, Y + 18 + Math.sin(ang) * rr * .7, 1 + hsh(x, y, k + 60) * 2, 0, 7); g.fill(); } } }
+  // 2) 照り：上からの光の筋と、ゆらぐ小さなつや
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!on(x, y)) continue; const a = Math.min(1, S13.ink[y][x] / 2), X = x * TS, Y = y * TS, s1 = hsh(x, y, 70);
+    if (s1 < .7) { g.strokeStyle = `rgba(190,180,255,${.5 * a})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(X + 10 + s1 * 14, Y + 12 + hsh(x, y, 71) * 8, 5 + s1 * 4, 2, -.3, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+    if (hsh(x, y, 72) < .6) { g.fillStyle = `rgba(240,235,255,${(.6 + .3 * Math.sin(time * 2 + x + y)) * a})`; g.fillRect(X + 8 + hsh(x, y, 73) * 16 | 0, Y + 10 + hsh(x, y, 74) * 12 | 0, 3, 1); g.fillRect(X + 9 + hsh(x, y, 73) * 16 | 0, Y + 11 + hsh(x, y, 74) * 12 | 0, 1, 1); }
+    if (S13.ink[y][x] < 1.5) { g.fillStyle = `rgba(60,50,40,${.25 * (1 - a)})`; g.fillRect(X + 4, Y + 6, 24, 20); } }
 }
 
 // ================= 雑魚：本の虫 =================
@@ -199,11 +209,13 @@ FOES.owl = {
         if (n.st === 'dive') { n.dd = [dx / d, dy / d]; n.dx0 = n.x; n.dy0 = n.y; lineShot(n.x, n.y - 10, Math.atan2(dy, dx), 340, .7, 2); } } }
     else if (n.st === 'land') { const ex = n.perch.x - n.x, ey = n.perch.y - n.y, e = Math.hypot(ex, ey); n.x += ex * Math.min(1, dt * 4); n.y += ey * Math.min(1, dt * 4); n.h += (38 - n.h) * Math.min(1, dt * 4); if (e < 6 || n.t > 1.2) { n.st = 'read'; n.t = 0; SFX.pick(); } }
     // 棚の上で読む：うずまきの文字の弾。読んでいる間は硬いが、その棚を動かすと落ちる
-    else if (n.st === 'read') { if (!n.perch || !(S13.shelf[n.perch.id] !== undefined)) { n.st = 'idle'; n.cd = .5; } n.sp = (n.sp || 0) + dt; if (n.t > .4 && n.sp > (p >= 3 ? .08 : .12)) { n.sp = 0; for (let q = 0; q < 3; q++) { const a = n.t * 2.4 + q * 2.094; fshot(n.x, n.y - n.h - 30, Math.cos(a) * 130, Math.sin(a) * 130, { col: '#d8c8ff', r: 5, glyph: 1 }); } } if (n.t > 4) { n.st = 'idle'; n.cd = .6; n.perch = null; } }
+    else if (n.st === 'read') { if (!n.perch || !(S13.shelf[n.perch.id] !== undefined)) { n.st = 'idle'; n.cd = .5; } n.sp = (n.sp || 0) + dt; if (n.t > .4 && n.sp > (p >= 3 ? .08 : .12)) { n.sp = 0; for (let q = 0; q < 3; q++) { const a = n.t * 2.4 + q * 2.094; fshot(n.x, n.y - n.h - 30, Math.cos(a) * 130, Math.sin(a) * 130, { col: '#d8c8ff', r: 5, glyph: 1, over: 1 }); } } n.aim = (n.aim || 0) + dt; if (n.t > .6 && n.aim > (p >= 3 ? .7 : 1)) { n.aim = 0; const a0 = Math.atan2(girl.y - 16 - (n.y - n.h - 30), girl.x - n.x), M = p >= 2 ? 5 : 3; for (let q = 0; q < M; q++) fshot(n.x, n.y - n.h - 30, Math.cos(a0 + (q - (M - 1) / 2) * .18) * 190, Math.sin(a0 + (q - (M - 1) / 2) * .18) * 190, { col: '#ffd8a0', r: 5, glyph: 1, over: 1, home: .5 }); tone(900, 600, .12, 'triangle', .03); }
+      if (n.t > 4) { n.st = 'idle'; n.cd = .6; n.perch = null; } }
     else if (n.st === 'fall') { n.h = Math.max(0, n.h - dt * 160); if (n.h <= 0) { n.st = 'dazed'; n.t = 0; shake = 8; for (let k = 0; k < 20; k++) parts.push({ x: n.x, y: n.y - 20, vx: (Math.random() - .5) * 80, vy: -Math.random() * 60, life: .9, col: '#efe6d2', g: 40 }); } }
     else if (n.st === 'dazed') { if (n.t > 3.2) { n.st = 'idle'; n.cd = .5; } }
     // 文字の輪：二重の輪が広がる
-    else if (n.st === 'glyph') { const N = 10 + 3 * p; if (n.t > .4 && !n.did) { n.did = 1; for (let k = 0; k < N; k++) { const a = k / N * 6.28; fshot(n.x, n.y - n.h - 30, Math.cos(a) * 120, Math.sin(a) * 120, { col: '#d8c8ff', r: 5, glyph: 1 }); } tone(700, 1400, .3, 'sine', .04); } if (n.t > .8 && n.did === 1 && p >= 2) { n.did = 2; for (let k = 0; k < N; k++) { const a = (k + .5) / N * 6.28; fshot(n.x, n.y - n.h - 30, Math.cos(a) * 150, Math.sin(a) * 150, { col: '#ffd8a0', r: 5, glyph: 1 }); } } if (n.t > 1.3) { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; } }
+    else if (n.st === 'glyph') { const N = 10 + 3 * p; if (n.t > .4 && !n.did) { n.did = 1; for (let k = 0; k < N; k++) { const a = k / N * 6.28; fshot(n.x, n.y - n.h - 30, Math.cos(a) * 120, Math.sin(a) * 120, { col: '#d8c8ff', r: 5, glyph: 1, over: 1 }); } tone(700, 1400, .3, 'sine', .04); } if (n.t > .8 && n.did === 1 && p >= 2) { n.did = 2; for (let k = 0; k < N; k++) { const a = (k + .5) / N * 6.28; fshot(n.x, n.y - n.h - 30, Math.cos(a) * 150, Math.sin(a) * 150, { col: '#ffd8a0', r: 5, glyph: 1, over: 1 }); } } if (n.t > .55 && n.did >= 1 && !n.aimd) { n.aimd = 1; const a0 = Math.atan2(girl.y - 16 - (n.y - n.h - 30), girl.x - n.x); for (let q = -2; q <= 2; q++) fshot(n.x, n.y - n.h - 30, Math.cos(a0 + q * .14) * 210, Math.sin(a0 + q * .14) * 210, { col: '#fff0c0', r: 5, glyph: 1, over: 1 }); }
+      if (n.t > 1.3) { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; n.aimd = 0; } }
     // 急降下：予告の線の上を一気に飛び抜ける
     else if (n.st === 'dive') { if (n.t > .7) { const sp = 420; n.x += n.dd[0] * sp * dt; n.y += n.dd[1] * sp * dt; n.h = Math.max(6, n.h - dt * 200); if (Math.hypot(girl.x - n.x, girl.y - n.y) < 30) hurtGirl(2, n.x, n.y); } if (n.t > 1.6) { n.st = 'idle'; n.cd = .6; } }
     // ページの壁：何本もの線が順に走る

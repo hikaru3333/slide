@@ -53,9 +53,10 @@ function s12tile(gg, x, y, c) {
 function initWet12() { S12.wet = MAP.map(r => r.map(c => c === 'r')); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'r') MAP[y][x] = '.'; }
 // (tx,ty) から、つながった濡れた床へ電気を広げる（最大 180 マス）。who：'girl' は少女の電気、'foe' は敵の電気
 function zapWet12(tx, ty, who, dmg) {
-  if (!wetAt(tx, ty) || (S12.zap && S12.zap.t < .25)) return false;
-  const seen = new Set(), q = [[tx, ty]]; seen.add(tx + ',' + ty);
-  for (let i = 0; i < q.length && q.length < 180; i++) { const [x, y] = q[i]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (!seen.has(k) && wetAt(x + a, y + b)) { seen.add(k); q.push([x + a, y + b]); } } }
+  if (!wetAt(tx, ty)) return false;
+  const cur = S12.zap; if (cur && (cur.who === 'foe' ? who !== 'foe' || cur.t < .25 : who !== 'foe' && cur.t < .25)) return false;
+  const seen = new Set(), q = [[tx, ty]], CAP = who === 'foe' ? 3000 : 180; seen.add(tx + ',' + ty);
+  for (let i = 0; i < q.length && q.length < CAP; i++) { const [x, y] = q[i]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (!seen.has(k) && wetAt(x + a, y + b)) { seen.add(k); q.push([x + a, y + b]); } } }
   S12.zap = { tiles: seen, list: q, t: 0, dur: .6, who, dmg, hit: new Set() }; tone(2400, 300, .3, 'sawtooth', .04); noise(.3, .05, 4000);
   return true;
 }
@@ -148,7 +149,7 @@ FOES.tub = {
     if (n.st === 'walk') { if (d > 80) move(n, dx / d * 60 * dt, dy / d * 60 * dt, 22); if (d < 40) hurtGirl(1, n.x, n.y); n.cd -= dt;
       if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random(); n.st = r < .3 ? 'whirl' : r < .55 ? 'splash' : r < .8 ? 'scrub' : 'bubbles'; if (n.st === 'scrub') { n.dd = [dx / d, dy / d]; rings.push({ x: n.x, y: n.y, r: 44, t: 0, dur: .5, warn: true }); } } }
     // 渦：回りながら少女を引き寄せる。終わると目を回す
-    else if (n.st === 'whirl') { n.spin += dt * 12; if (n.t > .4 && n.t < 3) { const pull = (p >= 3 ? 110 : 85) * dt; if (d < 260) move(girl, -dx / d * pull, -dy / d * pull); if (d < 46) hurtGirl(1, n.x, n.y); if (Math.random() < .25) { const a = Math.random() * 6.28; fshot(n.x + Math.cos(a) * 30, n.y - 24, Math.cos(a) * 130, Math.sin(a) * 130, { col: '#cfe6ff', r: 5 }); } for (let k = 0; k < 2; k++) { const a = n.spin + k * 3.14, rr = 40 + (n.t * 60) % 80; parts.push({ x: n.x + Math.cos(a) * rr, y: n.y + Math.sin(a) * rr * .6, vx: -Math.sin(a) * 60, vy: Math.cos(a) * 36, life: .4, col: 'rgba(200,230,255,.7)', g: 0 }); } }
+    else if (n.st === 'whirl') { n.spin += dt * 12; if (n.t > .4 && n.t < 3) { const pull = (p >= 3 ? 115 : 90) * (1 + .6 * Math.max(0, 1 - d / 340)) * dt; if (d < 340) move(girl, -dx / d * pull, -dy / d * pull); if (d < 46) hurtGirl(1, n.x, n.y); if (Math.random() < .25) { const a = Math.random() * 6.28; fshot(n.x + Math.cos(a) * 30, n.y - 24, Math.cos(a) * 130, Math.sin(a) * 130, { col: '#cfe6ff', r: 5 }); } for (let k = 0; k < 2; k++) { const a = n.spin + k * 3.14, rr = 40 + (n.t * 60) % 80; parts.push({ x: n.x + Math.cos(a) * rr, y: n.y + Math.sin(a) * rr * .6, vx: -Math.sin(a) * 60, vy: Math.cos(a) * 36, life: .4, col: 'rgba(200,230,255,.7)', g: 0 }); } }
       if (n.t > 3) { n.st = 'dizzy'; n.t = 0; } }
     else if (n.st === 'dizzy') { if (n.t > 1.8) { n.st = 'walk'; n.cd = .8; } }
     // 水をまく：落ちた所が濡れる（濡れた所は電気が広がる…少女にも、敵にも）
@@ -197,13 +198,13 @@ FOES.washer = {
         if (n.combo % 4 === 0) { n.st = 'flood'; SFX.hiss(); }
         else n.st = r < .3 ? 'spin' : r < .55 ? 'hose' : r < .78 ? 'laundry' : 'foam'; } }
     // 水びたし：部屋じゅうの床を濡らす（排水の栓をひねった所は乾いたまま）→ 電気をためて → 流す
-    else if (n.st === 'flood') { if (!n.did) { n.did = 1; S12.flood = { x: n.x, y: n.y, t: 0 }; } const R = Math.min(1, n.t / 1.3) * 34; for (let y = A[1] + 1; y <= A[3]; y++) for (let x = A[0]; x <= A[2]; x++) if (Math.hypot(x * TS - n.x, y * TS - n.y) / TS < R && !solidAt(x, y) && !drained12(x, y)) S12.wet[y][x] = true; if (n.t > 1.4) { n.st = 'charge'; n.t = 0; } }
-    else if (n.st === 'charge') { if (Math.random() < .5) zaps.push({ x0: n.x + (Math.random() - .5) * 60, y0: n.y - 60, x1: n.x + (Math.random() - .5) * 120, y1: n.y + (Math.random() - .5) * 40, t: 0 }); if (n.t > (p >= 3 ? 1.2 : 1.6)) { n.st = 'release'; n.t = 0; } }
+    else if (n.st === 'flood') { if (!n.did) { n.did = 1; S12.flood = { x: n.x, y: n.y, t: 0 }; } const R = Math.min(1, n.t / 1.3) * 34; for (let y = A[1] + 1; y <= A[3]; y++) for (let x = A[0]; x <= A[2]; x++) if (Math.hypot(x * TS - n.x, y * TS - n.y) / TS < R && !solidAt(x, y) && !drained12(x, y)) S12.wet[y][x] = true; if (n.t > 1.4) { n.st = 'charge'; n.t = 0; n.did = 0; } }
+    else if (n.st === 'charge') { if (Math.random() < .5) zaps.push({ x0: n.x + (Math.random() - .5) * 60, y0: n.y - 60, x1: n.x + (Math.random() - .5) * 120, y1: n.y + (Math.random() - .5) * 40, t: 0 }); if (n.t > (p >= 3 ? 1.2 : 1.6)) { n.st = 'release'; n.t = 0; n.did = 0; } }
     else if (n.st === 'release') { if (!n.did) { n.did = 1; shake = 10; const tx = n.x / TS | 0, ty = n.y / TS | 0; let ok = false; for (let r2 = 0; r2 < 4 && !ok; r2++) for (const [a, b] of [[0, r2], [r2, 0], [-r2, 0], [0, -r2]]) if (zapWet12(tx + a, ty + b, 'foe', 0)) { ok = true; break; } n.door = p >= 3 ? 2.6 : 3.2; SFX.gate(); }
       if (n.t > .9) { n.st = 'idle'; n.cd = .5; // 水が引いていく
         for (let y = A[1]; y <= A[3]; y++) for (let x = A[0]; x <= A[2]; x++) if (S12.wet[y][x] && Math.random() < .7) S12.wet[y][x] = false; } }
     // 脱水：ドラムが回り、少女を引き寄せながら洗濯物を飛ばす（布に当たると鈍る）
-    else if (n.st === 'spin') { if (n.t > .5 && n.t < 3.2) { const pull = (p >= 3 ? 100 : 75) * dt; if (d < 300) move(girl, -dx / d * pull, -dy / d * pull); if (d < 56) hurtGirl(2, n.x, n.y); n.sp = (n.sp || 0) + dt; if (n.sp > (p >= 3 ? .12 : .18)) { n.sp = 0; const a = n.drum * .4; for (let q = 0; q < 2; q++) { const b = a + q * 3.14; fshot(n.x + Math.cos(b) * 36, n.y - 46 + Math.sin(b) * 20, Math.cos(b) * 150, Math.sin(b) * 150, { col: ['#e8e0d0', '#c8d8f0', '#f0c8c8'][(n.drum | 0) % 3], r: 7, slow: 1.2 }); } } }
+    else if (n.st === 'spin') { if (n.t > .5 && n.t < 3.2) { const pull = (p >= 3 ? 115 : 88) * (1 + .6 * Math.max(0, 1 - d / 420)) * dt; if (d < 420) move(girl, -dx / d * pull, -dy / d * pull); if (d < 56) hurtGirl(2, n.x, n.y); n.sp = (n.sp || 0) + dt; if (n.sp > (p >= 3 ? .12 : .18)) { n.sp = 0; const a = n.drum * .4; for (let q = 0; q < 2; q++) { const b = a + q * 3.14; fshot(n.x + Math.cos(b) * 36, n.y - 46 + Math.sin(b) * 20, Math.cos(b) * 150, Math.sin(b) * 150, { col: ['#e8e0d0', '#c8d8f0', '#f0c8c8'][(n.drum | 0) % 3], r: 7, slow: 1.2 }); } } }
       if (n.t > 3.4) { n.st = 'idle'; n.cd = .7; if (p >= 2) n.door = 1.6; } }
     // ホースの水：ぐるりとなぎ払い、通った所が濡れる
     else if (n.st === 'hose') { if (n.t > .6 && !n.did) { n.did = 1; const a0 = Math.atan2(dy, dx) - 1; sweepBeam(n.x, n.y - 30, 240, a0, 1.3, 1.6, 1); if (p >= 2) sweepBeam(n.x, n.y - 30, 240, a0 + Math.PI, 1.3, 1.6, 1); n.ha = a0; } if (n.did && n.t < 2.2) { for (const s2 of p >= 2 ? [0, Math.PI] : [0]) { const a = n.ha + s2 + (n.t - .6) * 1.3; for (let r2 = 40; r2 < 240; r2 += 40) wetCircle12(n.x + Math.cos(a) * r2, n.y - 30 + Math.sin(a) * r2 * .7, 0); } } if (n.t > 2.4) { n.st = 'idle'; n.cd = p >= 3 ? .5 : .8; } }
@@ -266,9 +267,9 @@ defineStage(12, {
     for (const f of flames) { const tx = f.x / TS | 0, ty = (f.y - 8) / TS | 0; if (at(tx, ty) === 's') tear12(tx, ty); }
     // 絞り機：回っている間、近くの者を引き寄せる。すき間に入ると挟まれる
     for (const gt of GATES12) { const st = gate12(gt); if (st !== 'run') continue; const X = TC(gt.x), Y = (gt.gy + 1) * TS + 4;
-      const ex = X - girl.x, ey = Y - girl.y, e = Math.hypot(ex, ey) || 1; if (e < 90) move(girl, ex / e * 90 * dt * (1 - e / 120), ey / e * 90 * dt * (1 - e / 120));
+      const ex = X - girl.x, ey = Y - girl.y, e = Math.hypot(ex, ey) || 1; if (e < 140) move(girl, ex / e * 170 * dt * (1 - e / 175), ey / e * 170 * dt * (1 - e / 175));
       if (Math.abs(girl.x - X) < 14 && girl.y > gt.gy * TS && girl.y < (gt.gy + 2) * TS + 8) { if (!(girl.inv > 0)) { hurtGirl(2, X, Y); girl.kx = (girl.x < X ? -1 : 1) * 320; } }
-      for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 80) { move(n, fx2 / f2 * 70 * dt, fy2 / f2 * 70 * dt, 6); if (f2 < 20 && !(n.envHit > time)) { n.envHit = time + .4; damage(n, n.maxHp * .5, X, Y, 'heavy'); } } } }
+      for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 120) { move(n, fx2 / f2 * 120 * dt, fy2 / f2 * 120 * dt, 6); if (f2 < 20 && !(n.envHit > time)) { n.envHit = time + .4; damage(n, n.maxHp * .5, X, Y, 'heavy'); } } } }
     // 排水の栓：近くで E（または叩く）で、まわりの床が乾く（しばらくのあいだ）
     VALVES12.forEach(([vx, vy], i) => { if (S12.drain[i] > 0) return; if ((girl.atk > .03 && Math.hypot(girl.x - TC(vx), girl.y - 16 - TC(vy)) < 50) || bolts.some(b => Math.hypot(b.x - TC(vx), b.y - TC(vy)) < 18)) openValve12(i); });
     for (let i = 0; i < VALVES12.length; i++) if (S12.drain[i] > 0) { const [vx, vy] = VALVES12[i]; for (let y = vy - 5; y <= vy + 5; y++) for (let x = vx - 5; x <= vx + 5; x++) if (S12.wet[y] && Math.hypot(x - vx, y - vy) <= 4.5) S12.wet[y][x] = false; }

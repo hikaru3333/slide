@@ -29,6 +29,12 @@ const FAVOR = {
   cook: [['w:flameaxe', .03], ['c:poison', .04], ['wood', .15]], potlid: [['w:axe', .04], ['c:knock', .04], ['tin', .08]], cauldron: [['c:poison', .3], ['c:fire', .25]],
   pincrab: [['w:thunderblade', .03], ['nail', .2], ['c:shock', .03]], bubble: [['can', .06], ['c:knock', .02]], eel: [['c:shock', .08], ['magnet', .1], ['f:thunderbird', .03]], tub: [['c:shock', .3], ['c:ice', .25]],
   bookworm: [['w:shadowdagger', .03], ['c:split', .04], ['wood', .15]], flybook: [['c:homing', .03], ['oldlamp', .05]], inkblob: [['c:poison', .04], ['powder', .1], ['f:moth', .02]], tome: [['c:split', .3], ['c:homing', .25]],
+  vineflower: [['w:scatter', .03], ['c:fire', .05], ['wood', .15]], beebot: [['c:homing', .03], ['f:firefly', .03], ['nail', .1]], flytrap: [['c:poison', .3], ['c:knock', .25]],
+  mimic: [['w:rocket', .04], ['c:giant', .05], ['goldgear', .08]], coinroll: [['c:giant', .03], ['gear', .2]], goldgolem: [['c:giant', .3], ['c:blast', .25]],
+  mirrorling: [['c:reflect', .05], ['w:prism', .02]], lampbot: [['c:reflect', .03], ['oldlamp', .08]], prismknight: [['c:reflect', .3], ['c:fan', .25]],
+  dancer: [['w:repeater', .03], ['c:multi', .04]], drummer: [['c:knock', .04], ['tin', .08]], conductor: [['c:multi', .3], ['c:para', .25]],
+  pikeman: [['w:rifle', .03], ['c:gravity', .03], ['nail', .15]], cannoncart: [['c:gravity', .05], ['powder', .2]], captain: [['c:gravity', .3], ['c:blast', .25]],
+  chimera: [['w:icespear', .03], ['w:blueflamer', .03], ['c:ice', .04]], protodrone: [['c:gravity', .03], ['spring2', .08]], homunculus: [['c:ice', .3], ['c:fire', .25]],
   // 中ボス
   hound: [['w:blunder', .25]], crab: [['c:shock', .25]], knight: [['w:twinbow', .25]], sawbot: [['w:whip', .25]],
   drillmole: [['w:bomb', .25]], yeti: [['f:icedrake', .35], ['w:spear', .2]], graveknight: [['c:vamp', .08]], barrelgolem: [['w:flamer', .25]],
@@ -75,8 +81,13 @@ const ENEMY_ST = {
   hound: [1], crab: [2], knight: [3], sawbot: [4], drillmole: [5], yeti: [6], graveknight: [7], barrelgolem: [8],
   boss: [1], pboss: [2], tboss: [3], colossus: [4], driller: [5], frostworks: [6], priest: [7], brewer: [8], winch: [9], marionette: [10], pierrot: [10],
 };
+// 第2章後半（14〜20面）
+Object.assign(ENEMY_ST, { vineflower: [14, 20], beebot: [14, 20], flytrap: [14], gardener: [14], mimic: [15, 20], coinroll: [15], goldgolem: [15], vaultlord: [15],
+  mirrorling: [16], lampbot: [16], prismknight: [16], mirrorwitch: [16], dancer: [17, 20], drummer: [17], conductor: [17], ballerina: [17],
+  pikeman: [18, 20], cannoncart: [18, 20], captain: [18], warmachine: [18], chimera: [19, 20], protodrone: [19, 20], homunculus: [19], protoking: [19], tinkerer: [20] });
+for (const [k, st] of [['spider', [14, 15, 17, 19]], ['bat', [14, 15, 16, 17, 18, 19]], ['sentry', [15, 16, 18, 19]]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), ...st])];
 // 中ボスが初めて倒れたときに必ず落とす武器
-const MID_W = { cauldron: 'flameaxe_7', tub: 'thunderblade_7', tome: 'shadowdagger_7', hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
+const MID_W = { flytrap: 'scatter_9', goldgolem: 'rocket_9', prismknight: 'prism_10', conductor: 'repeater_10', captain: 'rifle_11', homunculus: 'icespear_11', cauldron: 'flameaxe_7', tub: 'thunderblade_7', tome: 'shadowdagger_7', hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
 // 武器の段階 T が、面 s の敵の落とし物として出るか（その面の上から二段）／隠し部屋で出るか（その面の上と、さらに一つ上）
 const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
 // 上位の新しい種類は from の面から

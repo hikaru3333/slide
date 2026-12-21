@@ -155,15 +155,32 @@ const owns = id => S.inv.w.some(w => w.id === id);
 const cardKey = c => c.t + ':' + c.lv;
 // 武器にかかっているカードをまとめる（同系統は掛け算）
 function fx(w) {
-  const r = { vol: 1, para: 1, fan: 1, blast: 0, ghost: 0, fire: 0, shock: 0, ice: 0, homing: 0, knock: 0, poison: 0, split: 0, vamp: 0, inf: false };
+  const r = { vol: 1, para: 1, fan: 1, blast: 0, ghost: 0, fire: 0, shock: 0, ice: 0, homing: 0, knock: 0, poison: 0, split: 0, vamp: 0, inf: false, giant: 0, reflect: 0, gravity: 0, timestop: 0, prism: 0 };
   if (w) for (const c of w.ench) if (c) { if (c.t === 'multi') r.vol *= 1 + c.lv; else if (c.t === 'para') r.para *= c.lv + 1; else if (c.t === 'fan') r.fan *= c.lv + 1; else if (c.t === 'inf') r.inf = true; else r[c.t] += c.lv; }
+  // おまけのエンチャント（カードと同じ足し方）
+  if (w && w.bonus) for (const c of w.bonus) { if (c.t === 'multi') r.vol *= 1 + c.lv; else if (c.t === 'para') r.para *= c.lv + 1; else if (c.t === 'fan') r.fan *= c.lv + 1; else r[c.t] = (r[c.t] || 0) + c.lv; }
   // 上位の種類が素で纏う効果（カードに足し算）
   const W = w && WEAPONS[w.id]; if (W && W.innate) { const o = W.innate(W.tier); for (const k in o) r[k] = (r[k] || 0) + o[k]; }
   return r;
 }
 
+// ---- 武器の「おまけのエンチャント」：段階6からの武器は、拾ったときにカードの二枠とは別に、ランダムで効果が付いていることがある ----
+// 弾数・連射（連射・平行・扇）は段階6から。属性など（炎・雷・氷・毒・爆風・追尾・ノックバック・分裂・壁抜け）は段階8から。
+// 数：段階6は40%で1つ、7・8は1つ（30%で2つ）、9からは2つ、12からは2つ（40%で3つ）。Lv は段階が高いほど高くなりやすい（例：平行 Lv3＝弾数4倍）
+const BONUS_COUNT = ['multi', 'para', 'fan'], BONUS_ELEM = ['fire', 'shock', 'ice', 'poison', 'blast', 'homing', 'knock', 'split', 'ghost'];
+function rollBonus(T) {
+  if (T < 6) return [];
+  const n = T >= 12 ? 2 + (Math.random() < .4 ? 1 : 0) : T >= 9 ? 2 : T >= 7 ? 1 + (Math.random() < .3 ? 1 : 0) : (Math.random() < .4 ? 1 : 0), out = [];
+  for (let k = 0, tries = 0; k < n && tries < 20; tries++) {
+    const pool = T >= 8 && Math.random() < .5 ? BONUS_ELEM : BONUS_COUNT, t = pool[Math.random() * pool.length | 0];
+    if (out.some(b => b.t === t)) continue;
+    const top = Math.min(CARD_MAX[t], 1 + Math.floor((T - 6) / 2)), lv = Math.max(1, Math.min(top, 1 + Math.floor(Math.random() * Math.random() * (top + 1))));
+    out.push({ t, lv }); k++;
+  }
+  return out;
+}
 function addWeapon(id, quiet) {
-  S.inv.w.push({ id, lv: 0, ench: [null, null] }); const i = S.inv.w.length - 1, W = WEAPONS[id];
+  S.inv.w.push({ id, lv: 0, ench: [null, null], bonus: rollBonus(WEAPONS[id].tier) }); const i = S.inv.w.length - 1, W = WEAPONS[id];
   // 持ち替えは自分で（装備画面）。手が空いているときだけ、そこに持たせる
   if (W.t !== 'melee') { if (S.eq.right < 0) S.eq.right = i; else if (S.eq.left < 0) S.eq.left = i; }
   if (!quiet) notify('w:' + id);
@@ -312,6 +329,28 @@ icon = function (name, x, y, a = 1) {
 };
 window.iconTo = (c, name, x, y, s) => glyph(c, name.startsWith('w:') ? name.slice(2) : name, x, y, s);
 
+// ================= 属性の効き方と、ボスの止まりにくさ =================
+// 炎系：炎も氷も効かない。雪系：氷が効かない（炎はよく効く）。電気系：雷が効かない。水もの：炎が効きにくい
+const ELEM_T = {
+  fire: ['wyvern', 'chef', 'cauldron', 'colossus'], snow: ['snowman', 'yeti', 'frostworks'],
+  elec: ['dynamo', 'winch', 'eel', 'washer', 'sentry', 'cagebot'], water: ['tub', 'bubble', 'pump', 'crab'],
+};
+const RESIST = {}; for (const k of ELEM_T.fire) RESIST[k] = { fire: 0, ice: 0 }; for (const k of ELEM_T.snow) RESIST[k] = { ice: 0, fire: 1.5 }; for (const k of ELEM_T.elec) RESIST[k] = { shock: 0 }; for (const k of ELEM_T.water) RESIST[k] = { fire: .5 };
+// ダメージの種類 kind（fire / shock / ice）に対する倍率。0 は無効
+window.elemMul = (n, kind) => { const R = RESIST[n.kind]; return R && R[kind] !== undefined ? R[kind] : 1; };
+// ボス・中ボス・ボスの部品は、凍る・痺れる時間が短く（6面から半分、11面から約3分の1）、止まったあとしばらくは止まらない（6面から7秒、11面から10秒）
+const ccK = () => STAGE >= 11 ? .35 : STAGE >= 6 ? .5 : .75, ccGap = () => STAGE >= 11 ? 10 : STAGE >= 6 ? 7 : 4;
+function ccCheck(n) {
+  const big = isBig(n) || n.bossPart, R = RESIST[n.kind] || {};
+  const fz = n.frozen || 0, pf = n._pfz || 0, st = n.stun || 0, ps = n._pst || 0, ch = n.chill || 0, pc = n._pch || 0;
+  if (fz > pf + .01) { if (R.ice === 0) n.frozen = pf; else if (big) { if (n.ccImm > time) n.frozen = pf; else { const add = (fz - pf) * ccK(); n.frozen = pf + add; n.ccImm = time + add + ccGap(); } } }
+  if (R.ice === 0 && ch > pc + .01) n.chill = pc;
+  // 痺れ：ボスの仕掛けで止まった時（vuln が付く。1面・2面のボスの壁や柱）は、そのまま
+  if (st > ps + .01 && !(n.vuln > 0)) { if (R.shock === 0 && !big) n.stun = ps; else if (big && n.kind !== 'boss') { if (n.ccImm > time) n.stun = ps; else { const add = (st - ps) * ccK(); n.stun = ps + add; n.ccImm = time + add + ccGap(); } } }
+  if (big && (n.conf || 0) > (n._pcf || 0) + .01 && n.ccImm > time) n.conf = n._pcf || 0;
+  n._pfz = n.frozen || 0; n._pst = n.stun || 0; n._pch = n.chill || 0; n._pcf = n.conf || 0;
+}
+
 // ================= 当たったときの属性 =================
 const zaps = [];
 function onHit(n, h, f, dmg) {
@@ -327,10 +366,10 @@ function onHit(n, h, f, dmg) {
   }
   if (n.hp <= 0) return;
   // 炎：燃えて、しばらく続けてダメージを受ける（当てた分だけ燃え残りがたまり、2.5秒ほどかけて燃え尽きる）。床の炎はいままでどおり
-  if (f.fire && n.hp > 0) n.burn = (n.burn || 0) + dmg * .18 * f.fire;
+  if (f.fire && n.hp > 0 && elemMul(n, 'fire') > 0) n.burn = (n.burn || 0) + dmg * .18 * f.fire;
   // 毒：当てるたびに毒がたまり（最大16回ぶん）、たまった量だけ毎秒ダメージ。最後に当ててから6秒で抜ける。ゆっくり効いて、当て続けるほど強い
   if (f.poison && n.hp > 0) { const add = dmg * .05 * f.poison; n.psn = Math.min((n.psn || 0) + add, Math.max(n.psn || 0, add * 16)); n.psnT = 6; }
-  if (f.shock) { // 電撃：ぶれの大きい追加ダメージ（たまに大きく跳ねる）・ときどき痺れ・近くの1体へ飛び移る
+  if (f.shock && elemMul(n, 'shock') > 0) { // 電撃：ぶれの大きい追加ダメージ（たまに大きく跳ねる）・ときどき痺れ・近くの1体へ飛び移る
     const roll = Math.random(), crit = roll > .85, mul = crit ? 1.4 + Math.random() * 1.2 : .05 + Math.random() * .75, add = dmg * mul * .55 * f.shock;
     _damage(n, add, h.x, h.y, 'shock'); popAdd(n, add, crit ? '#ffffff' : '#fff06a'); if (window.onShockHit) onShockHit(n, h, add);
     if (crit) { for (let k = 0; k < 10; k++) sparks(h.x, h.y, k % 2 ? '#ffffff' : '#fff06a', 1); tone(1600, 400, .12, 'square', .03); }
@@ -339,7 +378,7 @@ function onHit(n, h, f, dmg) {
     if (best) { const q = enemyHitbox(best); zaps.push({ x0: h.x, y0: h.y, x1: q.x, y1: q.y, t: 0 }); damage(best, dmg * .2 * f.shock, h.x, h.y, 'shock'); }
     zaps.push({ x0: h.x - 6, y0: h.y - 8, x1: h.x + 6, y1: h.y + 8, t: 0 });
   }
-  if (f.ice && n.hp > 0) { // 氷結：いつも同じだけの追加ダメージ・鈍る・当て続けると凍る（ボスも、ためれば少しだけ凍る）
+  if (f.ice && n.hp > 0 && elemMul(n, 'ice') > 0) { // 氷結：いつも同じだけの追加ダメージ・鈍る・当て続けると凍る（ボスも、ためれば少しだけ凍る）
     const add = dmg * .32 * f.ice; _damage(n, add, h.x, h.y, 'ice'); popAdd(n, add, '#a8e8ff');
     n.chill = Math.max(n.chill || 0, 1.2 + .3 * f.ice); n.frost = (n.frost || 0) + 1;
     const need = Math.max(2, 6 - f.ice) * (isBig(n) ? 4 : 1);
@@ -573,7 +612,8 @@ function leash(n, dt) {
   return false;
 }
 updateEnemy = function (n, dt) {
-  if (n.psn > 0 && n.hp > 0) { n.psnT -= dt; n.psnK = (n.psnK || 0) + dt; if (n.psnK >= .5) { _damage(n, n.psn * n.psnK, n.x, n.y - 10, 'fire'); popAdd(n, n.psn * n.psnK, '#8ae04a'); n.psnK = 0; } if (n.psnT <= 0) n.psn = 0; if (Math.random() < .2) parts.push({ x: n.x + (Math.random() - .5) * 14, y: enemyHitbox(n).y + 6, vx: 0, vy: -14, life: .6, col: Math.random() < .5 ? 'rgba(138,224,74,.8)' : 'rgba(90,180,60,.7)', g: 0 }); }
+  ccCheck(n);
+  if (n.psn > 0 && n.hp > 0) { n.psnT -= dt; n.psnK = (n.psnK || 0) + dt; if (n.psnK >= .5) { _damage(n, n.psn * n.psnK, n.x, n.y - 10, 'poison'); popAdd(n, n.psn * n.psnK, '#8ae04a'); n.psnK = 0; } if (n.psnT <= 0) n.psn = 0; if (Math.random() < .2) parts.push({ x: n.x + (Math.random() - .5) * 14, y: enemyHitbox(n).y + 6, vx: 0, vy: -14, life: .6, col: Math.random() < .5 ? 'rgba(138,224,74,.8)' : 'rgba(90,180,60,.7)', g: 0 }); }
   if (n.burn > 0 && n.hp > 0) { n.burnT = (n.burnT || 0) + dt; if (n.burnT >= .25) { const d = Math.min(n.burn, Math.max(n.burn * n.burnT / 2.5, 1)); n.burn -= d; _damage(n, d, n.x, n.y - 10, 'fire'); n.burnT = 0; if (n.burn < .5) n.burn = 0; } if (Math.random() < .3) parts.push({ x: n.x + (Math.random() - .5) * 16, y: enemyHitbox(n).y + (Math.random() - .5) * 10, vx: 0, vy: -30, life: .35, col: Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 }); }
   if (mode === 'play' && leash(n, dt)) return;
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
@@ -612,14 +652,14 @@ function hinder(m, eff, dur) {
 }
 function chainZap(x0, y0, first, N, dmg, R) {
   const hit = new Set(); let cur = first, px = x0, py = y0;
-  for (let k = 0; k < N && cur; k++) { hit.add(cur); const h = enemyHitbox(cur); damage(cur, dmg, px, py, 'melee'); if (window.onShockHit && k === 0) onShockHit(cur, h, dmg); cur.stun = Math.max(cur.stun || 0, isBig(cur) ? .05 : .25);
+  for (let k = 0; k < N && cur; k++) { hit.add(cur); const h = enemyHitbox(cur); damage(cur, dmg, px, py, 'shock'); if (window.onShockHit && k === 0) onShockHit(cur, h, dmg); cur.stun = Math.max(cur.stun || 0, isBig(cur) ? .05 : .25);
     let lx = px, ly = py; for (let q = 1; q <= 6; q++) { const f = q / 6, nx = px + (h.x - px) * f + (q < 6 ? (Math.random() - .5) * 14 : 0), ny = py + (h.y - py) * f + (q < 6 ? (Math.random() - .5) * 14 : 0); parts.push({ x: nx, y: ny, vx: 0, vy: 0, life: .18, col: q % 2 ? '#fff07a' : '#e8fbff', g: 0 }); lx = nx; ly = ny; }
     px = h.x; py = h.y; let nb = null, bd = R; for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep' || hit.has(m)) continue; const q = enemyHitbox(m), d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; nb = m; } } cur = nb; }
   tone(1800, 600, .15, 'square', .03);
 }
 function iceBurst(x, y, R, dmg) {
   rings.push({ x, y: y + 10, r: R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28; parts.push({ x, y, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, life: .4, col: k % 2 ? '#e8fbff' : '#9fd8ec', g: 0 }); }
-  for (const m of famTargets(x, y, R)) { damage(m, dmg, x, y, 'melee'); m.chill = Math.max(m.chill || 0, 3); m.frost = (m.frost || 0) + 2; if (!isBig(m) && m.frost >= 4) { m.frozen = 1.2; m.frost = 0; } }
+  for (const m of famTargets(x, y, R)) { damage(m, dmg, x, y, 'ice'); m.chill = Math.max(m.chill || 0, 3); m.frost = (m.frost || 0) + 2; if (!isBig(m) && m.frost >= 4) { m.frozen = 1.2; m.frost = 0; } }
   tone(2600, 1400, .25, 'triangle', .04);
 }
 function famHit(n) {
@@ -657,7 +697,7 @@ function famPassive(dt) {
   if (t === 'bat') sonic(girl.x, girl.y - 16, D.pR, D.pPow * P, .2);
   else if (t === 'wyvern') { damage(near, D.pPow * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); }
   else if (t === 'thunderbird') chainZap(bird.x, bird.y, near, 2, D.pPow * P, 90);
-  else if (t === 'icedrake') { damage(near, D.pPow * P, bird.x, bird.y, 'melee'); near.chill = Math.max(near.chill || 0, 1.5); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2.5, vy: (h.y - bird.y) * 2.5, life: .25, col: '#e8fbff', g: 0 }); tone(2400, 1800, .1, 'triangle', .03); }
+  else if (t === 'icedrake') { damage(near, D.pPow * P, bird.x, bird.y, 'ice'); near.chill = Math.max(near.chill || 0, 1.5); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2.5, vy: (h.y - bird.y) * 2.5, life: .25, col: '#e8fbff', g: 0 }); tone(2400, 1800, .1, 'triangle', .03); }
   S.famT = D.pCd / sp;
 }
 const _hurtGirl = hurtGirl;
@@ -892,6 +932,8 @@ drawCraft = function () {
       const f = fx(w), W2 = WEAPONS[w.id], n = Math.min(f.vol, 8) * Math.min(f.fan, 7) * Math.min(f.para, 6) * (W2.pellets || 1);
       digitsC(Math.round(wDmg(w)), x + 112, y + 10, '#ffffff'); if (n > 1) { g.fillStyle = '#9a93b3'; g.fillRect(x + 113 + String(Math.round(wDmg(w))).length * 5, y + 8, 3, 1); g.fillRect(x + 114 + String(Math.round(wDmg(w))).length * 5, y + 7, 1, 3); digitsC(n, x + 119 + String(Math.round(wDmg(w))).length * 5, y + 10, '#ffd27a'); }
       if (W2.cost) { if (f.inf) { g.strokeStyle = '#ffe8a0'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x + 118, y + 27, 4, 3, 0, 0, 7); g.ellipse(x + 126, y + 27, 4, 3, 0, 0, 7); g.stroke(); } else drawCostList(W2.cost, x + 112, y + 20); }
+      // おまけのエンチャント（紫の縁）
+      if (w.bonus) w.bonus.forEach((b, q) => { const bx = x + 112 + q * 12, by = y + 34; g.save(); g.translate(bx, by); g.scale(.62, .62); cardMini(g, b.t, b.lv); g.restore(); g.strokeStyle = '#d080ff'; g.lineWidth = 1; g.strokeRect(bx - .5, by - .5, 11, 11); });
     }
   });
   // ---- 右：持ち物（武器は種類と段階で並べる） ----
@@ -914,6 +956,7 @@ drawCraft = function () {
     cells.push({ x, y, w: IS, h: IS, info: { w }, grid: 0, row, ghost: hidden, act: () => { if (WEAPONS[w.id].t === 'melee') S.eq.melee = i; else equipGun(i); SFX.pick(); } });
     if (hidden) return;
     box(x, y, IS, IS, sel(ci), eq ? 'rgba(255,210,122,.12)' : null); glyph(g, w.id, x, y, IS / 16);
+    if (w.bonus && w.bonus.length) for (let q = 0; q < w.bonus.length; q++) { g.fillStyle = '#d080ff'; g.fillRect(x + 2 + q * 4, y + 2, 3, 3); g.fillStyle = '#ffffff'; g.fillRect(x + 2 + q * 4, y + 2, 1, 1); }
     const mark = S.eq.melee === i ? 'Z' : S.eq.right === i ? 'X' : S.eq.left === i ? 'C' : null; if (mark) { }
     if (mark) { g.fillStyle = '#efe6d2'; g.fillRect(x + IS - 10, y + 1, 9, 9); g.fillStyle = '#2a2230'; g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.fillText(mark, x + IS - 5.5, y + 8.5); g.textAlign = 'start'; }
     if (w.lv) digitsC(w.lv, x + 2, y + 4, '#9fe08a');
@@ -1093,7 +1136,9 @@ function drawInfo(info, x, y, w) {
     });
     if (k2(W)) drawCostList(W.cost, x + w - 40, y + 4);
     // 素で纏う効果（上位の種類）：小さなカードの絵と Lv
-    if (W.innate) { const o = W.innate(W.tier); let ix = x + 42; for (const [t2, lv2] of Object.entries(o)) { g.save(); g.translate(ix, y + 26); g.scale(.75, .75); cardMini(g, t2, lv2); g.restore(); g.strokeStyle = '#ffd27a'; g.lineWidth = 1; g.strokeRect(ix - .5, y + 25.5, 13, 13); ix += 16; } }
+    let ix = x + 42; if (W.innate) { const o = W.innate(W.tier); for (const [t2, lv2] of Object.entries(o)) { g.save(); g.translate(ix, y + 26); g.scale(.75, .75); cardMini(g, t2, lv2); g.restore(); g.strokeStyle = '#ffd27a'; g.lineWidth = 1; g.strokeRect(ix - .5, y + 25.5, 13, 13); ix += 16; } }
+    // おまけのエンチャント（紫の縁）
+    if (it.bonus && it.bonus.length) { ix += 4; for (const b of it.bonus) { g.save(); g.translate(ix, y + 26); g.scale(.75, .75); cardMini(g, b.t, b.lv); g.restore(); g.strokeStyle = '#d080ff'; g.lineWidth = 1; g.strokeRect(ix - .5, y + 25.5, 13, 13); ix += 16; } }
   } else if (info.card) { drawCard(g, info.card, x + 6, y + 2, 1); g.save(); g.translate(x + 40, y + 2); g.scale(2, 2); cardMini(g, info.card.t, info.card.lv); g.restore(); }
   else if (info.dex) { if (window.drawDexInfo) drawDexInfo(info.dex, x, y, w); }
   else if (info.fam) { glyph(g, 'f:' + info.fam, x + 4, y + 2, 2); const L = famLv(info.fam); g.fillStyle = '#9fe08a'; g.fillRect(x + 42, y + 15, 7, 2); g.fillRect(x + 44.5, y + 12.5, 2, 7); digitsC(L, x + 52, y + 18, '#ffe29a'); famStats(info.fam, x + 76, y + 4, w - 80); }
@@ -1103,7 +1148,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v16.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v17.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
