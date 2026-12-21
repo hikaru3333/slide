@@ -1,7 +1,8 @@
 // 夜明けの城 — ステージ14「温室」
 // ガラス張りの大きな温室。床を水路が横切り、カラクリの植物が育っている。
 // 仕掛け：
-//   水やりの栓 … 回すと水が管を走り、水路の岸の芽に届く。つるが伸びて水路の上に橋ができる（16秒で枯れて沈む）
+//   栄養液の栓 … 回すと栄養液が管を走り、水路の岸の苗に届く。豆の木のような太いつるが伸びて水路の上に橋ができる（16秒で枯れて沈む）
+//   栄養液の溜まり … あちこちにこぼれた栄養液から、歩く植物（芽吹き）が湧いてくる
 //   橋が沈むとき上にいると水に落ちる（岸に戻され、少し痛い）。上にいた雑魚は沈む
 //   つる花 … 近づくと開いて種を撃つ。閉じている間は硬い
 // 中ボス：大食いの捕虫花（首を伸ばして噛みつく。外すと頭が床に刺さって動けない＝弱い）
@@ -270,16 +271,30 @@ defineStage(14, {
     POTS14.forEach(([px, py], i) => { if (!(S14.pot[i] > 0) && SK.bossOn && Math.hypot(girl.x - px * TS, girl.y - py * TS - 30) < 56) L.push({ p: [px * TS, py * TS + 30], act: () => potVine14(i) }); });
   },
   objs(objs) {
-    // 橋のつる：太い茎を編んだ橋。枯れる前は茶色くなって揺れる
-    for (const b of BRIDGES14) if (bridgeOn14(b.id)) { const left = S14.bridge[b.id], wilt = left < 3; for (const [x, y] of b.tiles) objs.push({ y: y * TS + 2, d: () => { const X = x * TS, Y = y * TS, sh = wilt ? Math.sin(time * 20 + x) * 1.5 : 0; g.fillStyle = wilt ? '#6a6a2a' : '#3a7a2a'; g.fillRect(X + sh, Y + 3, TS, TS - 6);
-      g.strokeStyle = wilt ? '#8a7a3a' : '#5aaa3a'; g.lineWidth = 3; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(X + sh, Y + 7 + k * 8); g.quadraticCurveTo(X + 16 + sh, Y + 3 + k * 8 + Math.sin(x + k) * 3, X + TS + sh, Y + 7 + k * 8); g.stroke(); }
-      g.fillStyle = wilt ? '#9a8a3a' : '#7ad05a'; for (let k = 0; k < 2; k++) { g.beginPath(); g.ellipse(X + 8 + k * 16 + sh, Y + 6 + ((x + y + k) % 3) * 8, 4, 2, k + x, 0, 7); g.fill(); } } }); }
-    // 水やりの栓：赤い輪のハンドルと、水の管
+    // 豆の木の橋：岸の苗から太い茎がねじれながら伸び、大きな葉とまきひげが水路を覆う。枯れる前は茶色くなって揺れる
+    for (const b of BRIDGES14) { const xs = b.tiles.map(t => t[0]), ys = b.tiles.map(t => t[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), horiz = (x1 - x0) >= (y1 - y0);
+      const on = bridgeOn14(b.id), grow = on ? Math.min(1, (16 - S14.bridge[b.id]) / .7) : 0, left = S14.bridge[b.id] || 0, wilt = on && left < 3;
+      // 苗：橋の両岸に一本ずつ（いつも見える。栄養液を待っている）
+      const ends = horiz ? [[x0 - 1, (y0 + y1) / 2], [x1 + 1, (y0 + y1) / 2]] : [[(x0 + x1) / 2, y0 - 1], [(x0 + x1) / 2, y1 + 1]];
+      for (const [ex, ey] of ends) objs.push({ y: TC(ey) + 12, d: () => { const X = TC(ex), Y = TC(ey) + 8; g.fillStyle = '#5a3a24'; g.beginPath(); g.ellipse(X, Y + 2, 9, 4, 0, 0, 7); g.fill(); const h = on ? 18 : 10 + Math.sin(time * 2 + ex) * 1;
+        g.strokeStyle = '#4a9a3a'; g.lineWidth = on ? 6 : 2.5; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X - 4, Y - h / 2, X, Y - h); g.stroke(); g.fillStyle = '#7ad05a'; g.beginPath(); g.ellipse(X - 5, Y - h + 2, 5, 2.5, -.6, 0, 7); g.ellipse(X + 5, Y - h, 5, 2.5, .6, 0, 7); g.fill(); } });
+      if (!on) continue;
+      objs.push({ y: TC(y1) + 14, d: () => { const sh = wilt ? Math.sin(time * 20) * 1.5 : 0, A = horiz ? [TC(x0) - 16, TC((y0 + y1) / 2) + 4] : [TC((x0 + x1) / 2), TC(y0) - 16], B = horiz ? [TC(x1) + 16, A[1]] : [A[0], TC(y1) + 16], L = Math.hypot(B[0] - A[0], B[1] - A[1]) * grow, ux = (B[0] - A[0]) / Math.hypot(B[0] - A[0], B[1] - A[1]), uy = (B[1] - A[1]) / Math.hypot(B[0] - A[0], B[1] - A[1]), px = -uy, py = ux;
+        const col = wilt ? ['#6a6a2a', '#8a7a3a', '#9a8a3a'] : ['#2e6a24', '#4a9a3a', '#7ad05a'];
+        // 二本の茎がねじれあう
+        for (let s2 = 0; s2 < 2; s2++) { g.strokeStyle = col[s2]; g.lineWidth = 9 - s2 * 3; g.beginPath(); for (let t = 0; t <= L; t += 4) { const w = Math.sin(t / 14 + s2 * Math.PI) * 7, x = A[0] + ux * t + px * w + sh, y = A[1] + uy * t + py * w * .6; t ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+        // 葉の足場：大きなハート形の葉が橋の幅いっぱいに
+        for (let t = 10; t < L; t += 18) { const x = A[0] + ux * t + sh, y = A[1] + uy * t, s3 = (t / 18 | 0) % 2 ? 1 : -1; g.fillStyle = col[1]; g.beginPath(); g.ellipse(x + px * 12 * s3, y + py * 8 * s3, 13, 7, Math.atan2(uy, ux) + .5 * s3, 0, 7); g.fill(); g.fillStyle = col[2]; g.beginPath(); g.ellipse(x + px * 12 * s3 - 2, y + py * 8 * s3 - 2, 7, 3, Math.atan2(uy, ux) + .5 * s3, 0, 7); g.fill();
+          g.strokeStyle = col[0]; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + px * 18 * s3, y + py * 12 * s3); g.stroke(); }
+        // まきひげ
+        for (let t = 20; t < L; t += 30) { const x = A[0] + ux * t, y = A[1] + uy * t - 6; g.strokeStyle = col[2]; g.lineWidth = 1.5; g.beginPath(); for (let a = 0; a < 9; a += .5) g.lineTo(x + Math.cos(a + time) * (a * .9), y - 4 + Math.sin(a + time) * (a * .9) - a); g.stroke(); }
+        if (grow < 1) for (let k = 0; k < 2; k++) parts.push({ x: A[0] + ux * L, y: A[1] + uy * L, vx: (Math.random() - .5) * 40, vy: -40, life: .4, col: '#9fe06a', g: 60 }); } }); }
+    // 栄養液の栓：赤い輪のハンドルと、栄養液の管
     for (const b of BRIDGES14) for (const [vx, vy] of b.valves) { const X = TC(vx), Y = vy * TS, used = S14.valve[b.id] > 0 || bridgeOn14(b.id); objs.push({ y: Y + TS, d: () => { g.fillStyle = '#5a6a6a'; g.fillRect(X - 4, Y + 6, 8, TS - 6); g.fillStyle = '#7a8a8a'; g.fillRect(X - 6, Y + 4, 12, 4);
       g.save(); g.translate(X, Y + 2); g.rotate(used ? time * 8 : 0); g.strokeStyle = '#c83a2a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-7, 0); g.lineTo(7, 0); g.moveTo(0, -7); g.lineTo(0, 7); g.stroke(); g.restore();
-      if (bridgeOn14(b.id)) { g.fillStyle = '#9fe8ff'; g.fillRect(X - 1, Y + 10 + (time * 40 % 14), 2, 3); } } }); }
+      if (bridgeOn14(b.id)) { g.fillStyle = '#9fe06a'; g.fillRect(X - 1, Y + 10 + (time * 40 % 14), 2, 3); } } }); }
     // 管を走る水
-    for (const s of S14.spray) if (!s.vine) objs.push({ y: 1e5, d: () => { const k = Math.min(1, s.t / .6); g.strokeStyle = 'rgba(160,230,255,.8)'; g.lineWidth = 3; g.setLineDash([4, 4]); g.lineDashOffset = -time * 60; g.beginPath(); g.moveTo(s.x0, s.y0); g.lineTo(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k); g.stroke(); g.setLineDash([]); } });
+    for (const s of S14.spray) if (!s.vine) objs.push({ y: 1e5, d: () => { const k = Math.min(1, s.t / .6); g.strokeStyle = 'rgba(150,230,90,.85)'; g.lineWidth = 3; g.setLineDash([4, 4]); g.lineDashOffset = -time * 60; g.beginPath(); g.moveTo(s.x0, s.y0); g.lineTo(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k); g.stroke(); g.setLineDash([]); } });
     // とげの茂み
     for (const th of S14.thorns) objs.push({ y: th.y, d: () => { const gr = Math.min(1, th.t / .4); g.fillStyle = '#3a4a1a'; g.beginPath(); g.ellipse(th.x, th.y - 6 * gr, 15 * gr, 9 * gr, 0, 0, 7); g.fill(); g.strokeStyle = '#8a7a3a'; g.lineWidth = 1.5; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; g.beginPath(); g.moveTo(th.x + Math.cos(a) * 8 * gr, th.y - 6 * gr + Math.sin(a) * 5 * gr); g.lineTo(th.x + Math.cos(a) * 17 * gr, th.y - 6 * gr + Math.sin(a) * 11 * gr); g.stroke(); } g.fillStyle = '#c83a4a'; g.fillRect(th.x - 2, th.y - 10 * gr, 3, 3); } });
     // 植木鉢の栓（ボス戦）と、伸びる巨大なつる

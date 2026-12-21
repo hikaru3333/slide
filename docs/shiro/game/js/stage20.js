@@ -198,3 +198,72 @@ defineStage(20, {
   lights(L) { for (const w of S20.wb) if (w.asm) L.push({ x: TC(w.x), y: TC(w.y), r: 60 }); },
   glow(G) { for (const w of S20.wb) if (w.asm) G.push({ x: TC(w.x), y: TC(w.y) - 10, r: 24, c: 'rgba(255,154,77,.25)' }); },
 });
+
+// =============== 20面：部屋が3段階で変わる ===============
+// 段階1：作業台が組み立てる（いまのまま）
+// 段階2（体力6割を切る）：作業台は床に沈み、床の大きな円が回り出す。円の上の者は横へ流される。配線から火花が噴く
+// 段階3（体力3割を切る・巨大化）：赤い灯。「王の体」の設計図が燃え、天井が崩れて瓦礫が降る。穴から月の光が差す
+(function () {
+  const D = STAGE_D[20], CX = 32 * TS, CY = 15 * TS, RX = 8 * TS, RY = 6 * TS;
+  const CABLES20 = [[10, 4], [54, 4], [8, 15], [56, 15], [10, 26], [54, 26], [20, 26], [44, 26]];
+  const HOLES20 = [[20, 8], [44, 9], [30, 22], [14, 18], [50, 20]];
+  const boss20 = () => enemies.find(e => e.kind === 'tinkerer' && e.hp > 0);
+  const phase20 = () => { const n = boss20(); if (!n || !SK.bossOn) return 1; return n.giant || n.st === 'transform' ? 3 : n.hp > n.maxHp * .6 ? 1 : 2; };
+  window.phase20 = phase20;
+  const inRing = (x, y) => ((x - CX) / RX) ** 2 + ((y - CY) / RY) ** 2 < 1;
+  const oS = D.onStart, oR = D.onRespawn, oU = D.update, oO = D.objs, oL = D.lights, oUn = D.under;
+  D.onStart = function () { oS && oS.apply(this, arguments); S20.ph = 1; S20.rot = 0; S20.spk = 3; S20.deb = 4; S20.sink = 0; S20.burn = 0; S20.hole = 0; };
+  D.onRespawn = function () { oR && oR.apply(this, arguments); S20.ph = 1; S20.rot = 0; S20.sink = 0; S20.burn = 0; S20.hole = 0; };
+  D.update = function (dt) {
+    const p = phase20();
+    if (p !== S20.ph) { S20.ph = p; shake = 12; SFX.boom(); if (p === 2) { tone(120, 60, 1.4, 'sawtooth', .06); } if (p === 3) { tone(70, 30, 2.4, 'sawtooth', .08); } }
+    if (p >= 2) { for (const w of S20.wb) w.asm = 0; S20.sink = Math.min(1, S20.sink + dt / 1.5); }
+    oU && oU.apply(this, arguments);
+    if (p >= 2) for (const w of S20.wb) w.asm = 0;
+    if (mode !== 'play') return;
+    // 段階2から：回る床
+    if (p >= 2) { const sp = p === 2 ? .55 : .35; S20.rot += dt * sp;
+      const spin = (e, r) => { if (!inRing(e.x, e.y)) return; const a = Math.atan2((e.y - CY) / RY, (e.x - CX) / RX), v = sp * 1.2 * 80; move(e, -Math.sin(a) * v * dt * (RX / TS) / 6, Math.cos(a) * v * dt * (RY / TS) / 6, r); };
+      spin(girl, 6); for (const n of enemies) if (n.hp > 0 && !n.h && n.kind !== 'tinkerer' && !isBig(n)) spin(n, 8);
+      // 配線の火花：壁際の配線から、少女の近くへ
+      S20.spk -= dt; if (S20.spk <= 0) { S20.spk = p === 2 ? 2.6 : 3.4; const pts = []; for (let k = 0; k < (p === 2 ? 3 : 2); k++) pts.push([girl.x + (Math.random() - .5) * 220, girl.y + (Math.random() - .5) * 160]); pts.push([girl.x, girl.y]); eruptAt(pts, 30, 1.1, 2, '#fff06a'); tone(1800, 600, .3, 'square', .03); } }
+    // 段階3：燃える設計図・崩れる天井
+    if (p === 3) { S20.burn = Math.min(1, S20.burn + dt / 4); S20.hole = Math.min(1, S20.hole + dt / 3);
+      S20.deb -= dt; if (S20.deb <= 0) { S20.deb = 1.7; const pts = [[girl.x + (Math.random() - .5) * 60, girl.y + (Math.random() - .5) * 40]]; for (let k = 0; k < 2; k++) { const [hx, hy] = HOLES20[Math.random() * HOLES20.length | 0]; pts.push([TC(hx) + (Math.random() - .5) * 90, TC(hy) + (Math.random() - .5) * 70]); }
+        eruptAt(pts, 34, 1.3, 2, '#8a8a96'); for (const [x, y] of pts) pend.push({ t: 1.3, fn: () => { for (let k = 0; k < 8; k++) parts.push({ x, y: y - 10, vx: (Math.random() - .5) * 160, vy: -Math.random() * 120, life: .7, col: k % 2 ? '#6a6a76' : '#4a4a56', g: 400 }); for (const n of enemies) if (n.hp > 0 && n.kind !== 'tinkerer' && Math.hypot(n.x - x, n.y - y) < 40) damage(n, n.maxHp * .3, n.x, n.y - 20, 'heavy'); } }); } }
+  };
+  D.under = function (ox, oy) {
+    const p = S20.ph || 1;
+    if (p >= 2) { // 回る床：外の輪を描き直し、歯の印が回る
+      g.save(); g.fillStyle = p === 3 ? 'rgba(120,30,20,.10)' : 'rgba(200,160,80,.07)'; g.beginPath(); g.ellipse(CX, CY, RX, RY, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(230,180,90,.45)'; g.lineWidth = 3; g.beginPath(); g.ellipse(CX, CY, RX, RY, 0, 0, 7); g.stroke();
+      for (let k = 0; k < 24; k++) { const a = k / 24 * 6.28 + S20.rot; g.fillStyle = 'rgba(230,180,90,.5)'; g.fillRect(CX + Math.cos(a) * (RX - 10) - 3, CY + Math.sin(a) * (RY - 8) - 3, 6, 6); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + S20.rot; g.strokeStyle = 'rgba(230,180,90,.3)'; g.lineWidth = 2; g.beginPath(); g.moveTo(CX + Math.cos(a) * RX * .3, CY + Math.sin(a) * RY * .3); g.lineTo(CX + Math.cos(a + .3) * RX * .9, CY + Math.sin(a + .3) * RY * .9); g.stroke(); }
+      // 流れの向き（矢印）
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28 + S20.rot * .5, x = CX + Math.cos(a) * RX * .7, y = CY + Math.sin(a) * RY * .7, t = a + 1.57; g.fillStyle = 'rgba(255,220,140,.35)'; g.beginPath(); g.moveTo(x + Math.cos(t) * 10, y + Math.sin(t) * 10 * .75); g.lineTo(x + Math.cos(t + 2.4) * 7, y + Math.sin(t + 2.4) * 7 * .75); g.lineTo(x + Math.cos(t - 2.4) * 7, y + Math.sin(t - 2.4) * 7 * .75); g.fill(); }
+      g.restore();
+      // 配線：壁際から円へ走る太い線
+      g.strokeStyle = 'rgba(40,40,50,.8)'; g.lineWidth = 5; for (const [x, y] of CABLES20) { g.beginPath(); g.moveTo(TC(x), TC(y)); g.quadraticCurveTo((TC(x) + CX) / 2, TC(y), CX + (TC(x) - CX) * .82, CY + (TC(y) - CY) * .82); g.stroke(); if (Math.random() < .05) sparks(TC(x), TC(y), '#fff06a', 1); }
+    } else oUn && oUn.apply(this, arguments);
+    // 設計図「王の体」：北の壁際の床に広げてある。段階3で燃えて灰になる
+    const bx = 32 * TS - 70, by = 4 * TS, bw = 140, bh = 70, b = S20.burn || 0;
+    if (b < 1) { g.fillStyle = '#2a4a7a'; g.fillRect(bx, by, bw, bh * (1 - b * 0)); g.strokeStyle = 'rgba(200,220,255,.6)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(bx + 70, by + 16, 8, 0, 7); g.rect(bx + 58, by + 25, 24, 24); g.moveTo(bx + 58, by + 28); g.lineTo(bx + 40, by + 44); g.moveTo(bx + 82, by + 28); g.lineTo(bx + 100, by + 44); g.moveTo(bx + 64, by + 49); g.lineTo(bx + 60, by + 66); g.moveTo(bx + 76, by + 49); g.lineTo(bx + 80, by + 66); g.stroke();
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(bx + 8, by + 10 + k * 12); g.lineTo(bx + 30, by + 10 + k * 12); g.moveTo(bx + 110, by + 10 + k * 12); g.lineTo(bx + 132, by + 10 + k * 12); g.stroke(); }
+      if (b > 0) { const fw = bw * b; g.fillStyle = '#1a1414'; g.fillRect(bx, by, fw, bh); g.fillStyle = 'rgba(255,140,40,.8)'; for (let k = 0; k < 8; k++) g.fillRect(bx + fw - 3 + Math.sin(time * 20 + k) * 3, by + k * 9, 5, 8); if (Math.random() < .6) parts.push({ x: bx + fw, y: by + Math.random() * bh, vx: (Math.random() - .5) * 20, vy: -60, life: .8, col: Math.random() < .5 ? '#ff9a4d' : '#ffd36a', g: -30 }); } }
+    else { g.fillStyle = 'rgba(30,24,24,.8)'; g.fillRect(bx, by + bh - 12, bw, 12); }
+    // 天井の穴から差す月の光（段階3）
+    if (S20.hole > 0) for (const [hx, hy] of HOLES20) { const X = TC(hx), Y = TC(hy), r = 40 * S20.hole; g.fillStyle = `rgba(160,190,255,${.18 * S20.hole})`; g.beginPath(); g.ellipse(X, Y, r * 1.4, r, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(80,80,90,.8)'; for (let k = 0; k < 5; k++) g.fillRect(X - 30 + k * 13 + (k * 7 % 5), Y + 18 - (k % 2) * 30, 8, 6); }
+  };
+  D.objs = function (objs) {
+    if ((S20.sink || 0) > 0) { const s = S20.sink; const old = S20.wb; S20.wb = []; oO && oO.apply(this, arguments); S20.wb = old;
+      for (const w of old) if (s < 1) objs.push({ y: (w.y + 1) * TS, d: () => { const X = w.x * TS, Y = w.y * TS + s * 20; g.save(); g.beginPath(); g.rect(X - 10, Y - 40, TS + 20, 58 - s * 20); g.clip(); g.fillStyle = '#5a3a24'; g.fillRect(X - 8, Y + 4, TS + 16, 14); g.fillStyle = '#3a2a1a'; g.fillRect(X - 6, Y + 18, 4, 12); g.fillRect(X + TS + 2, Y + 18, 4, 12); g.restore(); } });
+      else objs.push({ y: (w.y + 1) * TS, d: () => { g.fillStyle = '#2a2a30'; g.fillRect(w.x * TS - 8, w.y * TS + 14, TS + 16, 6); } }); }
+    else oO && oO.apply(this, arguments);
+    // 赤い警告灯（段階3は画面全体を赤く脈打たせる）
+    if (S20.ph === 3) objs.push({ y: 1e5 - 1, d: () => { const a = .08 + .06 * Math.sin(time * 4); g.fillStyle = `rgba(200,30,20,${a})`; g.fillRect(cam.x - 50, cam.y - 50, VW + 100, VH + 100);
+      // 穴から覗く星空（天井のかけら越しに）
+      for (const [hx, hy] of HOLES20) { const X = TC(hx), Y = TC(hy) - 130; g.fillStyle = `rgba(10,14,34,${.9 * S20.hole})`; g.beginPath(); g.ellipse(X, Y, 34 * S20.hole, 14 * S20.hole, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; for (let k = 0; k < 6; k++) if ((k + (time * 2 | 0)) % 3) g.fillRect(X - 26 + k * 9 * S20.hole, Y - 6 + (k * 5) % 10, 2, 2); } } });
+  };
+  D.lights = function (L) { oL && oL.apply(this, arguments); if (S20.ph >= 2) for (const [x, y] of CABLES20) L.push({ x: TC(x), y: TC(y), r: 30 }); if (S20.hole > 0) for (const [x, y] of HOLES20) L.push({ x: TC(x), y: TC(y), r: 90 * S20.hole }); if (S20.burn > 0 && S20.burn < 1) L.push({ x: 32 * TS, y: 5 * TS, r: 110 }); };
+})();

@@ -68,6 +68,15 @@ function rotMirror16(x, y) { const k = x + ',' + y, cur = S16.mir[k]; S16.mir[k]
 function beamPoly16(B) { const P = [[TC(B.sx), TC(B.sy) - 18]]; for (const [x, y, k] of B.pts) if (k) P.push([TC(x), TC(y) - 18]); const L = B.pts[B.pts.length - 1]; if (L && !L[2]) P.push([TC(L[0]) - 0, TC(L[1]) - 18]); return P; }
 const segHit16 = (P, px, py, r) => { for (let i = 0; i < P.length - 1; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L2)); if (Math.hypot(ax + vx * t - px, ay + vy * t - py) < r) return true; } return false; };
 
+// 次に魔女が出る場所へ光の帯を届けるには、ボス部屋の鏡をどの向きにすればよいか（いちばん少ない手数の組み合わせ）
+function hint16(k) {
+  const keys = Object.keys(S16.mir).filter(q => { const [x, y] = q.split(',').map(Number); return inRect(TC(x), TC(y), ARENA16); }), save = keys.map(q => S16.mir[q]), [sx, sy] = SPOTS16[k];
+  let best = null; const ST = ['/', '\\', '-'];
+  for (let c = 0; c < Math.pow(3, keys.length); c++) { let v = c, ch = 0; keys.forEach((q, i) => { S16.mir[q] = ST[v % 3]; v = v / 3 | 0; if (S16.mir[q] !== save[i]) ch++; });
+    if (segHit16(beamPoly16(traceBeam16(EMIT16[1])), TC(sx), TC(sy) - 40, 40) && (!best || ch < best.ch)) best = { ch, set: keys.map(q => [q, S16.mir[q]]) }; }
+  keys.forEach((q, i) => { S16.mir[q] = save[i]; }); return best ? best.set : [];
+}
+
 // ================= 雑魚：映し身 =================
 // 少女の鏡写し。軸（現れた所）をはさんで、少女と反対側へ動く。同じ高さに並ぶと撃ってくる。光に当たると消える
 window.makeMirrorling = (x, y) => mk('mirrorling', x, y, 40, { ax: x, fl: 0 });
@@ -159,17 +168,17 @@ FOES.mirrorwitch = {
     if (n.st === 'wake') { if (n.t > 1.6) { n.st = 'idle'; n.cd = .6; } return; }
     const p = n.hp > n.maxHp * .6 ? 1 : n.hp > n.maxHp * .3 ? 2 : 3; n.face = dx >= 0 ? 1 : -1;
     // 光の帯に当たると、まぶしさで落ちる（同じことは6秒に一度まで）
-    if (n.st !== 'dazzle' && n.st !== 'gone' && n.dzCd <= 0 && S16.abeam.length && segHit16(S16.abeam, n.x, n.y - 46, 26)) { n.st = 'dazzle'; n.t = 0; n.dzCd = 9; _damage(n, n.maxHp * .03, n.x, n.y - 46, 'heavy'); SFX.slam(); shake = 6; for (let k = 0; k < 20; k++) sparks(n.x, n.y - 46, '#fff8c0', 1); }
+    if (n.st !== 'dazzle' && n.st !== 'gone' && n.dzCd <= 0 && S16.abeam.length && segHit16(S16.abeam, n.x, n.y - 46, 40)) { n.st = 'dazzle'; n.t = 0; n.dzCd = 6; _damage(n, n.maxHp * .03, n.x, n.y - 46, 'heavy'); SFX.slam(); shake = 6; for (let k = 0; k < 20; k++) sparks(n.x, n.y - 46, '#fff8c0', 1); }
     if (n.st === 'dazzle') { if (n.t > 3.2) { n.st = 'fadeout'; n.t = 0; } return; }
     if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; n.combo++; const r = Math.random();
         n.st = n.combo % 3 === 0 ? 'fadeout' : r < .3 ? 'shards' : r < .55 ? 'beams' : r < .8 ? 'ring' : p >= 2 ? 'kaleido' : 'shards'; } }
     // 消えて、次の場所へ（次に出る場所は、少し前からきらめく）
-    else if (n.st === 'fadeout') { if (n.t > .5) { n.st = 'gone'; n.t = 0; let k = n.spot; while (k === n.spot) k = Math.random() * SPOTS16.length | 0; n.next = k; } }
-    else if (n.st === 'gone') { if (n.t > (p >= 3 ? 1.1 : 1.5)) { n.spot = n.next; n.next = -1; n.x = TC(SPOTS16[n.spot][0]); n.y = TC(SPOTS16[n.spot][1]) + 6; n.st = 'idle'; n.cd = .4; tone(800, 1600, .2, 'sine', .04); } }
+    else if (n.st === 'fadeout') { if (n.t > .5) { n.st = 'gone'; n.t = 0; let k = n.spot; while (k === n.spot) k = Math.random() * SPOTS16.length | 0; n.next = k; n.hint = hint16(k); } }
+    else if (n.st === 'gone') { if (n.t > (p >= 3 ? 1.8 : p >= 2 ? 2.2 : 2.6)) { n.spot = n.next; n.next = -1; n.x = TC(SPOTS16[n.spot][0]); n.y = TC(SPOTS16[n.spot][1]) + 6; n.st = 'idle'; n.cd = .4; tone(800, 1600, .2, 'sine', .04); } }
     // 鏡のかけら：扇に
     else if (n.st === 'shards') { const N = 7 + p * 2; if (n.t > .5 && n.did < 1 + (p >= 2)) { const k2 = n.did++; n.t = .2; const a = Math.atan2(girl.y - 16 - (n.y - 46), girl.x - n.x); for (let k = 0; k < N; k++) { const o = (k - (N - 1) / 2) * .13 + k2 * .065; fshot(n.x, n.y - 46, Math.cos(a + o) * 170, Math.sin(a + o) * 170, { col: '#e8f4ff', r: 4 }); } tone(1500, 1000, .15, 'triangle', .04); } if (n.did >= 1 + (p >= 2) && n.t > .7) { n.st = 'idle'; n.cd = .7; } }
     // 姿見から姿見へ走る光の線
-    else if (n.st === 'beams') { if (!n.did) { n.did = 1; const M = [[47, 3], [61, 3], [47, 19], [61, 19]].map(([x, y]) => [TC(x), TC(y)]); for (let k = 0; k < 2 + p; k++) { const [ax, ay] = M[Math.random() * 4 | 0], a = Math.atan2(girl.y - ay, girl.x - ax); lineShot(ax, ay, a + (k ? (Math.random() - .5) * .4 : 0), 600, .8 + k * .2, 1); } } if (n.t > 1.6) { n.st = 'idle'; n.cd = .6; } }
+    else if (n.st === 'beams') { if (!n.did) { n.did = 1; const A0 = ARENA16[0], M = [[A0 + 3, 3], [A0 + 17, 3], [A0 + 3, 19], [A0 + 17, 19]].map(([x, y]) => [TC(x), TC(y)]); for (let k = 0; k < 2 + p; k++) { const [ax, ay] = M[Math.random() * 4 | 0], a = Math.atan2(girl.y - ay, girl.x - ax); lineShot(ax, ay, a + (k ? (Math.random() - .5) * .4 : 0), 600, .8 + k * .2, 1); } } if (n.t > 1.6) { n.st = 'idle'; n.cd = .6; } }
     else if (n.st === 'ring') { if (n.t > .5 && !n.did) { n.did = 1; for (let k = 0; k < p; k++) later(k * .45, () => shockwave(n.x, n.y, 320, 150, 1)); } if (n.t > 1.4) { n.st = 'idle'; n.cd = .6; } }
     // 万華鏡（第2段階から）：うずまき
     else if (n.st === 'kaleido') { n.sp = (n.sp || 0) + dt; if (n.t > .4 && n.sp > .09) { n.sp = 0; for (let q = 0; q < 4; q++) { const a = n.t * 1.8 * (q % 2 ? -1 : 1) + q * 1.571; fshot(n.x, n.y - 46, Math.cos(a) * 130, Math.sin(a) * 130, { col: ['#ff9ad8', '#9fd8ff', '#fff06a', '#9fe08a'][q], r: 4 }); } } if (n.t > 3) { n.st = 'idle'; n.cd = .6; } }
@@ -221,8 +230,9 @@ defineStage(16, {
       if (mode === 'play' && S16.hurtT <= 0 && segHit16(P, girl.x, girl.y - 16, 10)) { hurtGirl(1, girl.x, girl.y - 30); S16.hurtT = 1; }
       for (const n of enemies) if (n.hp > 0 && n.st !== 'sleep' && !isBig(n) && segHit16(P, n.x, n.y - 16, 12) && !(n.envHit > time)) { n.envHit = time + .3; damage(n, n.maxHp * (n.kind === 'mirrorling' ? .6 : .12), n.x, n.y - 16, 'fire'); } }
     // 鏡は弾を跳ね返す（少女の弾も、敵の弾も）
-    const bounce = b => { const tx = (b.x + b.vx * dt) / TS | 0, ty = (b.y + b.vy * dt + 14) / TS | 0; if (at(tx, ty) !== '^') return; const m = mirAt16(tx, ty); if (m === '-') return; if (b.mirT === tx + ',' + ty) return; b.mirT = tx + ',' + ty; const vx = b.vx, vy = b.vy; if (m === '/') { b.vx = -vy; b.vy = -vx; } else { b.vx = vy; b.vy = vx; } b.x = TC(tx); b.y = TC(ty) - 14; if (b.hits) b.hits.clear(); sparks(b.x, b.y, '#e8f4ff', 2); };
-    for (const b of bolts) if (b.kind !== 'jet') bounce(b); for (const s of fshots) bounce(s);
+    const bounce = (b, mine) => { const tx = (b.x + b.vx * dt) / TS | 0, ty = (b.y + b.vy * dt + 14) / TS | 0; if (at(tx, ty) !== '^') return;
+      if (mine && inRect(TC(tx), TC(ty), ARENA16)) { if ((S16.rotT[tx + ',' + ty] || 0) < time - .25) rotMirror16(tx, ty); b.life = 0; return; } /* ボス部屋の鏡は、少女の弾で回せる */ const m = mirAt16(tx, ty); if (m === '-') return; if (b.mirT === tx + ',' + ty) return; b.mirT = tx + ',' + ty; const vx = b.vx, vy = b.vy; if (m === '/') { b.vx = -vy; b.vy = -vx; } else { b.vx = vy; b.vy = vx; } b.x = TC(tx); b.y = TC(ty) - 14; if (b.hits) b.hits.clear(); sparks(b.x, b.y, '#e8f4ff', 2); };
+    for (const b of bolts) if (b.kind !== 'jet') bounce(b, true); for (const s of fshots) bounce(s, false);
     if (mode !== 'play') return;
     for (const k in S16.mir) { const [x, y] = k.split(',').map(Number); if ((S16.rotT[k] || 0) > time - .4) continue; if ((girl.atk > .03 && Math.hypot(girl.x - TC(x), girl.y - 16 - TC(y)) < 44) || bolts.some(b => b.kind === 'jet' && Math.hypot(b.x - TC(x), b.y + 14 - TC(y)) < 14)) rotMirror16(x, y); }
   },
@@ -237,6 +247,8 @@ defineStage(16, {
     // 回る鏡：台と、向きのある鏡の板
     for (const k in S16.mir) { const [x, y] = k.split(',').map(Number), m = S16.mir[k]; objs.push({ y: (y + 1) * TS - 2, d: () => { const X = TC(x), Y = TC(y); g.fillStyle = '#3a3a4a'; g.fillRect(X - 8, Y + 4, 16, 10); g.fillStyle = '#5a5a6a'; g.fillRect(X - 2, Y - 14, 4, 18);
       const spin = (S16.rotT[k] || 0) > time - .2 ? (time - S16.rotT[k]) * 8 : 0; g.save(); g.translate(X, Y - 18); g.rotate((m === '/' ? -Math.PI / 4 : m === '\\' ? Math.PI / 4 : Math.PI / 2) - spin); g.fillStyle = '#c8a050'; g.fillRect(-15, -4, 30, 8); g.fillStyle = m === '-' ? '#5a6a8a' : '#d8e8ff'; g.fillRect(-13, -2, 26, 4); g.fillStyle = '#ffffff'; g.fillRect(-9, -2, 6, 1); g.restore(); } }); }
+    // ヒント：魔女が次に出る場所へ光を届けるための鏡の向き（金色の影）
+    const W = enemies.find(e => e.kind === 'mirrorwitch' && e.hp > 0 && e.next >= 0); if (W && W.hint) for (const [q, m] of W.hint) { if (S16.mir[q] === m) continue; const [x, y] = q.split(',').map(Number); objs.push({ y: 1e5 - 1, d: () => { const X = TC(x), Y = TC(y) - 18; g.save(); g.translate(X, Y); g.rotate(m === '/' ? -Math.PI / 4 : m === '\\' ? Math.PI / 4 : Math.PI / 2); g.strokeStyle = `rgba(255,210,122,${.5 + .4 * Math.sin(time * 10)})`; g.lineWidth = 2; g.strokeRect(-16, -5, 32, 10); g.restore(); } }); }
     // 大きな姿見
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === '{') objs.push({ y: (y + 1) * TS, d: () => { const X = x * TS, Y = y * TS; g.fillStyle = '#8a6a2a'; g.fillRect(X + 2, Y - 34, TS - 4, TS + 30); g.fillStyle = '#7a8aaa'; g.fillRect(X + 5, Y - 31, TS - 10, TS + 22); g.fillStyle = `rgba(220,235,255,${.3 + .15 * Math.sin(time + x)})`; g.fillRect(X + 8, Y - 28, 4, TS + 12); g.fillRect(X + 14, Y - 28, 2, TS + 4); g.fillStyle = '#c8a050'; g.fillRect(X + 12, Y - 38, 8, 5); } });
     // 光の帯（いちばん上に描く）

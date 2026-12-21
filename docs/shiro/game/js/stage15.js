@@ -1,7 +1,7 @@
 // 夜明けの城 — ステージ15「宝物庫」
 // 王の宝が眠る地下の金庫。金の床、宝の山、そして盗人よけの罠だらけ。
 // 仕掛け：
-//   崩れる床（ひびの入った金の床）… 上に1秒近くいると崩れて穴になる（しばらくで元に戻る）。落ちると痛く、手前へ戻される
+//   崩れる床（ひびの入った金の床）… 上に1秒近くいると崩れて穴になる（しばらくで元に戻る）。落ちると即死（雑魚も）
 //   落とし穴の広間 … 底の見えない穴の上に、崩れる床の細い道が一本。立ち止まらずに渡る
 //   宝箱もどき … 本物の宝箱にまじって置かれている。近づくと口を開けて跳びかかる
 // 中ボス：金のゴーレム（重い叩きつけ。腕を飛ばすと、戻るまで片腕＝弱い）
@@ -57,9 +57,10 @@ function collapse15(x, y) {
   for (let k = 0; k < 8; k++) parts.push({ x: TC(x) + (Math.random() - .5) * 24, y: TC(y), vx: (Math.random() - .5) * 30, vy: 20 + Math.random() * 40, life: .7, col: k % 2 ? '#9a7a32' : '#5a4a2a', g: 200 }); noise(.3, .04, 300);
   const on = e => (e.x / TS | 0) === x && ((e.y - 4) / TS | 0) === y;
   if (mode === 'play' && on(girl)) fall15();
-  for (const n of enemies) if (n.hp > 0 && on(n)) { if (n.kind === 'vaultlord') sink15(n); else if (!isBig(n)) _damage(n, n.maxHp * 2, n.x, n.y, 'heavy'); }
+  for (const n of enemies) if (n.hp > 0 && on(n)) { if (n.kind === 'vaultlord') sink15(n); else if (!isBig(n)) { n.hp = 0; _damage(n, n.maxHp * 99, n.x, n.y, 'heavy'); } }
 }
-function fall15() { for (let k = 0; k < 10; k++) parts.push({ x: girl.x, y: girl.y - 10, vx: (Math.random() - .5) * 40, vy: 40, life: .5, col: '#e8dcc0', g: 200 }); hurtGirl(1, girl.x, girl.y - 30); girl.x = S15.safe[0]; girl.y = S15.safe[1]; girl.inv = Math.max(girl.inv || 0, 1.2); tone(500, 80, .5, 'sine', .05); }
+// 穴に落ちると即死（雑魚も）
+function fall15() { if (mode !== 'play') return; for (let k = 0; k < 10; k++) parts.push({ x: girl.x, y: girl.y - 10, vx: (Math.random() - .5) * 40, vy: 40, life: .5, col: '#e8dcc0', g: 200 }); tone(500, 60, .9, 'sine', .06); SFX.hurt(); girl.inv = 0; girl.hp = 0; mode = 'fall'; fade = 0; }
 function sink15(n) { n.st = 'sunk'; n.t = 0; n.sunk = 3.6; SFX.slam(); shake = 10; for (let k = 0; k < 20; k++) parts.push({ x: n.x, y: n.y - 10, vx: (Math.random() - .5) * 120, vy: -Math.random() * 80, life: .8, col: '#9a7a32', g: 160 }); }
 
 // ================= 雑魚：宝箱もどき =================

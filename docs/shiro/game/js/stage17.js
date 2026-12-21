@@ -220,9 +220,9 @@ defineStage(17, {
   },
   objs(objs) {
     // シャンデリア：拍に合わせて揺れる
-    for (const [cx, cy] of [[24, 27], [39, 27], [24, 39], [39, 39], [36, 9], [52, 9], [12, 9]]) objs.push({ y: 1e5 - 1, d: () => { const X = TC(cx), Y = TC(cy) - 70, sw = Math.sin(S17.ph * Math.PI / S17.tempo / 2) * 3; g.strokeStyle = 'rgba(200,160,80,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X, Y - 40); g.lineTo(X + sw, Y); g.stroke();
+    for (const [cx, cy] of [[24, 27], [39, 27], [24, 39], [39, 39], [ARENA17[0] + 10, 9], [ARENA17[0] + 26, 9], [12, 9]]) objs.push({ y: 1e5 - 1, d: () => { const X = TC(cx), Y = TC(cy) - 70, sw = Math.sin(S17.ph * Math.PI / S17.tempo / 2) * 3; g.strokeStyle = 'rgba(200,160,80,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X, Y - 40); g.lineTo(X + sw, Y); g.stroke();
       g.fillStyle = 'rgba(200,160,80,.85)'; g.beginPath(); g.ellipse(X + sw, Y, 18, 5, 0, 0, 7); g.fill(); for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; g.fillStyle = `rgba(255,230,170,${.7 + .3 * S17.flash})`; g.fillRect(X + sw + Math.cos(a) * 16 - 1, Y - 6 + Math.sin(a) * 4, 2, 4); } } });
   },
-  lights(L) { for (const [cx, cy] of [[24, 27], [39, 27], [24, 39], [39, 39], [36, 9], [52, 9], [12, 9]]) L.push({ x: TC(cx), y: TC(cy), r: 70 + 20 * S17.flash }); },
+  lights(L) { for (const [cx, cy] of [[24, 27], [39, 27], [24, 39], [39, 39], [ARENA17[0] + 10, 9], [ARENA17[0] + 26, 9], [12, 9]]) L.push({ x: TC(cx), y: TC(cy), r: 70 + 20 * S17.flash }); },
   glow(G) { },
 });

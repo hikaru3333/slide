@@ -159,13 +159,13 @@ window.makeProtoking = (x, y) => mk('protoking', x, y, 100000, { st: 'sleep', co
 FOES.protoking = {
   boss: 1, kb: 0, cfg: { on: n => SK.bossOn && n.hp > 0, sum: [[14, ['chimera']], [12, ['chimera', 'protodrone']], [10, ['chimera', 'chimera', 'protodrone']]] },
   hit: n => ({ x: n.x, y: n.y - 54, r: 32 }),
-  armor: n => n.st === 'burnt' ? { mul: 2.3, armored: false } : n.st === 'swap' ? { mul: 1.4, armored: false } : { mul: .75, armored: false },
+  armor: n => n.st === 'burnt' ? { mul: 2.8, armored: false } : n.st === 'swap' ? { mul: 1.4, armored: false } : { mul: .75, armored: false },
   update(n, dt, dx, dy, d) {
     if (n.hp <= 0) return; n.burn = Math.max(0, n.burn - dt);
     if (n.st === 'sleep') { if (SK.bossOn) { n.st = 'wake'; n.t = 0; SFX.alert(); for (let k = 0; k < 5; k++) tone(200 + k * 80, 100, .3, 'sawtooth', .05, k * .2); } return; }
     if (n.st === 'wake') { if (n.t > 2) { n.st = 'idle'; n.cd = .6; } return; }
     const p = n.hp > n.maxHp * .6 ? 1 : n.hp > n.maxHp * .3 ? 2 : 3; n.face = dx >= 0 ? 1 : -1; const A = ARENA19;
-    if (n.st === 'burnt') { if (Math.random() < .4) sparks(n.x + (Math.random() - .5) * 40, n.y - 60, '#fff06a', 1); if (n.t > 3.2) { n.st = 'idle'; n.cd = .4; } return; }
+    if (n.st === 'burnt') { if (Math.random() < .4) sparks(n.x + (Math.random() - .5) * 40, n.y - 60, '#fff06a', 1); if (n.t > 4.5) { n.st = 'idle'; n.cd = .4; } return; }
     if (n.st === 'idle') { n.cd -= dt; if (d > 130) move(n, dx / d * (p >= 3 ? 55 : 42) * dt, dy / d * (p >= 3 ? 55 : 42) * dt, 28);
       if (n.cd <= 0) { n.t = 0; n.did = 0; n.combo++; if (n.combo % 2 === 0) { n.st = 'swap'; n.mode = (n.mode + 1 + (Math.random() * 2 | 0)) % MODES19.length; tone(300, 900, .4, 'square', .04); } else n.st = 'act'; } }
     // 型の差し替え（少し弱い）
@@ -226,12 +226,15 @@ defineStage(19, {
     if (girl.atk > .03) S19.lastW = 'melee'; else if (bolts.length) S19.lastW = bolts.some(b => b.kind === 'shell') ? 'bomb' : 'gun'; if (typeof bombs !== 'undefined' && bombs.length) S19.lastW = 'bomb';
     // 運び帯：上の者を流す
     const push = (e, r) => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0, b = beltAt19(tx, ty); if (b) move(e, b * 70 * dt, 0, r); };
-    if (mode === 'play') push(girl, 6); for (const n of enemies) if (n.hp > 0 && !isBig(n) && !n.h) push(n, 8);
+    if (mode === 'play') push(girl, 6); for (const n of enemies) if (n.hp > 0 && (!isBig(n) || n.kind === 'protoking') && !n.h) push(n, n.kind === 'protoking' ? 28 : 8); /* ボスも運び帯で流れる */
     // 雷の塔：力をためて、組の塔へ雷が走る
     const on = arcOn19(); if (on && !S19.wasOn) { tone(2400, 200, .4, 'sawtooth', .05); noise(.4, .06, 4000); shake = Math.max(shake, 3); } S19.wasOn = on;
-    if (on) for (const [[ax, ay], [bx, by]] of COILS19) { const P = [[TC(ax), TC(ay) - 30], [TC(bx), TC(by) - 30]], near = (px, py, r) => { const vx = P[1][0] - P[0][0], vy = P[1][1] - P[0][1], L2 = vx * vx + vy * vy, t = Math.max(0, Math.min(1, ((px - P[0][0]) * vx + (py - P[0][1]) * vy) / L2)); return Math.hypot(P[0][0] + vx * t - px, P[0][1] + vy * t - py) < r; };
+    S19.force = S19.force || []; COILS19.forEach((pr, i) => { S19.force[i] = Math.max(0, (S19.force[i] || 0) - dt); S19.fcd = S19.fcd || []; S19.fcd[i] = Math.max(0, (S19.fcd[i] || 0) - dt);
+      // 少女が塔を叩くと、その組がすぐに放電する（3秒に一度）
+      if (mode === 'play' && !S19.fcd[i] && pr.some(([x, y]) => (girl.atk > .03 && Math.hypot(girl.x - TC(x), girl.y - 16 - TC(y) + 20) < 46) || bolts.some(b => Math.hypot(b.x - TC(x), b.y + 14 - TC(y) + 20) < 18))) { S19.force[i] = .5; S19.fcd[i] = 3; tone(2400, 200, .4, 'sawtooth', .05); noise(.3, .06, 4000); } });
+    COILS19.forEach(([[ax, ay], [bx, by]], ci) => { if (!(on || S19.force[ci] > 0)) return; const P = [[TC(ax), TC(ay) - 30], [TC(bx), TC(by) - 30]], near = (px, py, r) => { const vx = P[1][0] - P[0][0], vy = P[1][1] - P[0][1], L2 = vx * vx + vy * vy, t = Math.max(0, Math.min(1, ((px - P[0][0]) * vx + (py - P[0][1]) * vy) / L2)); return Math.hypot(P[0][0] + vx * t - px, P[0][1] + vy * t - py) < r; };
       if (mode === 'play' && near(girl.x, girl.y - 30, 18)) hurtGirl(1, girl.x, girl.y - 30);
-      for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; if (n.kind === 'protoking') { if (n.st !== 'burnt' && n.burn <= 0 && near(n.x, n.y - 54, 40)) { n.st = 'burnt'; n.t = 0; n.burn = 8; _damage(n, n.maxHp * .04, n.x, n.y - 50, 'heavy'); SFX.slam(); } } else if (!isBig(n) && near(n.x, n.y - 20, 22) && !(n.envHit > time)) { n.envHit = time + .5; damage(n, n.maxHp * .5, n.x, n.y - 20, 'heavy'); } } }
+      for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; if (n.kind === 'protoking') { if (n.st !== 'burnt' && n.burn <= 0 && near(n.x, n.y - 54, 60)) { n.st = 'burnt'; n.t = 0; n.burn = 5; _damage(n, n.maxHp * .06, n.x, n.y - 50, 'heavy'); SFX.slam(); shake = 8; } } else if (!isBig(n) && near(n.x, n.y - 20, 22) && !(n.envHit > time)) { n.envHit = time + .5; damage(n, n.maxHp * .5, n.x, n.y - 20, 'heavy'); } } });
     if (mode !== 'play') return;
     // 水槽：叩くと割れる
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'V') { const X = TC(x), Y = TC(y); if (girl.atk > .03 && Math.hypot(girl.x - X, girl.y - 16 - Y) < 44 && S19['vh' + x + y] !== Math.floor(time * 4)) { S19['vh' + x + y] = Math.floor(time * 4); hitVat19(x, y); } for (const b of bolts) if (Math.abs(b.x - X) < 14 && Math.abs(b.y + 14 - Y) < 16 && !b['v' + x + y]) { b['v' + x + y] = 1; b.life = 0; hitVat19(x, y); } }
@@ -244,7 +247,7 @@ defineStage(19, {
     const ph = coilPhase19(), charge = Math.max(0, (ph - 3.4) / 1.2);
     for (const pair of COILS19) for (const [x, y] of pair) objs.push({ y: (y + 1) * TS, d: () => { const X = TC(x), Y = TC(y); g.fillStyle = '#3a3a46'; g.fillRect(X - 10, Y - 2, 20, 16); g.fillStyle = '#6a4a2a'; for (let k = 0; k < 6; k++) g.fillRect(X - 6, Y - 6 - k * 6, 12, 4); g.fillStyle = '#c8a050'; g.fillRect(X - 7, Y - 40, 14, 3);
       g.fillStyle = `rgba(255,240,106,${.3 + .7 * charge})`; g.beginPath(); g.arc(X, Y - 46, 7 + charge * 3, 0, 7); g.fill(); if (charge > 0 && Math.random() < charge) sparks(X, Y - 46, '#fff06a', 1); } });
-    if (arcOn19()) for (const [[ax, ay], [bx, by]] of COILS19) objs.push({ y: 1e5, d: () => { for (const [w, c] of [[6, 'rgba(255,240,106,.3)'], [2, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); let px = TC(ax), py = TC(ay) - 46; g.moveTo(px, py); const N = 10; for (let k = 1; k <= N; k++) { px = TC(ax) + (TC(bx) - TC(ax)) * k / N + (k < N ? (Math.random() - .5) * 18 : 0); py = TC(ay) - 46 + (TC(by) - TC(ay)) * k / N + (k < N ? (Math.random() - .5) * 18 : 0); g.lineTo(px, py); } g.stroke(); } } });
+    COILS19.forEach(([[ax, ay], [bx, by]], ci) => { if (arcOn19() || (S19.force && S19.force[ci] > 0)) objs.push({ y: 1e5, d: () => { for (const [w, c] of [[6, 'rgba(255,240,106,.3)'], [2, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); let px = TC(ax), py = TC(ay) - 46; g.moveTo(px, py); const N = 10; for (let k = 1; k <= N; k++) { px = TC(ax) + (TC(bx) - TC(ax)) * k / N + (k < N ? (Math.random() - .5) * 18 : 0); py = TC(ay) - 46 + (TC(by) - TC(ay)) * k / N + (k < N ? (Math.random() - .5) * 18 : 0); g.lineTo(px, py); } g.stroke(); } } }); });
     // 水槽：緑の液に、ぼんやりと試作品の影
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'V') { const hits = S19.vats[x + ',' + y] || 0; objs.push({ y: (y + 1) * TS, d: () => { const X = x * TS, Y = y * TS; g.fillStyle = '#3a3a46'; g.fillRect(X + 2, Y + 18, TS - 4, 12); g.fillStyle = 'rgba(90,220,160,.45)'; g.fillRect(X + 4, Y - 26, TS - 8, 44); g.fillStyle = 'rgba(20,40,30,.6)'; g.beginPath(); g.ellipse(X + 16, Y - 4 + Math.sin(time + x) * 2, 7, 10, 0, 0, 7); g.fill();
       g.fillStyle = 'rgba(220,255,240,.5)'; g.fillRect(X + 7, Y - 24, 2, 36); if (Math.random() < .05) parts.push({ x: X + 8 + Math.random() * 16, y: Y + 10, vx: 0, vy: -20, life: 1, col: 'rgba(200,255,230,.6)', g: -10 }); g.fillStyle = '#5a5a66'; g.fillRect(X + 2, Y - 30, TS - 4, 5);

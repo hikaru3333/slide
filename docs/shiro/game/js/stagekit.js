@@ -36,6 +36,7 @@ function adjTile(ch, R = 1) { const gx = girl.x / TS | 0, gy = (girl.y - 6) / TS
 // D: build, start:[x,y], cp:[x,y], benches:[[bx,by,cpx,cpy]], loot, spawn(E), mid:{make,at:[x,y]}, boss:{make,at:[x,y]}, arena:[x0,y0,x1,y1], needMid,
 //    stairs:[x,y], lantern, tint, solid, sight, tile, under, objs, lights, glow, drawGlow, interact, birdTargets, explode, update, onStart, onRespawn
 function defineStage(n, D) {
+  (window.STAGE_D = window.STAGE_D || {})[n] = D; // 後から面の作りを足せるように（wing2.js）
   window['startStage' + n] = function () {
     STAGE = n; MAP = D.build(); MW = MAP[0].length; MH = MAP.length; SK.D = D;
     for (const k of Object.keys(HOOK)) delete HOOK[k];
