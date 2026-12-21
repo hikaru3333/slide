@@ -233,7 +233,7 @@ FOES.pierrot = {
     if (n.st === 'walk') { // 長い脚でゆらゆら間合いをとる
       const want = d < 150 ? -1 : d > 230 ? 1 : 0, sx = dx / (d || 1), sy = dy / (d || 1); n.x += (sx * want + Math.cos(n.a * 1.3) * .6) * 90 * dt; n.y += (sy * want + Math.sin(n.a * 1.7) * .4) * 70 * dt; stageClamp10(n);
       n.cd -= dt * (1 + (p - 1) * .2); if (n.cd <= 0) { n.t = 0; n.did = 0; n.n2 = (n.n2 || 0) + 1; const r = Math.random();
-        n.st = n.n2 % 4 === 0 ? 'vanish' : r < .24 ? 'spiral' : r < .46 ? 'fan' : r < .64 ? 'ring' : r < .82 ? 'string' : 'doves'; if (n.st === 'ring' || n.st === 'spiral') tone(500, 900, .3, 'triangle', .04); } }
+        n.st = n.n2 % 4 === 0 && spotLit10() < 3 ? 'vanish' : r < .24 ? 'spiral' : r < .46 ? 'fan' : r < .64 ? 'ring' : r < .82 ? 'string' : 'doves'; if (n.st === 'ring' || n.st === 'spiral') tone(500, 900, .3, 'triangle', .04); } }
     else if (n.st === 'spiral') { // トランプの渦：回りながら吐き出す
       const T = 1.6 + p * .2; n.sp = (n.sp || 0) + dt; const gap = p >= 3 ? .045 : .07; while (n.sp > gap) { n.sp -= gap; const [hx, hy] = pierrotHand10(n, 1), a = n.t * (p >= 2 ? 5.5 : 4.5); card10(hx, hy, a, 150); card10(hx, hy, a + Math.PI, 150); if (p >= 2) card10(hx, hy, -a * .7 + 1, 120, { col: '#ffd0d8' }); }
       if (n.t > T) { n.st = 'bow'; n.t = 0; } }
@@ -425,19 +425,69 @@ function drawPierrot10(n) {
 function closeBars10() { for (let x = STAGE10[0]; x <= STAGE10[2]; x++) MAP[BARS10][x] = 'B'; if (girl.y > BARS10 * TS - 4 && girl.y < (BARS10 + 1) * TS + 4) girl.y = BARS10 * TS - 6; dirty = true; SFX.gate(); shake = 6; }
 function openBars10() { for (let x = STAGE10[0]; x <= STAGE10[2]; x++) if (MAP[BARS10][x] === 'B') MAP[BARS10][x] = '.'; dirty = true; }
 
+
+// ================= 舞台照明（7面の燭台のような助け） =================
+// 舞台の両脇の通路に照明が4つ。叩く・撃つ・爆発・E・鳥で点く。点いている照明は、ボスを照らす。
+//   1つ点くごとに、ボス（大人形・その手・道化）へのダメージ +25%（4つで2倍）。3つ以上点いていると、道化は煙で消えられない。
+//   点けた照明は20秒のあいだ消されない。ボスはときどきカードを投げて照明を割る（体力が半分を切ると早く）。
+const SPOT10 = [[22, 6], [60, 6], [22, 13], [60, 13]], SPOT10G = 20;
+const SP10 = { lit: {}, at: {}, cd: 18 };
+const spotKey10 = i => 's' + i;
+function spotLit10() { return SPOT10.filter((_, i) => SP10.lit[spotKey10(i)]).length; }
+const spotGuard10 = i => SP10.lit[spotKey10(i)] && time - (SP10.at[spotKey10(i)] || -99) < SPOT10G;
+function spotOn10(i) { const k = spotKey10(i); if (SP10.lit[k]) return; SP10.lit[k] = 1; SP10.at[k] = time; SFX.gate(); tone(300, 900, .4, 'triangle', .05); const [x, y] = SPOT10[i]; for (let q = 0; q < 16; q++) sparks(TC(x), y * TS + 6, '#fff3c0', 1); }
+function spotOff10(i) { const k = spotKey10(i); if (!SP10.lit[k] || spotGuard10(i)) return; delete SP10.lit[k]; SFX.clank(); tone(500, 120, .3, 'square', .04); const [x, y] = SPOT10[i]; for (let q = 0; q < 14; q++) sparks(TC(x), y * TS + 6, q % 2 ? '#cfd6e6' : '#fff3c0', 1); }
+function spotReset10() { SP10.lit = {}; SP10.at = {}; SP10.cd = 18; }
+const spotBoss10 = () => enemies.find(e => (e.kind === 'pierrot' || e.kind === 'marionette') && e.hp > 0 && e.st !== 'gone' && e.st !== 'crash');
+// ダメージを上げる
+for (const k of ['marionette', 'mhand', 'pierrot']) { const F = FOES[k]; if (!F) continue; const o = F.armor; F.armor = function (n, ...a) { const r = o ? o.call(this, n, ...a) : { mul: 1, armored: false }; if (!r || r.mul <= 0) return r; const c = spotLit10(); return { mul: r.mul * (1 + .25 * c), armored: r.armored && c < 2 }; }; }
+function spotUpdate10(dt) {
+  if (mode !== 'play') return;
+  // 点ける：叩く・撃つ
+  SPOT10.forEach(([x, y], i) => { if (SP10.lit[spotKey10(i)]) return; const X = TC(x), Y = y * TS + 8;
+    if (girl.atk > .03 && Math.hypot(girl.x - X, girl.y - 16 - Y) < 56) return spotOn10(i);
+    for (const b of bolts) if (Math.hypot(b.x - X, b.y - Y) < 18) return spotOn10(i);
+    if (typeof beams !== 'undefined') for (const b of beams) if (segD(X, Y, b.x0, b.y0, b.x1, b.y1) < 12) return spotOn10(i); });
+  // ボスが照明を割る
+  const B = spotBoss10(); if (!B || !SK.bossOn || SK.bossDead || B.st === 'wake' || B.st === 'emerge' || B.st === 'snap') return;
+  SP10.cd -= dt; if (SP10.cd > 0) return;
+  SP10.cd = B.hp < B.maxHp * .5 ? 13 : 18;
+  const can = SPOT10.map((_, i) => i).filter(i => SP10.lit[spotKey10(i)] && !spotGuard10(i)); if (!can.length) return;
+  const i = can[Math.random() * can.length | 0], [x, y] = SPOT10[i], sx = B.x, sy = B.kind === 'pierrot' ? B.y - 40 : HEADY10, tx = TC(x), ty = y * TS + 8, T = .8;
+  rings.push({ x: tx, y: ty + 10, r: 26, t: 0, dur: T, warn: true });
+  fshot(sx, sy, (tx - sx) / T, (ty - sy) / T, { col: '#ff6a8a', r: 5, life: T, card: 1 }); later(T, () => spotOff10(i));
+}
+function spotObjs10(objs) {
+  const B = spotBoss10();
+  SPOT10.forEach(([x, y], i) => { const X = TC(x), Y = y * TS, on = !!SP10.lit[spotKey10(i)], gd = spotGuard10(i);
+    objs.push({ y: Y + 30, d: () => {
+      // 光の帯：照明からボスへ
+      if (on && B && SK.bossOn) { const bx = B.x, by = B.kind === 'pierrot' ? B.y - 30 : HEADY10 + 10, a = Math.atan2(by - (Y + 8), bx - X), L = Math.hypot(bx - X, by - (Y + 8)); g.save(); g.translate(X, Y + 8); g.rotate(a); const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, `rgba(255,243,192,${gd ? .38 : .26})`); gr.addColorStop(1, 'rgba(255,243,192,.03)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, -4); g.lineTo(L, -34); g.lineTo(L, 34); g.lineTo(0, 4); g.closePath(); g.fill(); g.restore(); }
+      // 台と灯具
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(X, Y + 28, 10, 3, 0, 0, 7); g.fill();
+      g.fillStyle = '#3a3440'; g.fillRect(X - 1, Y + 12, 3, 16); g.fillRect(X - 7, Y + 26, 15, 3);
+      const face = x < 40 ? 1 : -1; g.fillStyle = '#5a5466'; g.fillRect(X - 7, Y + 2, 14, 11); g.fillStyle = on ? (gd ? '#fffbe0' : '#fff3c0') : '#2a2630'; g.fillRect(face > 0 ? X + 5 : X - 8, Y + 3, 3, 9);
+      if (on && gd) { const k = (SPOT10G - (time - SP10.at[spotKey10(i)])) / SPOT10G; g.fillStyle = '#ffd27a'; g.fillRect(X - 8, Y - 3, 16 * k, 2); }
+      if (!on) { const a = .2 + .25 * Math.max(0, 1 - Math.hypot(girl.x - X, girl.y - Y) / 180) * (.5 + .5 * Math.sin(time * 5)); g.fillStyle = `rgba(255,243,192,${a})`; g.fillRect(X - 8, Y + 1, 16, 13); } } }); });
+}
+function spotLights10(L) { SPOT10.forEach(([x, y], i) => { if (SP10.lit[spotKey10(i)]) L.push({ x: TC(x), y: y * TS + 8, r: spotGuard10(i) ? 120 : 96 }); }); const B = spotBoss10(); if (B && SK.bossOn && spotLit10()) L.push({ x: B.x, y: B.kind === 'pierrot' ? B.y - 30 : HEADY10, r: 50 + 18 * spotLit10() }); }
+
 defineStage(10, {
   build: build10, start: [10, 35], cp: [4.5, 30.6], benches: [[3, 29, 4.5, 30.6]],
   loot: { '19,39': 'goldgear', '59,41': 'card' },
   spawn(E) { E(makeDoll, [[12, 33], [16, 37]]); },
   boss: { make: makeMarionette, at: [42, 6] }, arena: [23, 4, 59, 14], needMid: false, needKey: true, stairs: [41, 5],
   onBoss() { HOOK.shotThru = c => c === 'y' || c === 'B'; closeBars10(); HOOK.camY = ty => SK.bossOn && !SK.bossDead ? Math.min(ty, 2.6 * TS) : ty; },
-  onRespawn() { openBars10(); S10.candy.length = 0; S10.wreck = null; S10.tremble = 0; if (!SK.bossDead) { fillM(MAP, BODY10[0], BODY10[1], BODY10[2], BODY10[3], 'y'); dirty = true; } },
-  onStart() { HOOK.shotThru = c => c === 'y' || c === 'B'; },
+  onRespawn() { spotReset10(); openBars10(); S10.candy.length = 0; S10.wreck = null; S10.tremble = 0; if (!SK.bossDead) { fillM(MAP, BODY10[0], BODY10[1], BODY10[2], BODY10[3], 'y'); dirty = true; } },
+  interact(L) { SPOT10.forEach(([x, y], i) => { if (!SP10.lit[spotKey10(i)] && Math.hypot(girl.x - TC(x), girl.y - (y + 1) * TS) < 44) L.push({ p: [TC(x), (y + 1) * TS], act: () => spotOn10(i) }); }); },
+  birdTargets: () => SPOT10.map(([x, y], i) => ({ x: TC(x), y: y * TS + 8, i })).filter(o => !SP10.lit[spotKey10(o.i)]).map(o => ({ x: o.x, y: o.y, act: () => spotOn10(o.i) })),
+  explode(x, y, R) { SPOT10.forEach(([sx, sy], i) => { if (Math.hypot(TC(sx) - x, sy * TS + 8 - y) < R + 20) spotOn10(i); }); },
+  onStart() { spotReset10(); HOOK.shotThru = c => c === 'y' || c === 'B'; },
   lantern: () => { const b = bossOf(); if (b && b.st === 'wake') return b.t < 3.4 ? 46 : 60; return b && SK.bossOn && b.hp > 0 && b.hp < b.maxHp * .3 ? 64 : 84; }, tint: 'rgba(60,20,30,.14)',
   solid: s10solid, sight: s10sight, tile: s10tile,
-  objs(objs) { stageDecor(objs); for (const w of S10.wreck || []) objs.push({ y: w.y, d: () => drawWreck10(w) }); for (const c of S10.candy) objs.push({ y: c.y + 2, d: () => drawCandy10(c) }); if (S10.keyFly && S10.keyFly.t > 0) { const k = S10.keyFly; objs.push({ y: k.y, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(k.x, k.y, 8, 3, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,226,154,${.3 + .2 * Math.sin(time * 10)})`; g.beginPath(); g.arc(k.x, k.y - 12 - k.z, 14, 0, 7); g.fill(); glyph(g, 'ckey', k.x - 16, k.y - 28 - k.z, 2); if (Math.random() < .5) sparks(k.x, k.y - 12 - k.z, '#ffd27a', 1); } }); } },
-  update(dt) { finale10(dt); wreckUpdate10(dt); if (mode === 'play') candyUpdate10(dt); for (const n of enemies) if (n.kind === 'marionette' && n.st === 'crash') { n.crash = Math.min(1, Math.max(0, (n.t - .8) / .4) ** 2); }
+  objs(objs) { stageDecor(objs); spotObjs10(objs); for (const w of S10.wreck || []) objs.push({ y: w.y, d: () => drawWreck10(w) }); for (const c of S10.candy) objs.push({ y: c.y + 2, d: () => drawCandy10(c) }); if (S10.keyFly && S10.keyFly.t > 0) { const k = S10.keyFly; objs.push({ y: k.y, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(k.x, k.y, 8, 3, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,226,154,${.3 + .2 * Math.sin(time * 10)})`; g.beginPath(); g.arc(k.x, k.y - 12 - k.z, 14, 0, 7); g.fill(); glyph(g, 'ckey', k.x - 16, k.y - 28 - k.z, 2); if (Math.random() < .5) sparks(k.x, k.y - 12 - k.z, '#ffd27a', 1); } }); } },
+  update(dt) { spotUpdate10(dt); finale10(dt); wreckUpdate10(dt); if (mode === 'play') candyUpdate10(dt); for (const n of enemies) if (n.kind === 'marionette' && n.st === 'crash') { n.crash = Math.min(1, Math.max(0, (n.t - .8) / .4) ** 2); }
     if (SK.bossDead) { S10.fall = Math.min(3, S10.fall + dt); if (S10.fall > 1.4 && at(BODY10[0], BODY10[1]) === 'y') { fillM(MAP, BODY10[0], BODY10[1], BODY10[2], BODY10[3], 'S'); dirty = true; SFX.slam(); shake = 10; } } },
-  lights(L) { const b = enemies.find(e => e.kind === 'pierrot' && e.st !== 'gone') || bossOf(); const early = b && b.st === 'wake' && b.t < 3; if (b && SK.bossOn && !early) { L.push({ x: b.x, y: b.kind === 'pierrot' ? b.y - 40 : HEADY10, r: b.st === 'wake' ? 120 + Math.min(1, (b.t - 3) / .4) * 60 : 170 }); for (const e of hands10(b)) if (e.hp > 0) L.push({ x: e.x, y: e.y - e.h, r: 80 }); } if (!early) for (const x of [30, 52]) L.push({ x: TC(x), y: 8 * TS, r: 110 }); },
+  lights(L) { spotLights10(L); const b = enemies.find(e => e.kind === 'pierrot' && e.st !== 'gone') || bossOf(); const early = b && b.st === 'wake' && b.t < 3; if (b && SK.bossOn && !early) { L.push({ x: b.x, y: b.kind === 'pierrot' ? b.y - 40 : HEADY10, r: b.st === 'wake' ? 120 + Math.min(1, (b.t - 3) / .4) * 60 : 170 }); for (const e of hands10(b)) if (e.hp > 0) L.push({ x: e.x, y: e.y - e.h, r: 80 }); } if (!early) for (const x of [30, 52]) L.push({ x: TC(x), y: 8 * TS, r: 110 }); },
   glow(G) { const b = bossOf(); if (b && SK.bossOn && b.hp > 0) G.push({ x: b.x, y: b.kind === 'pierrot' ? b.y - 40 : HEADY10, r: 120, c: 'rgba(255,120,130,.12)' }); },
 });

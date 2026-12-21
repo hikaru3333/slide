@@ -160,13 +160,13 @@ const BR8R = 34; // 大樽の半径
 function rollStep8(n, dt) {
   // 縦と横を別々に動かし、ぶつかった向きだけ跳ね返す
   let bounced = false;
-  for (let s2 = 0; s2 < 2; s2++) { const sx = n.vx * dt / 2, sy = n.vy * dt / 2;
-    if (move(n, sx, 0, BR8R - 6)) { n.vx = -n.vx; bounced = true; }
-    if (move(n, 0, sy, BR8R - 6)) { n.vy = -n.vy; bounced = true; } }
-  n.rp += Math.hypot(n.vx, n.vy) * dt / BR8R; n.ra = Math.atan2(n.vy, n.vx);
+  for (let s2 = 0; s2 < 2; s2++) { const sx = n.rvx * dt / 2, sy = n.rvy * dt / 2;
+    if (move(n, sx, 0, BR8R - 6)) { n.rvx = -n.rvx; bounced = true; }
+    if (move(n, 0, sy, BR8R - 6)) { n.rvy = -n.rvy; bounced = true; } }
+  n.rp += Math.hypot(n.rvx, n.rvy) * dt / BR8R; n.ra = Math.atan2(n.rvy, n.rvx);
   return bounced;
 }
-function aimRoll8(n, spd, lead) { const tx = girl.x + (lead ? girl.vx || 0 : 0) * .3, ty = girl.y, a = Math.atan2(ty - n.y, tx - n.x); n.vx = Math.cos(a) * spd; n.vy = Math.sin(a) * spd; n.ra = a; }
+function aimRoll8(n, spd, lead) { const tx = girl.x + (lead ? girl.vx || 0 : 0) * .3, ty = girl.y, a = Math.atan2(ty - n.y, tx - n.x); n.rvx = Math.cos(a) * spd; n.rvy = Math.sin(a) * spd; n.ra = a; }
 FOES.brewer = {
   boss: 1, kb: 0, cfg: { on: n => SK.bossOn && n.hp > 0, sum: [[12, ['corker', 'corker']], [9, ['corker', 'tapster']], [7, ['corker', 'corker', 'tapster']]] },
   hit: n => ({ x: n.x, y: n.y - 30 - n.h, r: 38 }),
@@ -189,12 +189,12 @@ FOES.brewer = {
       if (rollStep8(n, dt)) { shake = Math.max(shake, 6); SFX.slam(); for (let k = 0; k < 10; k++) sparks(n.x, n.y - 20, k % 2 ? '#8a5a34' : '#c8a050', 1);
         n.bounce--;
         // 跳ね返ると、少女のほうへ向き直す（体力が減るほど正確に）
-        if (n.bounce > 0) { const a = Math.atan2(girl.y - n.y, girl.x - n.x), b = Math.atan2(n.vy, n.vx), w = p >= 3 ? .8 : p >= 2 ? .55 : .3, c = b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) * w; n.vx = Math.cos(c) * ROLL; n.vy = Math.sin(c) * ROLL;
+        if (n.bounce > 0) { const a = Math.atan2(girl.y - n.y, girl.x - n.x), b = Math.atan2(n.rvy, n.rvx), w = p >= 3 ? .8 : p >= 2 ? .55 : .3, c = b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) * w; n.rvx = Math.cos(c) * ROLL; n.rvy = Math.sin(c) * ROLL;
           // 体力が減ると、ぶつかるたびに酒のしぶき（たまを周りへ）
           if (p >= 2) { const N = p >= 3 ? 12 : 8; for (let k = 0; k < N; k++) { const a2 = k / N * 6.28 + Math.random() * .2; fshot(n.x, n.y - 20, Math.cos(a2) * 150, Math.sin(a2) * 150, { col: '#e8c060', r: 5 }); } } }
         else { n.st = 'idle'; n.h = 0; n.dizzy = p >= 3 ? 1.0 : 1.4; n.cd = .3; shake = 9; rings.push({ x: n.x, y: n.y, r: 70, t: 0, dur: .3, wave: true }); } }
       // 転がりながら、小さな樽をはじき出す（横へ）・ガスを残す
-      n.tr += dt; if (p >= 2 && n.tr > (p >= 3 ? .22 : .32)) { n.tr = 0; const sgn = Math.random() < .5 ? -1 : 1, px = -n.vy, py = n.vx, l = Math.hypot(px, py) || 1; fshot(n.x, n.y - 20, px / l * 170 * sgn, py / l * 170 * sgn, { col: '#c8a050', r: 6 }); }
+      n.tr += dt; if (p >= 2 && n.tr > (p >= 3 ? .22 : .32)) { n.tr = 0; const sgn = Math.random() < .5 ? -1 : 1, px = -n.rvy, py = n.rvx, l = Math.hypot(px, py) || 1; fshot(n.x, n.y - 20, px / l * 170 * sgn, py / l * 170 * sgn, { col: '#c8a050', r: 6 }); }
       if (p >= 3 && Math.random() < dt * 1.2 && S8.puffs.length < 10) S8.puffs.push({ x: n.x, y: n.y, r: 30, t: 0, life: 10, boom: false });
       if (d < BR8R + 10) hurtGirl(2, n.x, n.y);
       if (n.t > 9) { n.st = 'idle'; n.cd = .5; } }

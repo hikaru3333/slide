@@ -77,7 +77,8 @@ const WEAPONS = {
 const TIER_TOP = 17;
 (() => {
   const top = {}; for (const [id, W] of Object.entries(WEAPONS)) if (id !== 'wrench' && (!top[W.g] || WEAPONS[top[W.g]].tier < W.tier)) top[W.g] = id;
-  for (const [gname, id] of Object.entries(top)) { const B = WEAPONS[id]; for (let T = B.tier + 1; T <= TIER_TOP; T++) { const k = T - B.tier, W = Object.assign({}, B, { tier: T, dmg: +(B.dmg * Math.pow(1.3, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); if (B.R) W.R = Math.round(B.R * (1 + .02 * k)); if (B.quake) W.quake = Math.round(B.quake * (1 + .02 * k)); if (B.pierce) W.pierce = B.pierce + (k / 3 | 0); WEAPONS[gname + '_' + T] = W; } }
+  // 段階6より上：一段上がるごとに威力2.2倍（強化10段ぶん＝1+0.12×10）。間隔は少しずつ短く
+  for (const [gname, id] of Object.entries(top)) { const B = WEAPONS[id]; for (let T = B.tier + 1; T <= TIER_TOP; T++) { const k = T - B.tier, W = Object.assign({}, B, { tier: T, dmg: +(B.dmg * Math.pow(2.2, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); if (B.R) W.R = Math.round(B.R * (1 + .02 * k)); if (B.quake) W.quake = Math.round(B.quake * (1 + .02 * k)); if (B.pierce) W.pierce = B.pierce + (k / 3 | 0); WEAPONS[gname + '_' + T] = W; } }
 })();
 // 面ごとに出る武器の段階：1〜3面は面+1まで、そこからは2面ごとに1段ずつ上がる（4,5面→4、6,7面→5、8,9面→6、10,11面→7 …）
 const tierMax = st => st <= 3 ? st + 1 : 4 + Math.floor((st - 4) / 2);
@@ -294,17 +295,22 @@ function onHit(n, h, f, dmg) {
     if (!big) n.stun = Math.max(n.stun || 0, .1 * f.knock);
   }
   if (n.hp <= 0) return;
-  if (f.shock) { // 電撃：追加ダメージ・しびれ・近くの1体へ飛び移る
-    _damage(n, dmg * .25 * f.shock, h.x, h.y, 'shock'); popAdd(n, dmg * .25 * f.shock, '#fff06a');
-    if (!isBig(n) && Math.random() < .15 * f.shock) n.stun = Math.max(n.stun || 0, .5);
+  // 炎：燃えて、しばらく続けてダメージを受ける（当てた分だけ燃え残りがたまり、2.5秒ほどかけて燃え尽きる）。床の炎はいままでどおり
+  if (f.fire && n.hp > 0) n.burn = (n.burn || 0) + dmg * .18 * f.fire;
+  if (f.shock) { // 電撃：ぶれの大きい追加ダメージ（たまに大きく跳ねる）・ときどき痺れ・近くの1体へ飛び移る
+    const roll = Math.random(), crit = roll > .85, mul = crit ? 1.4 + Math.random() * 1.2 : .05 + Math.random() * .75, add = dmg * mul * .55 * f.shock;
+    _damage(n, add, h.x, h.y, 'shock'); popAdd(n, add, crit ? '#ffffff' : '#fff06a');
+    if (crit) { for (let k = 0; k < 10; k++) sparks(h.x, h.y, k % 2 ? '#ffffff' : '#fff06a', 1); tone(1600, 400, .12, 'square', .03); }
+    if (n.hp > 0 && Math.random() < Math.min(.45, .06 * f.shock)) n.stun = Math.max(n.stun || 0, isBig(n) ? .25 : .6 + .08 * f.shock);
     let best = null, bd = 70; for (const m of enemies) { if (m === n || m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m), d = Math.hypot(q.x - h.x, q.y - h.y); if (d < bd) { bd = d; best = m; } }
     if (best) { const q = enemyHitbox(best); zaps.push({ x0: h.x, y0: h.y, x1: q.x, y1: q.y, t: 0 }); damage(best, dmg * .2 * f.shock, h.x, h.y, 'shock'); }
     zaps.push({ x0: h.x - 6, y0: h.y - 8, x1: h.x + 6, y1: h.y + 8, t: 0 });
   }
-  if (f.ice) { // 氷結：追加ダメージ・鈍る・4回当てると凍る（ボスは凍らず、鈍るだけ）
-    _damage(n, dmg * .15 * f.ice, h.x, h.y, 'ice'); popAdd(n, dmg * .15 * f.ice, '#a8e8ff');
-    n.chill = 1.2 + .3 * f.ice; n.frost = (n.frost || 0) + 1;
-    if (n.frost >= Math.max(2, 5 - f.ice) && !isBig(n)) { n.frozen = .9 + .3 * f.ice; n.frost = 0; sparks(h.x, h.y, '#e8fbff', 8); }
+  if (f.ice && n.hp > 0) { // 氷結：いつも同じだけの追加ダメージ・鈍る・当て続けると凍る（ボスも、ためれば少しだけ凍る）
+    const add = dmg * .32 * f.ice; _damage(n, add, h.x, h.y, 'ice'); popAdd(n, add, '#a8e8ff');
+    n.chill = Math.max(n.chill || 0, 1.2 + .3 * f.ice); n.frost = (n.frost || 0) + 1;
+    const need = Math.max(2, 6 - f.ice) * (isBig(n) ? 4 : 1);
+    if (n.hp > 0 && n.frost >= need) { n.frozen = isBig(n) ? .5 + .05 * f.ice : .9 + .3 * f.ice; n.frost = 0; sparks(h.x, h.y, '#e8fbff', 12); tone(2800, 1600, .2, 'triangle', .04); }
   }
 }
 
@@ -511,6 +517,7 @@ function leash(n, dt) {
   return false;
 }
 updateEnemy = function (n, dt) {
+  if (n.burn > 0 && n.hp > 0) { n.burnT = (n.burnT || 0) + dt; if (n.burnT >= .25) { const d = Math.min(n.burn, Math.max(n.burn * n.burnT / 2.5, 1)); n.burn -= d; _damage(n, d, n.x, n.y - 10, 'fire'); n.burnT = 0; if (n.burn < .5) n.burn = 0; } if (Math.random() < .3) parts.push({ x: n.x + (Math.random() - .5) * 16, y: enemyHitbox(n).y + (Math.random() - .5) * 10, vx: 0, vy: -30, life: .35, col: Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 }); }
   if (mode === 'play' && leash(n, dt)) return;
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
   if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; } if (n.web > 0) n.web -= dt;
@@ -630,9 +637,12 @@ function setFam(t) {
 
 // ================= 敵の強さは面ごとに上がる =================
 const HPMUL = { 1: 1, 2: 2, 3: 3.5, 4: 5.5, 5: 7.5, 6: 9.5, 7: 11.5, 8: 13.5, 9: 15.5, 10: 18 };
+// 段階6より上の武器が強くなった（一段2.2倍）分、8・9面は1.7倍、10面は2.9倍、敵（雑魚・中ボス・ボス・ボスの手や発電機）の体力を上げる
+const EHP = { 8: 1.7, 9: 1.7, 10: 2.9 };
 function scaleEnemy(n) {
+  if (!n.bsc && (isBig(n) || n.bossPart)) { n.bsc = 1; const b = EHP[STAGE] || 1; n.maxHp = (n.maxHp || n.hp) * b; n.hp = n.hp * b; }
   if (n.sc) return; n.sc = 1; if (isBig(n)) return;
-  const m = HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5); n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
+  const m = (HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5)) * (EHP[STAGE] || 1); n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
 }
 
 // ================= ドロップ =================
@@ -986,13 +996,20 @@ function famStats(t, x, y, w) {
   const cw = (w - 34) / 2;
   items.forEach(([k, v, grows, col], i) => {
     const bx = x + 34 + (i % 2) * cw, by = y + (i / 2 | 0) * 16;
-    if (k === 'rng') { rangeIcon(v, bx, by); return; }
+    if (k === 'rng') { rangeIcon(v, bx, by); if (v) numTxt(String(v), bx + 15, by + 8, '#cfeaf4'); return; }
     if (k === 'dur') timeIcon(bx, by, '#c8a0ff'); else if (k === 'frq') { g.fillStyle = '#ffd27a'; for (let q = 0; q < 3; q++) g.fillRect(bx + q * 4, by + 3, 2, 7); } else if (k === 'def') effIcon(D.def, bx, by); else statIcon(k, bx, by);
-    const bw = cw - 34; g.fillStyle = '#2a2436'; g.fillRect(bx + 15, by + 3, bw, 6); g.fillStyle = col; g.fillRect(bx + 15, by + 3, Math.max(2, bw * Math.min(1, v)), 6);
-    if (k === 'def') { g.fillStyle = '#ffffff'; g.fillRect(bx + 15 + bw * .9, by + 1, 1, 10); digitsC(Math.round(v * 100), bx + bw + 18, by + 10, '#e8f8e0'); }
-    if (grows) { g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(bx + bw + (k === 'def' ? 34 : 20), by + 2); g.lineTo(bx + bw + (k === 'def' ? 31 : 17), by + 7); g.lineTo(bx + bw + (k === 'def' ? 37 : 23), by + 7); g.closePath(); g.fill(); }
+    const bw = cw - 70; g.fillStyle = '#2a2436'; g.fillRect(bx + 15, by + 3, bw, 6); g.fillStyle = col; g.fillRect(bx + 15, by + 3, Math.max(2, bw * Math.min(1, v)), 6);
+    if (k === 'def') { g.fillStyle = '#ffffff'; g.fillRect(bx + 15 + bw * .9, by + 1, 1, 10); }
+    // 数字：効く時間（秒）・飛ぶ速さ（点/秒）・間隔（秒）・威力・守り（%）
+    const num = k === 'def' ? Math.round(v * 100) + '%' : k === 'dur' ? famDur(t).toFixed(1) + 's' : k === 'spd' ? String(Math.round(famFly(t))) : k === 'frq' ? (D.cd / famSpd(t)).toFixed(1) + 's' : fmtN(D.pow * famPow() * famMul(t));
+    const nw = numTxt(num, bx + bw + 19, by + 8, '#ffe29a');
+    if (grows) { const ax = bx + bw + 22 + nw; g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(ax + 3, by + 2); g.lineTo(ax, by + 7); g.lineTo(ax + 6, by + 7); g.closePath(); g.fill(); }
   });
 }
+// 小さな数字（3×5の点）。数字のほか . k m % s を書ける。大きな数は 12.3k・4.5m のように縮める
+const NUMG = { '.': '000000000000010', k: '100100101110101', m: '000110111101101', '%': '101001010100101', s: '000011010001110', '-': '000000111000000' };
+function numTxt(str, x, y, col) { g.fillStyle = col; let xx = x; for (const ch of String(str)) { const d = /[0-9]/.test(ch) ? DIG[+ch] : NUMG[ch]; if (d) for (let k = 0; k < 15; k++) if (d[k] === '1') g.fillRect(xx + (k % 3), y + (k / 3 | 0) - 2, 1, 1); xx += ch === '.' ? 3 : 5; } return xx - x; }
+const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'm' : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k' : v >= 100 ? String(Math.round(v)) : v >= 10 ? (Math.round(v * 10) / 10).toFixed(v >= 10 ? 0 : 1) : (Math.round(v * 10) / 10).toFixed(1);
 function statIcon(k, x, y) {
   if (k === 'pow') { g.fillStyle = '#ff9a4d'; g.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, rr = q % 2 ? 2.5 : 6; g.lineTo(x + 6 + Math.cos(a) * rr, y + 6 + Math.sin(a) * rr); } g.closePath(); g.fill(); }
   if (k === 'rng') { g.fillStyle = '#9fd8ec'; g.fillRect(x, y + 5, 9, 2); g.beginPath(); g.moveTo(x + 12, y + 6); g.lineTo(x + 8, y + 2); g.lineTo(x + 8, y + 10); g.closePath(); g.fill(); }
@@ -1006,7 +1023,9 @@ function drawInfo(info, x, y, w) {
     const val = (q, k) => { const Q = WEAPONS[q.id], fq = fx(q), shots = Math.min(fq.vol, 8) * Math.min(fq.fan, 7) * Math.min(fq.para * (Q.twin || 1), 8) * (Q.pellets || 1); return k === 'pow' ? wDmg(q) * shots : k === 'rng' ? wRange(Q) : 1 / Q.cd; };
     const MAXV = { pow: Math.max(60, ...Object.keys(WEAPONS).filter(id => WEAPONS[id].tier <= Math.max(5, tierMax(STAGE) + 1)).map(id => WEAPONS[id].dmg * (WEAPONS[id].pellets || 1) * (WEAPONS[id].twin || 1))) * 1.2, rng: 380, spd: 1 / .1 };
     ['pow', 'rng', 'spd'].forEach((k, i) => {
-      const bx = x + 42 + i * ((w - 50) / 3), bw = (w - 50) / 3 - 26, v = val(it, k), fr = k === 'pow' ? Math.sqrt(Math.min(1, v / MAXV.pow)) : Math.min(1, v / MAXV[k]);
+      const bx = x + 42 + i * ((w - 50) / 3), bw = (w - 50) / 3 - 58, v = val(it, k), fr = k === 'pow' ? Math.sqrt(Math.min(1, v / MAXV.pow)) : Math.min(1, v / MAXV[k]);
+      // 数字：威力＝一回押したときの合計ダメージ、射程＝点（ドット）、速さ＝一秒に何回
+      numTxt(k === 'spd' ? (Math.round(v * 10) / 10).toFixed(1) : fmtN(v), bx + bw + 28, y + 20, k === 'pow' ? '#ffd0a8' : k === 'rng' ? '#cfeaf4' : '#d8f4cc');
       statIcon(k, bx, y + 12); g.fillStyle = '#2a2436'; g.fillRect(bx + 15, y + 15, bw, 6); g.fillStyle = k === 'pow' ? '#ff9a4d' : k === 'rng' ? '#9fd8ec' : '#9fe08a'; g.fillRect(bx + 15, y + 15, Math.max(2, bw * fr), 6);
       if (cur && cur !== it && !info.eq) { const c2 = val(cur, k); if (Math.abs(v - c2) > c2 * .03) { const up = v > c2; g.fillStyle = up ? '#9fe08a' : '#e07a6a'; g.beginPath(); if (up) { g.moveTo(bx + bw + 20, y + 14); g.lineTo(bx + bw + 16, y + 20); g.lineTo(bx + bw + 24, y + 20); } else { g.moveTo(bx + bw + 20, y + 22); g.lineTo(bx + bw + 16, y + 16); g.lineTo(bx + bw + 24, y + 16); } g.closePath(); g.fill(); } }
     });
@@ -1020,7 +1039,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.9', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.12', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

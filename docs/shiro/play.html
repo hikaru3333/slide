@@ -1193,7 +1193,8 @@ const WEAPONS = {
 const TIER_TOP = 17;
 (() => {
   const top = {}; for (const [id, W] of Object.entries(WEAPONS)) if (id !== 'wrench' && (!top[W.g] || WEAPONS[top[W.g]].tier < W.tier)) top[W.g] = id;
-  for (const [gname, id] of Object.entries(top)) { const B = WEAPONS[id]; for (let T = B.tier + 1; T <= TIER_TOP; T++) { const k = T - B.tier, W = Object.assign({}, B, { tier: T, dmg: +(B.dmg * Math.pow(1.3, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); if (B.R) W.R = Math.round(B.R * (1 + .02 * k)); if (B.quake) W.quake = Math.round(B.quake * (1 + .02 * k)); if (B.pierce) W.pierce = B.pierce + (k / 3 | 0); WEAPONS[gname + '_' + T] = W; } }
+  // 段階6より上：一段上がるごとに威力2.2倍（強化10段ぶん＝1+0.12×10）。間隔は少しずつ短く
+  for (const [gname, id] of Object.entries(top)) { const B = WEAPONS[id]; for (let T = B.tier + 1; T <= TIER_TOP; T++) { const k = T - B.tier, W = Object.assign({}, B, { tier: T, dmg: +(B.dmg * Math.pow(2.2, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); if (B.R) W.R = Math.round(B.R * (1 + .02 * k)); if (B.quake) W.quake = Math.round(B.quake * (1 + .02 * k)); if (B.pierce) W.pierce = B.pierce + (k / 3 | 0); WEAPONS[gname + '_' + T] = W; } }
 })();
 // 面ごとに出る武器の段階：1〜3面は面+1まで、そこからは2面ごとに1段ずつ上がる（4,5面→4、6,7面→5、8,9面→6、10,11面→7 …）
 const tierMax = st => st <= 3 ? st + 1 : 4 + Math.floor((st - 4) / 2);
@@ -1410,17 +1411,22 @@ function onHit(n, h, f, dmg) {
     if (!big) n.stun = Math.max(n.stun || 0, .1 * f.knock);
   }
   if (n.hp <= 0) return;
-  if (f.shock) { // 電撃：追加ダメージ・しびれ・近くの1体へ飛び移る
-    _damage(n, dmg * .25 * f.shock, h.x, h.y, 'shock'); popAdd(n, dmg * .25 * f.shock, '#fff06a');
-    if (!isBig(n) && Math.random() < .15 * f.shock) n.stun = Math.max(n.stun || 0, .5);
+  // 炎：燃えて、しばらく続けてダメージを受ける（当てた分だけ燃え残りがたまり、2.5秒ほどかけて燃え尽きる）。床の炎はいままでどおり
+  if (f.fire && n.hp > 0) n.burn = (n.burn || 0) + dmg * .18 * f.fire;
+  if (f.shock) { // 電撃：ぶれの大きい追加ダメージ（たまに大きく跳ねる）・ときどき痺れ・近くの1体へ飛び移る
+    const roll = Math.random(), crit = roll > .85, mul = crit ? 1.4 + Math.random() * 1.2 : .05 + Math.random() * .75, add = dmg * mul * .55 * f.shock;
+    _damage(n, add, h.x, h.y, 'shock'); popAdd(n, add, crit ? '#ffffff' : '#fff06a');
+    if (crit) { for (let k = 0; k < 10; k++) sparks(h.x, h.y, k % 2 ? '#ffffff' : '#fff06a', 1); tone(1600, 400, .12, 'square', .03); }
+    if (n.hp > 0 && Math.random() < Math.min(.45, .06 * f.shock)) n.stun = Math.max(n.stun || 0, isBig(n) ? .25 : .6 + .08 * f.shock);
     let best = null, bd = 70; for (const m of enemies) { if (m === n || m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m), d = Math.hypot(q.x - h.x, q.y - h.y); if (d < bd) { bd = d; best = m; } }
     if (best) { const q = enemyHitbox(best); zaps.push({ x0: h.x, y0: h.y, x1: q.x, y1: q.y, t: 0 }); damage(best, dmg * .2 * f.shock, h.x, h.y, 'shock'); }
     zaps.push({ x0: h.x - 6, y0: h.y - 8, x1: h.x + 6, y1: h.y + 8, t: 0 });
   }
-  if (f.ice) { // 氷結：追加ダメージ・鈍る・4回当てると凍る（ボスは凍らず、鈍るだけ）
-    _damage(n, dmg * .15 * f.ice, h.x, h.y, 'ice'); popAdd(n, dmg * .15 * f.ice, '#a8e8ff');
-    n.chill = 1.2 + .3 * f.ice; n.frost = (n.frost || 0) + 1;
-    if (n.frost >= Math.max(2, 5 - f.ice) && !isBig(n)) { n.frozen = .9 + .3 * f.ice; n.frost = 0; sparks(h.x, h.y, '#e8fbff', 8); }
+  if (f.ice && n.hp > 0) { // 氷結：いつも同じだけの追加ダメージ・鈍る・当て続けると凍る（ボスも、ためれば少しだけ凍る）
+    const add = dmg * .32 * f.ice; _damage(n, add, h.x, h.y, 'ice'); popAdd(n, add, '#a8e8ff');
+    n.chill = Math.max(n.chill || 0, 1.2 + .3 * f.ice); n.frost = (n.frost || 0) + 1;
+    const need = Math.max(2, 6 - f.ice) * (isBig(n) ? 4 : 1);
+    if (n.hp > 0 && n.frost >= need) { n.frozen = isBig(n) ? .5 + .05 * f.ice : .9 + .3 * f.ice; n.frost = 0; sparks(h.x, h.y, '#e8fbff', 12); tone(2800, 1600, .2, 'triangle', .04); }
   }
 }
 
@@ -1627,6 +1633,7 @@ function leash(n, dt) {
   return false;
 }
 updateEnemy = function (n, dt) {
+  if (n.burn > 0 && n.hp > 0) { n.burnT = (n.burnT || 0) + dt; if (n.burnT >= .25) { const d = Math.min(n.burn, Math.max(n.burn * n.burnT / 2.5, 1)); n.burn -= d; _damage(n, d, n.x, n.y - 10, 'fire'); n.burnT = 0; if (n.burn < .5) n.burn = 0; } if (Math.random() < .3) parts.push({ x: n.x + (Math.random() - .5) * 16, y: enemyHitbox(n).y + (Math.random() - .5) * 10, vx: 0, vy: -30, life: .35, col: Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 }); }
   if (mode === 'play' && leash(n, dt)) return;
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
   if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; } if (n.web > 0) n.web -= dt;
@@ -1746,9 +1753,12 @@ function setFam(t) {
 
 // ================= 敵の強さは面ごとに上がる =================
 const HPMUL = { 1: 1, 2: 2, 3: 3.5, 4: 5.5, 5: 7.5, 6: 9.5, 7: 11.5, 8: 13.5, 9: 15.5, 10: 18 };
+// 段階6より上の武器が強くなった（一段2.2倍）分、8・9面は1.7倍、10面は2.9倍、敵（雑魚・中ボス・ボス・ボスの手や発電機）の体力を上げる
+const EHP = { 8: 1.7, 9: 1.7, 10: 2.9 };
 function scaleEnemy(n) {
+  if (!n.bsc && (isBig(n) || n.bossPart)) { n.bsc = 1; const b = EHP[STAGE] || 1; n.maxHp = (n.maxHp || n.hp) * b; n.hp = n.hp * b; }
   if (n.sc) return; n.sc = 1; if (isBig(n)) return;
-  const m = HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5); n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
+  const m = (HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5)) * (EHP[STAGE] || 1); n.maxHp = (n.maxHp || n.hp) * m; n.hp = n.hp * m;
 }
 
 // ================= ドロップ =================
@@ -2102,13 +2112,20 @@ function famStats(t, x, y, w) {
   const cw = (w - 34) / 2;
   items.forEach(([k, v, grows, col], i) => {
     const bx = x + 34 + (i % 2) * cw, by = y + (i / 2 | 0) * 16;
-    if (k === 'rng') { rangeIcon(v, bx, by); return; }
+    if (k === 'rng') { rangeIcon(v, bx, by); if (v) numTxt(String(v), bx + 15, by + 8, '#cfeaf4'); return; }
     if (k === 'dur') timeIcon(bx, by, '#c8a0ff'); else if (k === 'frq') { g.fillStyle = '#ffd27a'; for (let q = 0; q < 3; q++) g.fillRect(bx + q * 4, by + 3, 2, 7); } else if (k === 'def') effIcon(D.def, bx, by); else statIcon(k, bx, by);
-    const bw = cw - 34; g.fillStyle = '#2a2436'; g.fillRect(bx + 15, by + 3, bw, 6); g.fillStyle = col; g.fillRect(bx + 15, by + 3, Math.max(2, bw * Math.min(1, v)), 6);
-    if (k === 'def') { g.fillStyle = '#ffffff'; g.fillRect(bx + 15 + bw * .9, by + 1, 1, 10); digitsC(Math.round(v * 100), bx + bw + 18, by + 10, '#e8f8e0'); }
-    if (grows) { g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(bx + bw + (k === 'def' ? 34 : 20), by + 2); g.lineTo(bx + bw + (k === 'def' ? 31 : 17), by + 7); g.lineTo(bx + bw + (k === 'def' ? 37 : 23), by + 7); g.closePath(); g.fill(); }
+    const bw = cw - 70; g.fillStyle = '#2a2436'; g.fillRect(bx + 15, by + 3, bw, 6); g.fillStyle = col; g.fillRect(bx + 15, by + 3, Math.max(2, bw * Math.min(1, v)), 6);
+    if (k === 'def') { g.fillStyle = '#ffffff'; g.fillRect(bx + 15 + bw * .9, by + 1, 1, 10); }
+    // 数字：効く時間（秒）・飛ぶ速さ（点/秒）・間隔（秒）・威力・守り（%）
+    const num = k === 'def' ? Math.round(v * 100) + '%' : k === 'dur' ? famDur(t).toFixed(1) + 's' : k === 'spd' ? String(Math.round(famFly(t))) : k === 'frq' ? (D.cd / famSpd(t)).toFixed(1) + 's' : fmtN(D.pow * famPow() * famMul(t));
+    const nw = numTxt(num, bx + bw + 19, by + 8, '#ffe29a');
+    if (grows) { const ax = bx + bw + 22 + nw; g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(ax + 3, by + 2); g.lineTo(ax, by + 7); g.lineTo(ax + 6, by + 7); g.closePath(); g.fill(); }
   });
 }
+// 小さな数字（3×5の点）。数字のほか . k m % s を書ける。大きな数は 12.3k・4.5m のように縮める
+const NUMG = { '.': '000000000000010', k: '100100101110101', m: '000110111101101', '%': '101001010100101', s: '000011010001110', '-': '000000111000000' };
+function numTxt(str, x, y, col) { g.fillStyle = col; let xx = x; for (const ch of String(str)) { const d = /[0-9]/.test(ch) ? DIG[+ch] : NUMG[ch]; if (d) for (let k = 0; k < 15; k++) if (d[k] === '1') g.fillRect(xx + (k % 3), y + (k / 3 | 0) - 2, 1, 1); xx += ch === '.' ? 3 : 5; } return xx - x; }
+const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'm' : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k' : v >= 100 ? String(Math.round(v)) : v >= 10 ? (Math.round(v * 10) / 10).toFixed(v >= 10 ? 0 : 1) : (Math.round(v * 10) / 10).toFixed(1);
 function statIcon(k, x, y) {
   if (k === 'pow') { g.fillStyle = '#ff9a4d'; g.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, rr = q % 2 ? 2.5 : 6; g.lineTo(x + 6 + Math.cos(a) * rr, y + 6 + Math.sin(a) * rr); } g.closePath(); g.fill(); }
   if (k === 'rng') { g.fillStyle = '#9fd8ec'; g.fillRect(x, y + 5, 9, 2); g.beginPath(); g.moveTo(x + 12, y + 6); g.lineTo(x + 8, y + 2); g.lineTo(x + 8, y + 10); g.closePath(); g.fill(); }
@@ -2122,7 +2139,9 @@ function drawInfo(info, x, y, w) {
     const val = (q, k) => { const Q = WEAPONS[q.id], fq = fx(q), shots = Math.min(fq.vol, 8) * Math.min(fq.fan, 7) * Math.min(fq.para * (Q.twin || 1), 8) * (Q.pellets || 1); return k === 'pow' ? wDmg(q) * shots : k === 'rng' ? wRange(Q) : 1 / Q.cd; };
     const MAXV = { pow: Math.max(60, ...Object.keys(WEAPONS).filter(id => WEAPONS[id].tier <= Math.max(5, tierMax(STAGE) + 1)).map(id => WEAPONS[id].dmg * (WEAPONS[id].pellets || 1) * (WEAPONS[id].twin || 1))) * 1.2, rng: 380, spd: 1 / .1 };
     ['pow', 'rng', 'spd'].forEach((k, i) => {
-      const bx = x + 42 + i * ((w - 50) / 3), bw = (w - 50) / 3 - 26, v = val(it, k), fr = k === 'pow' ? Math.sqrt(Math.min(1, v / MAXV.pow)) : Math.min(1, v / MAXV[k]);
+      const bx = x + 42 + i * ((w - 50) / 3), bw = (w - 50) / 3 - 58, v = val(it, k), fr = k === 'pow' ? Math.sqrt(Math.min(1, v / MAXV.pow)) : Math.min(1, v / MAXV[k]);
+      // 数字：威力＝一回押したときの合計ダメージ、射程＝点（ドット）、速さ＝一秒に何回
+      numTxt(k === 'spd' ? (Math.round(v * 10) / 10).toFixed(1) : fmtN(v), bx + bw + 28, y + 20, k === 'pow' ? '#ffd0a8' : k === 'rng' ? '#cfeaf4' : '#d8f4cc');
       statIcon(k, bx, y + 12); g.fillStyle = '#2a2436'; g.fillRect(bx + 15, y + 15, bw, 6); g.fillStyle = k === 'pow' ? '#ff9a4d' : k === 'rng' ? '#9fd8ec' : '#9fe08a'; g.fillRect(bx + 15, y + 15, Math.max(2, bw * fr), 6);
       if (cur && cur !== it && !info.eq) { const c2 = val(cur, k); if (Math.abs(v - c2) > c2 * .03) { const up = v > c2; g.fillStyle = up ? '#9fe08a' : '#e07a6a'; g.beginPath(); if (up) { g.moveTo(bx + bw + 20, y + 14); g.lineTo(bx + bw + 16, y + 20); g.lineTo(bx + bw + 24, y + 20); } else { g.moveTo(bx + bw + 20, y + 22); g.lineTo(bx + bw + 16, y + 16); g.lineTo(bx + bw + 24, y + 16); } g.closePath(); g.fill(); } }
     });
@@ -2136,7 +2155,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.9', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.12', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -4725,13 +4744,13 @@ const BR8R = 34; // 大樽の半径
 function rollStep8(n, dt) {
   // 縦と横を別々に動かし、ぶつかった向きだけ跳ね返す
   let bounced = false;
-  for (let s2 = 0; s2 < 2; s2++) { const sx = n.vx * dt / 2, sy = n.vy * dt / 2;
-    if (move(n, sx, 0, BR8R - 6)) { n.vx = -n.vx; bounced = true; }
-    if (move(n, 0, sy, BR8R - 6)) { n.vy = -n.vy; bounced = true; } }
-  n.rp += Math.hypot(n.vx, n.vy) * dt / BR8R; n.ra = Math.atan2(n.vy, n.vx);
+  for (let s2 = 0; s2 < 2; s2++) { const sx = n.rvx * dt / 2, sy = n.rvy * dt / 2;
+    if (move(n, sx, 0, BR8R - 6)) { n.rvx = -n.rvx; bounced = true; }
+    if (move(n, 0, sy, BR8R - 6)) { n.rvy = -n.rvy; bounced = true; } }
+  n.rp += Math.hypot(n.rvx, n.rvy) * dt / BR8R; n.ra = Math.atan2(n.rvy, n.rvx);
   return bounced;
 }
-function aimRoll8(n, spd, lead) { const tx = girl.x + (lead ? girl.vx || 0 : 0) * .3, ty = girl.y, a = Math.atan2(ty - n.y, tx - n.x); n.vx = Math.cos(a) * spd; n.vy = Math.sin(a) * spd; n.ra = a; }
+function aimRoll8(n, spd, lead) { const tx = girl.x + (lead ? girl.vx || 0 : 0) * .3, ty = girl.y, a = Math.atan2(ty - n.y, tx - n.x); n.rvx = Math.cos(a) * spd; n.rvy = Math.sin(a) * spd; n.ra = a; }
 FOES.brewer = {
   boss: 1, kb: 0, cfg: { on: n => SK.bossOn && n.hp > 0, sum: [[12, ['corker', 'corker']], [9, ['corker', 'tapster']], [7, ['corker', 'corker', 'tapster']]] },
   hit: n => ({ x: n.x, y: n.y - 30 - n.h, r: 38 }),
@@ -4754,12 +4773,12 @@ FOES.brewer = {
       if (rollStep8(n, dt)) { shake = Math.max(shake, 6); SFX.slam(); for (let k = 0; k < 10; k++) sparks(n.x, n.y - 20, k % 2 ? '#8a5a34' : '#c8a050', 1);
         n.bounce--;
         // 跳ね返ると、少女のほうへ向き直す（体力が減るほど正確に）
-        if (n.bounce > 0) { const a = Math.atan2(girl.y - n.y, girl.x - n.x), b = Math.atan2(n.vy, n.vx), w = p >= 3 ? .8 : p >= 2 ? .55 : .3, c = b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) * w; n.vx = Math.cos(c) * ROLL; n.vy = Math.sin(c) * ROLL;
+        if (n.bounce > 0) { const a = Math.atan2(girl.y - n.y, girl.x - n.x), b = Math.atan2(n.rvy, n.rvx), w = p >= 3 ? .8 : p >= 2 ? .55 : .3, c = b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) * w; n.rvx = Math.cos(c) * ROLL; n.rvy = Math.sin(c) * ROLL;
           // 体力が減ると、ぶつかるたびに酒のしぶき（たまを周りへ）
           if (p >= 2) { const N = p >= 3 ? 12 : 8; for (let k = 0; k < N; k++) { const a2 = k / N * 6.28 + Math.random() * .2; fshot(n.x, n.y - 20, Math.cos(a2) * 150, Math.sin(a2) * 150, { col: '#e8c060', r: 5 }); } } }
         else { n.st = 'idle'; n.h = 0; n.dizzy = p >= 3 ? 1.0 : 1.4; n.cd = .3; shake = 9; rings.push({ x: n.x, y: n.y, r: 70, t: 0, dur: .3, wave: true }); } }
       // 転がりながら、小さな樽をはじき出す（横へ）・ガスを残す
-      n.tr += dt; if (p >= 2 && n.tr > (p >= 3 ? .22 : .32)) { n.tr = 0; const sgn = Math.random() < .5 ? -1 : 1, px = -n.vy, py = n.vx, l = Math.hypot(px, py) || 1; fshot(n.x, n.y - 20, px / l * 170 * sgn, py / l * 170 * sgn, { col: '#c8a050', r: 6 }); }
+      n.tr += dt; if (p >= 2 && n.tr > (p >= 3 ? .22 : .32)) { n.tr = 0; const sgn = Math.random() < .5 ? -1 : 1, px = -n.rvy, py = n.rvx, l = Math.hypot(px, py) || 1; fshot(n.x, n.y - 20, px / l * 170 * sgn, py / l * 170 * sgn, { col: '#c8a050', r: 6 }); }
       if (p >= 3 && Math.random() < dt * 1.2 && S8.puffs.length < 10) S8.puffs.push({ x: n.x, y: n.y, r: 30, t: 0, life: 10, boom: false });
       if (d < BR8R + 10) hurtGirl(2, n.x, n.y);
       if (n.t > 9) { n.st = 'idle'; n.cd = .5; } }
@@ -5394,7 +5413,7 @@ FOES.pierrot = {
     if (n.st === 'walk') { // 長い脚でゆらゆら間合いをとる
       const want = d < 150 ? -1 : d > 230 ? 1 : 0, sx = dx / (d || 1), sy = dy / (d || 1); n.x += (sx * want + Math.cos(n.a * 1.3) * .6) * 90 * dt; n.y += (sy * want + Math.sin(n.a * 1.7) * .4) * 70 * dt; stageClamp10(n);
       n.cd -= dt * (1 + (p - 1) * .2); if (n.cd <= 0) { n.t = 0; n.did = 0; n.n2 = (n.n2 || 0) + 1; const r = Math.random();
-        n.st = n.n2 % 4 === 0 ? 'vanish' : r < .24 ? 'spiral' : r < .46 ? 'fan' : r < .64 ? 'ring' : r < .82 ? 'string' : 'doves'; if (n.st === 'ring' || n.st === 'spiral') tone(500, 900, .3, 'triangle', .04); } }
+        n.st = n.n2 % 4 === 0 && spotLit10() < 3 ? 'vanish' : r < .24 ? 'spiral' : r < .46 ? 'fan' : r < .64 ? 'ring' : r < .82 ? 'string' : 'doves'; if (n.st === 'ring' || n.st === 'spiral') tone(500, 900, .3, 'triangle', .04); } }
     else if (n.st === 'spiral') { // トランプの渦：回りながら吐き出す
       const T = 1.6 + p * .2; n.sp = (n.sp || 0) + dt; const gap = p >= 3 ? .045 : .07; while (n.sp > gap) { n.sp -= gap; const [hx, hy] = pierrotHand10(n, 1), a = n.t * (p >= 2 ? 5.5 : 4.5); card10(hx, hy, a, 150); card10(hx, hy, a + Math.PI, 150); if (p >= 2) card10(hx, hy, -a * .7 + 1, 120, { col: '#ffd0d8' }); }
       if (n.t > T) { n.st = 'bow'; n.t = 0; } }
@@ -5586,20 +5605,70 @@ function drawPierrot10(n) {
 function closeBars10() { for (let x = STAGE10[0]; x <= STAGE10[2]; x++) MAP[BARS10][x] = 'B'; if (girl.y > BARS10 * TS - 4 && girl.y < (BARS10 + 1) * TS + 4) girl.y = BARS10 * TS - 6; dirty = true; SFX.gate(); shake = 6; }
 function openBars10() { for (let x = STAGE10[0]; x <= STAGE10[2]; x++) if (MAP[BARS10][x] === 'B') MAP[BARS10][x] = '.'; dirty = true; }
 
+
+// ================= 舞台照明（7面の燭台のような助け） =================
+// 舞台の両脇の通路に照明が4つ。叩く・撃つ・爆発・E・鳥で点く。点いている照明は、ボスを照らす。
+//   1つ点くごとに、ボス（大人形・その手・道化）へのダメージ +25%（4つで2倍）。3つ以上点いていると、道化は煙で消えられない。
+//   点けた照明は20秒のあいだ消されない。ボスはときどきカードを投げて照明を割る（体力が半分を切ると早く）。
+const SPOT10 = [[22, 6], [60, 6], [22, 13], [60, 13]], SPOT10G = 20;
+const SP10 = { lit: {}, at: {}, cd: 18 };
+const spotKey10 = i => 's' + i;
+function spotLit10() { return SPOT10.filter((_, i) => SP10.lit[spotKey10(i)]).length; }
+const spotGuard10 = i => SP10.lit[spotKey10(i)] && time - (SP10.at[spotKey10(i)] || -99) < SPOT10G;
+function spotOn10(i) { const k = spotKey10(i); if (SP10.lit[k]) return; SP10.lit[k] = 1; SP10.at[k] = time; SFX.gate(); tone(300, 900, .4, 'triangle', .05); const [x, y] = SPOT10[i]; for (let q = 0; q < 16; q++) sparks(TC(x), y * TS + 6, '#fff3c0', 1); }
+function spotOff10(i) { const k = spotKey10(i); if (!SP10.lit[k] || spotGuard10(i)) return; delete SP10.lit[k]; SFX.clank(); tone(500, 120, .3, 'square', .04); const [x, y] = SPOT10[i]; for (let q = 0; q < 14; q++) sparks(TC(x), y * TS + 6, q % 2 ? '#cfd6e6' : '#fff3c0', 1); }
+function spotReset10() { SP10.lit = {}; SP10.at = {}; SP10.cd = 18; }
+const spotBoss10 = () => enemies.find(e => (e.kind === 'pierrot' || e.kind === 'marionette') && e.hp > 0 && e.st !== 'gone' && e.st !== 'crash');
+// ダメージを上げる
+for (const k of ['marionette', 'mhand', 'pierrot']) { const F = FOES[k]; if (!F) continue; const o = F.armor; F.armor = function (n, ...a) { const r = o ? o.call(this, n, ...a) : { mul: 1, armored: false }; if (!r || r.mul <= 0) return r; const c = spotLit10(); return { mul: r.mul * (1 + .25 * c), armored: r.armored && c < 2 }; }; }
+function spotUpdate10(dt) {
+  if (mode !== 'play') return;
+  // 点ける：叩く・撃つ
+  SPOT10.forEach(([x, y], i) => { if (SP10.lit[spotKey10(i)]) return; const X = TC(x), Y = y * TS + 8;
+    if (girl.atk > .03 && Math.hypot(girl.x - X, girl.y - 16 - Y) < 56) return spotOn10(i);
+    for (const b of bolts) if (Math.hypot(b.x - X, b.y - Y) < 18) return spotOn10(i);
+    if (typeof beams !== 'undefined') for (const b of beams) if (segD(X, Y, b.x0, b.y0, b.x1, b.y1) < 12) return spotOn10(i); });
+  // ボスが照明を割る
+  const B = spotBoss10(); if (!B || !SK.bossOn || SK.bossDead || B.st === 'wake' || B.st === 'emerge' || B.st === 'snap') return;
+  SP10.cd -= dt; if (SP10.cd > 0) return;
+  SP10.cd = B.hp < B.maxHp * .5 ? 13 : 18;
+  const can = SPOT10.map((_, i) => i).filter(i => SP10.lit[spotKey10(i)] && !spotGuard10(i)); if (!can.length) return;
+  const i = can[Math.random() * can.length | 0], [x, y] = SPOT10[i], sx = B.x, sy = B.kind === 'pierrot' ? B.y - 40 : HEADY10, tx = TC(x), ty = y * TS + 8, T = .8;
+  rings.push({ x: tx, y: ty + 10, r: 26, t: 0, dur: T, warn: true });
+  fshot(sx, sy, (tx - sx) / T, (ty - sy) / T, { col: '#ff6a8a', r: 5, life: T, card: 1 }); later(T, () => spotOff10(i));
+}
+function spotObjs10(objs) {
+  const B = spotBoss10();
+  SPOT10.forEach(([x, y], i) => { const X = TC(x), Y = y * TS, on = !!SP10.lit[spotKey10(i)], gd = spotGuard10(i);
+    objs.push({ y: Y + 30, d: () => {
+      // 光の帯：照明からボスへ
+      if (on && B && SK.bossOn) { const bx = B.x, by = B.kind === 'pierrot' ? B.y - 30 : HEADY10 + 10, a = Math.atan2(by - (Y + 8), bx - X), L = Math.hypot(bx - X, by - (Y + 8)); g.save(); g.translate(X, Y + 8); g.rotate(a); const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, `rgba(255,243,192,${gd ? .38 : .26})`); gr.addColorStop(1, 'rgba(255,243,192,.03)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, -4); g.lineTo(L, -34); g.lineTo(L, 34); g.lineTo(0, 4); g.closePath(); g.fill(); g.restore(); }
+      // 台と灯具
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(X, Y + 28, 10, 3, 0, 0, 7); g.fill();
+      g.fillStyle = '#3a3440'; g.fillRect(X - 1, Y + 12, 3, 16); g.fillRect(X - 7, Y + 26, 15, 3);
+      const face = x < 40 ? 1 : -1; g.fillStyle = '#5a5466'; g.fillRect(X - 7, Y + 2, 14, 11); g.fillStyle = on ? (gd ? '#fffbe0' : '#fff3c0') : '#2a2630'; g.fillRect(face > 0 ? X + 5 : X - 8, Y + 3, 3, 9);
+      if (on && gd) { const k = (SPOT10G - (time - SP10.at[spotKey10(i)])) / SPOT10G; g.fillStyle = '#ffd27a'; g.fillRect(X - 8, Y - 3, 16 * k, 2); }
+      if (!on) { const a = .2 + .25 * Math.max(0, 1 - Math.hypot(girl.x - X, girl.y - Y) / 180) * (.5 + .5 * Math.sin(time * 5)); g.fillStyle = `rgba(255,243,192,${a})`; g.fillRect(X - 8, Y + 1, 16, 13); } } }); });
+}
+function spotLights10(L) { SPOT10.forEach(([x, y], i) => { if (SP10.lit[spotKey10(i)]) L.push({ x: TC(x), y: y * TS + 8, r: spotGuard10(i) ? 120 : 96 }); }); const B = spotBoss10(); if (B && SK.bossOn && spotLit10()) L.push({ x: B.x, y: B.kind === 'pierrot' ? B.y - 30 : HEADY10, r: 50 + 18 * spotLit10() }); }
+
 defineStage(10, {
   build: build10, start: [10, 35], cp: [4.5, 30.6], benches: [[3, 29, 4.5, 30.6]],
   loot: { '19,39': 'goldgear', '59,41': 'card' },
   spawn(E) { E(makeDoll, [[12, 33], [16, 37]]); },
   boss: { make: makeMarionette, at: [42, 6] }, arena: [23, 4, 59, 14], needMid: false, needKey: true, stairs: [41, 5],
   onBoss() { HOOK.shotThru = c => c === 'y' || c === 'B'; closeBars10(); HOOK.camY = ty => SK.bossOn && !SK.bossDead ? Math.min(ty, 2.6 * TS) : ty; },
-  onRespawn() { openBars10(); S10.candy.length = 0; S10.wreck = null; S10.tremble = 0; if (!SK.bossDead) { fillM(MAP, BODY10[0], BODY10[1], BODY10[2], BODY10[3], 'y'); dirty = true; } },
-  onStart() { HOOK.shotThru = c => c === 'y' || c === 'B'; },
+  onRespawn() { spotReset10(); openBars10(); S10.candy.length = 0; S10.wreck = null; S10.tremble = 0; if (!SK.bossDead) { fillM(MAP, BODY10[0], BODY10[1], BODY10[2], BODY10[3], 'y'); dirty = true; } },
+  interact(L) { SPOT10.forEach(([x, y], i) => { if (!SP10.lit[spotKey10(i)] && Math.hypot(girl.x - TC(x), girl.y - (y + 1) * TS) < 44) L.push({ p: [TC(x), (y + 1) * TS], act: () => spotOn10(i) }); }); },
+  birdTargets: () => SPOT10.map(([x, y], i) => ({ x: TC(x), y: y * TS + 8, i })).filter(o => !SP10.lit[spotKey10(o.i)]).map(o => ({ x: o.x, y: o.y, act: () => spotOn10(o.i) })),
+  explode(x, y, R) { SPOT10.forEach(([sx, sy], i) => { if (Math.hypot(TC(sx) - x, sy * TS + 8 - y) < R + 20) spotOn10(i); }); },
+  onStart() { spotReset10(); HOOK.shotThru = c => c === 'y' || c === 'B'; },
   lantern: () => { const b = bossOf(); if (b && b.st === 'wake') return b.t < 3.4 ? 46 : 60; return b && SK.bossOn && b.hp > 0 && b.hp < b.maxHp * .3 ? 64 : 84; }, tint: 'rgba(60,20,30,.14)',
   solid: s10solid, sight: s10sight, tile: s10tile,
-  objs(objs) { stageDecor(objs); for (const w of S10.wreck || []) objs.push({ y: w.y, d: () => drawWreck10(w) }); for (const c of S10.candy) objs.push({ y: c.y + 2, d: () => drawCandy10(c) }); if (S10.keyFly && S10.keyFly.t > 0) { const k = S10.keyFly; objs.push({ y: k.y, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(k.x, k.y, 8, 3, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,226,154,${.3 + .2 * Math.sin(time * 10)})`; g.beginPath(); g.arc(k.x, k.y - 12 - k.z, 14, 0, 7); g.fill(); glyph(g, 'ckey', k.x - 16, k.y - 28 - k.z, 2); if (Math.random() < .5) sparks(k.x, k.y - 12 - k.z, '#ffd27a', 1); } }); } },
-  update(dt) { finale10(dt); wreckUpdate10(dt); if (mode === 'play') candyUpdate10(dt); for (const n of enemies) if (n.kind === 'marionette' && n.st === 'crash') { n.crash = Math.min(1, Math.max(0, (n.t - .8) / .4) ** 2); }
+  objs(objs) { stageDecor(objs); spotObjs10(objs); for (const w of S10.wreck || []) objs.push({ y: w.y, d: () => drawWreck10(w) }); for (const c of S10.candy) objs.push({ y: c.y + 2, d: () => drawCandy10(c) }); if (S10.keyFly && S10.keyFly.t > 0) { const k = S10.keyFly; objs.push({ y: k.y, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(k.x, k.y, 8, 3, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,226,154,${.3 + .2 * Math.sin(time * 10)})`; g.beginPath(); g.arc(k.x, k.y - 12 - k.z, 14, 0, 7); g.fill(); glyph(g, 'ckey', k.x - 16, k.y - 28 - k.z, 2); if (Math.random() < .5) sparks(k.x, k.y - 12 - k.z, '#ffd27a', 1); } }); } },
+  update(dt) { spotUpdate10(dt); finale10(dt); wreckUpdate10(dt); if (mode === 'play') candyUpdate10(dt); for (const n of enemies) if (n.kind === 'marionette' && n.st === 'crash') { n.crash = Math.min(1, Math.max(0, (n.t - .8) / .4) ** 2); }
     if (SK.bossDead) { S10.fall = Math.min(3, S10.fall + dt); if (S10.fall > 1.4 && at(BODY10[0], BODY10[1]) === 'y') { fillM(MAP, BODY10[0], BODY10[1], BODY10[2], BODY10[3], 'S'); dirty = true; SFX.slam(); shake = 10; } } },
-  lights(L) { const b = enemies.find(e => e.kind === 'pierrot' && e.st !== 'gone') || bossOf(); const early = b && b.st === 'wake' && b.t < 3; if (b && SK.bossOn && !early) { L.push({ x: b.x, y: b.kind === 'pierrot' ? b.y - 40 : HEADY10, r: b.st === 'wake' ? 120 + Math.min(1, (b.t - 3) / .4) * 60 : 170 }); for (const e of hands10(b)) if (e.hp > 0) L.push({ x: e.x, y: e.y - e.h, r: 80 }); } if (!early) for (const x of [30, 52]) L.push({ x: TC(x), y: 8 * TS, r: 110 }); },
+  lights(L) { spotLights10(L); const b = enemies.find(e => e.kind === 'pierrot' && e.st !== 'gone') || bossOf(); const early = b && b.st === 'wake' && b.t < 3; if (b && SK.bossOn && !early) { L.push({ x: b.x, y: b.kind === 'pierrot' ? b.y - 40 : HEADY10, r: b.st === 'wake' ? 120 + Math.min(1, (b.t - 3) / .4) * 60 : 170 }); for (const e of hands10(b)) if (e.hp > 0) L.push({ x: e.x, y: e.y - e.h, r: 80 }); } if (!early) for (const x of [30, 52]) L.push({ x: TC(x), y: 8 * TS, r: 110 }); },
   glow(G) { const b = bossOf(); if (b && SK.bossOn && b.hp > 0) G.push({ x: b.x, y: b.kind === 'pierrot' ? b.y - 40 : HEADY10, r: 120, c: 'rgba(255,120,130,.12)' }); },
 });
 </script>
@@ -5796,14 +5865,37 @@ function favorItem(k) {
     const r = df(n);
     const L = FAVOR[n.kind]; if (L && !n.favored) { n.favored = 1; for (const [k, p] of L) if (Math.random() < p) { const it = favorItem(k); if (it) drop(it, n.x + (Math.random() - .5) * 20, n.y + 10, 1); } }
     return r; }; }
-// どの敵から出やすいか（図鑑用に逆引き）
+// 敵が出てくる面（図鑑で、どの面で倒すとどの段階が出るかを正しく示すため）
+const ENEMY_ST = {
+  rat: [1, 2, 3], war: [1, 2, 3], machine: [1], spider: [1, 2, 3, 4, 5, 6, 7], bat: [1, 2, 3, 4, 5, 6, 7, 8, 9], brute: [1, 2, 3, 4, 5, 6, 8],
+  beetle: [1, 2, 3, 4, 5], wyvern: [2, 3, 4, 5], pump: [2], keeper: [3], golem: [4, 5, 6, 8], sentry: [4, 5, 6, 8], mole: [5], pickman: [5, 6, 8, 9],
+  snowman: [6], wraith: [7], armork: [7], snuffer: [7], corker: [8], tapster: [8], cagebot: [9], doll: [10],
+  hound: [1], crab: [2], knight: [3], sawbot: [4], drillmole: [5], yeti: [6], graveknight: [7], barrelgolem: [8],
+  boss: [1], pboss: [2], tboss: [3], colossus: [4], driller: [5], frostworks: [6], priest: [7], brewer: [8], winch: [9], marionette: [10], pierrot: [10],
+};
+// 中ボスが初めて倒れたときに必ず落とす武器
+const MID_W = { hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
+// 武器の段階 T が、面 s の敵の落とし物として出るか（その面の上から二段）／隠し部屋で出るか（その面の上と、さらに一つ上）
+const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
+const wTierSecret = (T, s) => T <= tierMax(s) + 1 && T >= tierMax(s);
+// どこから出るか：[{ kind, st:[面…] }]。'*any' はどの敵でも（ふだんの落とし物・箱）、'*secret' は隠し部屋
 function dexSources(k) {
-  const out = [];
-  let key = k; if (k.startsWith('m:')) key = k.slice(2); if (k.startsWith('w:') && WEAPONS[k.slice(2)]) key = 'w:' + WEAPONS[k.slice(2)].g;
-  for (const [kind, L] of Object.entries(FAVOR)) for (const [it] of L) if (it === key && !out.includes(kind)) out.push(kind);
-  if (k.startsWith('w:')) for (const [kind, w] of Object.entries(BOSS_W)) if (w === k && !out.includes(kind)) out.push(kind);
-  if (k === 'f:weaver' && !out.includes('marionette')) out.push('marionette');
-  if (k === 'f:bird') out.push('*bird');
+  const out = [], add = (kind, sts) => { if (sts.length) out.push({ kind, st: sts }); };
+  if (k.startsWith('w:')) {
+    const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier;
+    for (const [kind, L] of Object.entries(FAVOR)) if (L.some(([it]) => it === fam)) add(kind, (ENEMY_ST[kind] || []).filter(s => wTierAt(T, s)));
+    for (const [kind, w] of Object.entries(BOSS_W)) if (w === k) add(kind, ENEMY_ST[kind] || []);
+    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || []);
+    const all = []; for (let s = 1; s <= 10; s++) if (wTierAt(T, s)) all.push(s); add('*any', all);
+    const sec = []; for (let s = 1; s <= 10; s++) if (wTierSecret(T, s)) sec.push(s); add('*secret', sec);
+    return out;
+  }
+  const key = k.startsWith('m:') ? k.slice(2) : k;
+  for (const [kind, L] of Object.entries(FAVOR)) if (L.some(([it]) => it === key)) add(kind, ENEMY_ST[kind] || []);
+  if (k === 'f:weaver') add('marionette', [10]);
+  if (k === 'f:bird') add('*bird', [1]);
+  if (k.startsWith('c:')) { add('*any', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); add('*secret', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); }
+  if (k.startsWith('m:') && ['gear', 'nail', 'wood', 'powder'].includes(key)) add('*any', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   return out;
 }
 
@@ -5821,6 +5913,8 @@ const PSCALE = { hound: .45, crab: .4, knight: .45, sawbot: .4, drillmole: .4, y
 function enemyPortrait(kind, x, y, s = 30) {
   g.save(); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y, s, s); g.beginPath(); g.rect(x, y, s, s); g.clip();
   if (kind === '*bird') { glyph(g, 'f:bird', x + 7, y + 7, 1); g.restore(); return; }
+  if (kind === '*any') { g.fillStyle = '#7c5232'; g.fillRect(x + 6, y + 8, 20, 18); g.fillStyle = '#5a3a22'; g.fillRect(x + 6, y + 16, 20, 2); g.fillRect(x + 15, y + 8, 2, 18); g.restore(); return; }
+  if (kind === '*secret') { g.fillStyle = '#4a2a5a'; g.fillRect(x + 6, y + 12, 20, 14); g.fillStyle = '#5a3a6a'; g.fillRect(x + 5, y + 7, 22, 7); g.fillStyle = '#c8a050'; g.fillRect(x + 5, y + 7, 22, 2); g.fillRect(x + 15, y + 12, 2, 14); g.fillStyle = '#ffd27a'; g.fillRect(x + 14, y + 14, 4, 3); g.restore(); return; }
   const n = { kind, x: 0, y: 0, hx: 0, hy: 0, hp: 10, maxHp: 10, st: 'idle', t: 1, face: 1, dir: 'down', flash: 0, stun: 0, vx: 0, vy: 0, cd: 1, h: 0, sc: 1, a: 0, cx: 0, cy: 0, dd: [0, 1], step: 0, owner: { hp: 0 }, wob: 0 };
   const sc = (PSCALE[kind] || .75) * s / 30;
   g.translate(x + s / 2, y + s - 3); g.scale(sc, sc);
@@ -5865,13 +5959,21 @@ window.drawDexInfo = function (k, x, y, w) {
   const own = dexHas(k), ic = dexIcon(k, own);
   if (k.startsWith('c:')) g.drawImage(ic, x + 6, y + 2, 24, 32); else g.drawImage(ic, x + 4, y + 2, 32, 32);
   if (own && k.startsWith('w:')) { const T = WEAPONS[k.slice(2)].tier; g.fillStyle = TIER_COL[T] || '#a07850'; g.fillRect(x + 4, y + 36, 32, 3); }
-  // 出やすい敵
+  // 出やすい敵（下の数字はその敵からこれが出る面）
   const src = dexSources(k);
   g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 44, y + 12); g.lineTo(x + 52, y + 18); g.lineTo(x + 44, y + 24); g.closePath(); g.fill();
-  if (!src.length) { // どこでも（箱や樽・敵の落とし物）
-    g.fillStyle = '#7c5232'; g.fillRect(x + 60, y + 6, 26, 24); g.fillStyle = '#5a3a22'; g.fillRect(x + 60, y + 16, 26, 3); g.fillRect(x + 71, y + 6, 3, 24); return; }
-  src.slice(0, Math.floor((w - 60) / 34)).forEach((kind, i) => enemyPortrait(kind, x + 60 + i * 34, y + 3, 32));
+  if (!src.length) { // まだどこからも出ない
+    g.strokeStyle = '#8a8098'; g.lineWidth = 2; g.beginPath(); g.arc(x + 72, y + 13, 6, Math.PI, 0); g.stroke(); g.fillStyle = '#8a8098'; g.fillRect(x + 64, y + 13, 16, 12); g.fillStyle = '#2a2436'; g.fillRect(x + 71, y + 17, 2, 4); return; }
+  const n = Math.floor((w - 60) / 38); src.slice(0, n).forEach((o, i) => { const px = x + 60 + i * 38; enemyPortrait(o.kind, px, y + 1, 30);
+    const st = o.st, txt = st.length === 1 ? String(st[0]) : st[st.length - 1] - st[0] === st.length - 1 ? st[0] + '-' + st[st.length - 1] : st.join(',');
+    dexDigits(txt, px + 15, y + 40); });
 };
+
+// 数字と「-」「,」を小さく（真ん中寄せ）
+function dexDigits(txt, cx, y) {
+  const wd = txt.length * 5; let xx = cx - wd / 2;
+  for (const ch of txt) { if (ch === '-') { g.fillStyle = '#c8c0d8'; g.fillRect(xx, y - 1, 3, 1); } else if (ch === ',') { g.fillStyle = '#c8c0d8'; g.fillRect(xx + 1, y + 1, 1, 2); } else digitsC(+ch, xx, y, '#ffe29a'); xx += 5; }
+}
 </script>
 <script>
 // 夜明けの城 — タイトル・城の地図（ステージ選択）・セーブ

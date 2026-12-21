@@ -63,14 +63,37 @@ function favorItem(k) {
     const r = df(n);
     const L = FAVOR[n.kind]; if (L && !n.favored) { n.favored = 1; for (const [k, p] of L) if (Math.random() < p) { const it = favorItem(k); if (it) drop(it, n.x + (Math.random() - .5) * 20, n.y + 10, 1); } }
     return r; }; }
-// どの敵から出やすいか（図鑑用に逆引き）
+// 敵が出てくる面（図鑑で、どの面で倒すとどの段階が出るかを正しく示すため）
+const ENEMY_ST = {
+  rat: [1, 2, 3], war: [1, 2, 3], machine: [1], spider: [1, 2, 3, 4, 5, 6, 7], bat: [1, 2, 3, 4, 5, 6, 7, 8, 9], brute: [1, 2, 3, 4, 5, 6, 8],
+  beetle: [1, 2, 3, 4, 5], wyvern: [2, 3, 4, 5], pump: [2], keeper: [3], golem: [4, 5, 6, 8], sentry: [4, 5, 6, 8], mole: [5], pickman: [5, 6, 8, 9],
+  snowman: [6], wraith: [7], armork: [7], snuffer: [7], corker: [8], tapster: [8], cagebot: [9], doll: [10],
+  hound: [1], crab: [2], knight: [3], sawbot: [4], drillmole: [5], yeti: [6], graveknight: [7], barrelgolem: [8],
+  boss: [1], pboss: [2], tboss: [3], colossus: [4], driller: [5], frostworks: [6], priest: [7], brewer: [8], winch: [9], marionette: [10], pierrot: [10],
+};
+// 中ボスが初めて倒れたときに必ず落とす武器
+const MID_W = { hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
+// 武器の段階 T が、面 s の敵の落とし物として出るか（その面の上から二段）／隠し部屋で出るか（その面の上と、さらに一つ上）
+const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
+const wTierSecret = (T, s) => T <= tierMax(s) + 1 && T >= tierMax(s);
+// どこから出るか：[{ kind, st:[面…] }]。'*any' はどの敵でも（ふだんの落とし物・箱）、'*secret' は隠し部屋
 function dexSources(k) {
-  const out = [];
-  let key = k; if (k.startsWith('m:')) key = k.slice(2); if (k.startsWith('w:') && WEAPONS[k.slice(2)]) key = 'w:' + WEAPONS[k.slice(2)].g;
-  for (const [kind, L] of Object.entries(FAVOR)) for (const [it] of L) if (it === key && !out.includes(kind)) out.push(kind);
-  if (k.startsWith('w:')) for (const [kind, w] of Object.entries(BOSS_W)) if (w === k && !out.includes(kind)) out.push(kind);
-  if (k === 'f:weaver' && !out.includes('marionette')) out.push('marionette');
-  if (k === 'f:bird') out.push('*bird');
+  const out = [], add = (kind, sts) => { if (sts.length) out.push({ kind, st: sts }); };
+  if (k.startsWith('w:')) {
+    const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier;
+    for (const [kind, L] of Object.entries(FAVOR)) if (L.some(([it]) => it === fam)) add(kind, (ENEMY_ST[kind] || []).filter(s => wTierAt(T, s)));
+    for (const [kind, w] of Object.entries(BOSS_W)) if (w === k) add(kind, ENEMY_ST[kind] || []);
+    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || []);
+    const all = []; for (let s = 1; s <= 10; s++) if (wTierAt(T, s)) all.push(s); add('*any', all);
+    const sec = []; for (let s = 1; s <= 10; s++) if (wTierSecret(T, s)) sec.push(s); add('*secret', sec);
+    return out;
+  }
+  const key = k.startsWith('m:') ? k.slice(2) : k;
+  for (const [kind, L] of Object.entries(FAVOR)) if (L.some(([it]) => it === key)) add(kind, ENEMY_ST[kind] || []);
+  if (k === 'f:weaver') add('marionette', [10]);
+  if (k === 'f:bird') add('*bird', [1]);
+  if (k.startsWith('c:')) { add('*any', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); add('*secret', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); }
+  if (k.startsWith('m:') && ['gear', 'nail', 'wood', 'powder'].includes(key)) add('*any', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   return out;
 }
 
@@ -88,6 +111,8 @@ const PSCALE = { hound: .45, crab: .4, knight: .45, sawbot: .4, drillmole: .4, y
 function enemyPortrait(kind, x, y, s = 30) {
   g.save(); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y, s, s); g.beginPath(); g.rect(x, y, s, s); g.clip();
   if (kind === '*bird') { glyph(g, 'f:bird', x + 7, y + 7, 1); g.restore(); return; }
+  if (kind === '*any') { g.fillStyle = '#7c5232'; g.fillRect(x + 6, y + 8, 20, 18); g.fillStyle = '#5a3a22'; g.fillRect(x + 6, y + 16, 20, 2); g.fillRect(x + 15, y + 8, 2, 18); g.restore(); return; }
+  if (kind === '*secret') { g.fillStyle = '#4a2a5a'; g.fillRect(x + 6, y + 12, 20, 14); g.fillStyle = '#5a3a6a'; g.fillRect(x + 5, y + 7, 22, 7); g.fillStyle = '#c8a050'; g.fillRect(x + 5, y + 7, 22, 2); g.fillRect(x + 15, y + 12, 2, 14); g.fillStyle = '#ffd27a'; g.fillRect(x + 14, y + 14, 4, 3); g.restore(); return; }
   const n = { kind, x: 0, y: 0, hx: 0, hy: 0, hp: 10, maxHp: 10, st: 'idle', t: 1, face: 1, dir: 'down', flash: 0, stun: 0, vx: 0, vy: 0, cd: 1, h: 0, sc: 1, a: 0, cx: 0, cy: 0, dd: [0, 1], step: 0, owner: { hp: 0 }, wob: 0 };
   const sc = (PSCALE[kind] || .75) * s / 30;
   g.translate(x + s / 2, y + s - 3); g.scale(sc, sc);
@@ -132,10 +157,18 @@ window.drawDexInfo = function (k, x, y, w) {
   const own = dexHas(k), ic = dexIcon(k, own);
   if (k.startsWith('c:')) g.drawImage(ic, x + 6, y + 2, 24, 32); else g.drawImage(ic, x + 4, y + 2, 32, 32);
   if (own && k.startsWith('w:')) { const T = WEAPONS[k.slice(2)].tier; g.fillStyle = TIER_COL[T] || '#a07850'; g.fillRect(x + 4, y + 36, 32, 3); }
-  // 出やすい敵
+  // 出やすい敵（下の数字はその敵からこれが出る面）
   const src = dexSources(k);
   g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 44, y + 12); g.lineTo(x + 52, y + 18); g.lineTo(x + 44, y + 24); g.closePath(); g.fill();
-  if (!src.length) { // どこでも（箱や樽・敵の落とし物）
-    g.fillStyle = '#7c5232'; g.fillRect(x + 60, y + 6, 26, 24); g.fillStyle = '#5a3a22'; g.fillRect(x + 60, y + 16, 26, 3); g.fillRect(x + 71, y + 6, 3, 24); return; }
-  src.slice(0, Math.floor((w - 60) / 34)).forEach((kind, i) => enemyPortrait(kind, x + 60 + i * 34, y + 3, 32));
+  if (!src.length) { // まだどこからも出ない
+    g.strokeStyle = '#8a8098'; g.lineWidth = 2; g.beginPath(); g.arc(x + 72, y + 13, 6, Math.PI, 0); g.stroke(); g.fillStyle = '#8a8098'; g.fillRect(x + 64, y + 13, 16, 12); g.fillStyle = '#2a2436'; g.fillRect(x + 71, y + 17, 2, 4); return; }
+  const n = Math.floor((w - 60) / 38); src.slice(0, n).forEach((o, i) => { const px = x + 60 + i * 38; enemyPortrait(o.kind, px, y + 1, 30);
+    const st = o.st, txt = st.length === 1 ? String(st[0]) : st[st.length - 1] - st[0] === st.length - 1 ? st[0] + '-' + st[st.length - 1] : st.join(',');
+    dexDigits(txt, px + 15, y + 40); });
 };
+
+// 数字と「-」「,」を小さく（真ん中寄せ）
+function dexDigits(txt, cx, y) {
+  const wd = txt.length * 5; let xx = cx - wd / 2;
+  for (const ch of txt) { if (ch === '-') { g.fillStyle = '#c8c0d8'; g.fillRect(xx, y - 1, 3, 1); } else if (ch === ',') { g.fillStyle = '#c8c0d8'; g.fillRect(xx + 1, y + 1, 1, 2); } else digitsC(+ch, xx, y, '#ffe29a'); xx += 5; }
+}
