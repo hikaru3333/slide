@@ -286,7 +286,7 @@ defineStage(11, {
     for (const [list, on] of [[OVENS11, true], [BOVENS11, S11.bossOven]]) { if (!on) continue; for (const o of list) { if (oven11(o) !== 'fire') continue; const y1 = ovenReach11(o), X0 = o.x * TS, X1 = (o.x + 2) * TS;
       if (mode === 'play' && girl.x > X0 - 2 && girl.x < X1 + 2 && girl.y > (o.y + 1) * TS && girl.y < y1 * TS + 8) hurtGirl(1, (o.x + 1) * TS, o.y * TS);
       for (const n of enemies) if (n.hp > 0 && !isBig(n) && n.x > X0 && n.x < X1 && n.y > (o.y + 1) * TS && n.y < y1 * TS + 8) { damage(n, n.maxHp * .25 * dt, n.x, n.y - 30, 'fire'); n.burn = (n.burn || 0) + n.maxHp * .02 * dt; }
-      if (Math.random() < .5) parts.push({ x: X0 + Math.random() * 64, y: (o.y + 1) * TS + Math.random() * (y1 - o.y - 1) * TS, vx: (Math.random() - .5) * 20, vy: -30, life: .4, col: Math.random() < .5 ? '#ffd166' : '#ff6a3d', g: 0 }); } }
+      if (Math.random() < .15 && Math.abs(X0 - cam.x - VW / 2) < VW) parts.push({ x: X0 + Math.random() * 64, y: (o.y + 1) * TS + Math.random() * (y1 - o.y - 1) * TS, vx: (Math.random() - .5) * 20, vy: -30, life: .4, col: Math.random() < .5 ? '#ffd166' : '#ff6a3d', g: 0 }); } }
     // 大鍋の蒸気：鍋ごとに、ときどき噴く
     for (let i = 0; i < POTS11.length; i++) { S11.potT[i] -= dt; if (S11.potT[i] <= 0) { S11.potT[i] = 4.5 + Math.random() * 2; const [x, y] = POTS11[i]; S11.steam.push({ x: (x + 1) * TS, y: (y + 2.4) * TS, r: 66, t: 0, life: 2.4, warn: .6 }); } }
     for (let i = S11.steam.length - 1; i >= 0; i--) { const q = S11.steam[i]; q.t += dt; const hot = q.t > (q.warn || 0) && q.t < q.life - .4;
@@ -313,17 +313,17 @@ defineStage(11, {
     // かまどの炎の柱
     for (const [list, on] of [[OVENS11, true], [BOVENS11, S11.bossOven]]) { if (!on) continue; for (const o of list) { const st = oven11(o); if (st === 'idle') continue; const y1 = ovenReach11(o), X = o.x * TS, y0 = (o.y + 1) * TS;
       objs.push({ y: y0 + 2, d: () => { if (st === 'warn') { g.fillStyle = `rgba(255,120,60,${.12 + .12 * ((time * 10 | 0) % 2)})`; g.fillRect(X, y0, 64, (y1 - o.y - 1) * TS); g.fillStyle = '#ffd166'; g.fillRect(X + 24, y0 - 6, 16, 4); }
-        else for (let yy = y0; yy < y1 * TS; yy += 8) { const w = 26 + Math.sin(time * 24 + yy * .3) * 6, k = (yy - y0) / ((y1 - o.y) * TS); g.fillStyle = `rgba(255,${200 - k * 120 | 0},${80 - k * 60 | 0},${.75 - k * .35})`; g.fillRect(X + 32 - w, yy, w * 2, 8); g.fillStyle = 'rgba(255,240,180,.6)'; g.fillRect(X + 32 - w * .4, yy, w * .8, 8); } } }); } }
+        else { const H = y1 * TS - y0; g.fillStyle = 'rgba(255,140,50,.55)'; g.fillRect(X + 4, y0, 56, H); g.fillStyle = 'rgba(255,230,160,.55)'; g.fillRect(X + 20, y0, 24, H); for (let yy = y0; yy < y1 * TS; yy += 16) { const w = 28 + Math.sin(time * 24 + yy * .3) * 6; g.fillStyle = 'rgba(255,190,80,.5)'; g.fillRect(X + 32 - w, yy, w * 2, 8); } } } }); } }
     for (const q of S11.steam) objs.push({ y: q.y + 20, d: () => { const k = q.t < (q.warn || 0) ? q.t / q.warn : 1, fade = Math.min(1, (q.life - q.t) / .5); for (let j = 0; j < 7; j++) { const a = j * .9 + q.t * .8, rr = q.r * (.4 + .3 * Math.sin(j * 1.7)) * k; g.fillStyle = `rgba(235,238,245,${(q.t < (q.warn || 0) ? .15 : .35) * fade})`; g.beginPath(); g.arc(q.x + Math.cos(a) * rr * .6, q.y - 10 + Math.sin(a) * rr * .35 - q.t * 8, rr * .55, 0, 7); g.fill(); } } });
     for (const q of S11.pans) objs.push({ y: q.cake ? (q.ty || q.y) : q.y + 40, d: () => { if (q.cake) { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(q.tx, q.ty, 12, 4, 0, 0, 7); g.fill(); g.save(); g.translate(q.x, q.y); g.rotate(q.t * 12); g.fillStyle = '#c8823a'; g.beginPath(); g.ellipse(0, 0, 12, 7, 0, 0, 7); g.fill(); g.fillStyle = '#e8a85a'; g.beginPath(); g.ellipse(-2, -2, 7, 4, 0, 0, 7); g.fill(); g.restore(); for (let k = 0; k < 2; k++) parts.push({ x: q.x, y: q.y, vx: (Math.random() - .5) * 30, vy: 20, life: .3, col: '#ff8a3d', g: 0 }); }
       else { g.save(); g.translate(q.x, q.y); g.rotate(q.t * 16); g.fillStyle = '#8a8a9a'; g.beginPath(); g.ellipse(0, 0, 16, 8, 0, 0, 7); g.fill(); g.fillStyle = '#c8ccd8'; g.fillRect(-3, -3, 6, 6); g.restore(); } } });
     for (const f of S11.fires || []) objs.push({ y: f.y, d: () => { const k = 1 - f.t / f.life; for (let q = 0; q < 3; q++) { g.fillStyle = q === 1 ? '#ffd166' : '#ff7a3d'; const fx2 = f.x - 6 + q * 6, h = (7 + Math.sin(time * 9 + q * 2 + f.x) * 3) * k; g.beginPath(); g.moveTo(fx2 - 4, f.y); g.quadraticCurveTo(fx2, f.y - h * 2, fx2 + 4, f.y); g.fill(); } } });
   },
   lights(L) {
-    for (const o of OVENS11) L.push({ x: (o.x + 1) * TS, y: (o.y + 1) * TS, r: oven11(o) === 'fire' ? 110 : 50 });
-    if (S11.bossOven) for (const o of BOVENS11) L.push({ x: (o.x + 1) * TS, y: (o.y + 1) * TS, r: oven11(o) === 'fire' ? 110 : 50 });
+    for (const o of OVENS11) if (oven11(o) !== 'idle') L.push({ x: (o.x + 1) * TS, y: (o.y + 3) * TS, r: oven11(o) === 'fire' ? 120 : 50 });
+    if (S11.bossOven) for (const o of BOVENS11) if (oven11(o) !== 'idle') L.push({ x: (o.x + 1) * TS, y: (o.y + 3) * TS, r: oven11(o) === 'fire' ? 120 : 50 });
     for (const s of SPITS11) L.push({ x: TC(s.cx), y: TC(s.cy), r: 60 });
-    for (const f of S11.fires || []) L.push({ x: f.x, y: f.y - 6, r: 30 });
+    for (let i = 0; i < (S11.fires || []).length; i += 3) { const f = S11.fires[i]; L.push({ x: f.x, y: f.y - 6, r: 40 }); }
   },
   glow(G) { for (const o of OVENS11) if (oven11(o) !== 'idle') G.push({ x: (o.x + 1) * TS, y: (o.y + 1) * TS, r: 50, c: 'rgba(255,120,50,.3)' }); },
 });

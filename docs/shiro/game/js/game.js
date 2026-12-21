@@ -535,6 +535,7 @@ function update(dt) {
 
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 60) * dt; p.life -= dt; }
   for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
+  if (parts.length > 220) parts.splice(0, parts.length - 220); // 火の粉や煙が多すぎると重くなるので、古いものから消す
   for (const r of rings) r.t += dt; for (let i = rings.length - 1; i >= 0; i--) if (rings[i].t > rings[i].dur) rings.splice(i, 1);
   if (shake > 0) shake = Math.max(0, shake - dt * 12);
   if (mode === 'end') endT += dt;
@@ -1036,18 +1037,22 @@ function glowLights() {
   if (S.windKeyDrop) G.push({ x: S.windKeyDrop[0], y: S.windKeyDrop[1] - 10, r: 40, c: 'rgba(255,210,122,.4)' });
   return G;
 }
+let SHB = null;
 function shade(ox, oy) {
   const Ls = lightsNow().filter(l => l.x + l.r > ox && l.x - l.r < ox + VW && l.y + l.r > oy && l.y - l.r < oy + VH), d = LI.data;
+  // 明かりごとに、その輪の中の点だけを計算する（明かりが多い面でも軽い）
+  if (!SHB || SHB.length !== LW * LH) SHB = new Float32Array(LW * LH); SHB.fill(0);
+  for (const l of Ls) {
+    const x0 = Math.max(0, Math.floor((l.x - l.r - ox - 1) / 2)), x1 = Math.min(LW - 1, Math.ceil((l.x + l.r - ox - 1) / 2)), y0 = Math.max(0, Math.floor((l.y - l.r - oy - 1) / 2)), y1 = Math.min(LH - 1, Math.ceil((l.y + l.r - oy - 1) / 2)), r2m = l.r * l.r;
+    for (let y = y0; y <= y1; y++) { const dy = oy + y * 2 + 1 - l.y, dy2 = dy * dy; if (dy2 > r2m) continue; const row = y * LW;
+      for (let x = x0; x <= x1; x++) { const dx = ox + x * 2 + 1 - l.x, r2 = dx * dx + dy2; if (r2 > r2m) continue; const dist = Math.sqrt(r2); let v = 1 - dist / l.r;
+        if (l.cone) { if ((dx * l.cone.dx + dy * l.cone.dy) / (dist || 1) < l.cone.cos || dist > rayLimit(dx, dy, l.cone.a0)) continue; v *= .9; }
+        if (v > SHB[row + x]) SHB[row + x] = v; } } }
+  // 城の中（第2章）は、暗い所も地下より少しだけ明るい（むらのない一様な明るさ）
+  const amb = HOOK.ambA || 255;
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
-    const wx = ox + x * 2 + 1, wy = oy + y * 2 + 1; let L = HOOK.ambient || 0; // 第2章（城の中）は部屋そのものがほの明るい
-    for (const l of Ls) {
-      const dx = wx - l.x, dy = wy - l.y, r2 = dx * dx + dy * dy; if (r2 > l.r * l.r) continue;
-      const dist = Math.sqrt(r2); let v = 1 - dist / l.r;
-      if (l.cone) { if ((dx * l.cone.dx + dy * l.cone.dy) / (dist || 1) < l.cone.cos || dist > rayLimit(dx, dy, l.cone.a0)) continue; v *= .9; }
-      if (v > L) L = v;
-    }
-    const q = Math.max(0, Math.min(3, Math.round(L * 3.2 + BAYER[(y & 3) * 4 + (x & 3)] - .5))), i = (y * LW + x) * 4;
-    d[i] = 5; d[i + 1] = 6; d[i + 2] = 16; d[i + 3] = [200, 140, 72, 0][q];
+    const L = SHB[y * LW + x], q = Math.max(0, Math.min(3, Math.round(L * 3.2 + BAYER[(y & 3) * 4 + (x & 3)] - .5))), i = (y * LW + x) * 4;
+    d[i] = 5; d[i + 1] = 6; d[i + 2] = 16; d[i + 3] = Math.min([200, 140, 72, 0][q], amb);
   }
   lg.putImageData(LI, 0, 0);
 }
