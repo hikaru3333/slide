@@ -268,7 +268,7 @@ defineStage(12, {
     for (const gt of GATES12) { const st = gate12(gt); if (st !== 'run') continue; const X = TC(gt.x), Y = (gt.gy + 1) * TS + 4;
       const ex = X - girl.x, ey = Y - girl.y, e = Math.hypot(ex, ey) || 1; if (e < 90) move(girl, ex / e * 90 * dt * (1 - e / 120), ey / e * 90 * dt * (1 - e / 120));
       if (Math.abs(girl.x - X) < 14 && girl.y > gt.gy * TS && girl.y < (gt.gy + 2) * TS + 8) { if (!(girl.inv > 0)) { hurtGirl(2, X, Y); girl.kx = (girl.x < X ? -1 : 1) * 320; } }
-      for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 80) { move(n, fx2 / f2 * 70 * dt, fy2 / f2 * 70 * dt, 6); if (f2 < 20) { damage(n, n.maxHp * 1.2 * dt, X, Y, 'melee'); if (Math.random() < .3) sparks(X, Y, '#e8e0d0', 1); } } } }
+      for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 80) { move(n, fx2 / f2 * 70 * dt, fy2 / f2 * 70 * dt, 6); if (f2 < 20 && !(n.envHit > time)) { n.envHit = time + .4; damage(n, n.maxHp * .5, X, Y, 'heavy'); } } } }
     // 排水の栓：近くで E（または叩く）で、まわりの床が乾く（しばらくのあいだ）
     VALVES12.forEach(([vx, vy], i) => { if (S12.drain[i] > 0) return; if ((girl.atk > .03 && Math.hypot(girl.x - TC(vx), girl.y - 16 - TC(vy)) < 50) || bolts.some(b => Math.hypot(b.x - TC(vx), b.y - TC(vy)) < 18)) openValve12(i); });
     for (let i = 0; i < VALVES12.length; i++) if (S12.drain[i] > 0) { const [vx, vy] = VALVES12[i]; for (let y = vy - 5; y <= vy + 5; y++) for (let x = vx - 5; x <= vx + 5; x++) if (S12.wet[y] && Math.hypot(x - vx, y - vy) <= 4.5) S12.wet[y][x] = false; }

@@ -280,12 +280,13 @@ defineStage(11, {
       const X = TC(s.cx), Y = TC(s.cy) - 8;
       for (const sg of [0, Math.PI]) { const ex = X + Math.cos(s.a + sg) * s.len * TS, ey = Y + Math.sin(s.a + sg) * s.len * TS;
         if (mode === 'play' && S11.stopT[i] <= 0 && segD(girl.x, girl.y - 12, X, Y, ex, ey) < 12) hurtGirl(1, ex, ey);
-        if (S11.stopT[i] <= 0) for (const n of enemies) if (n.hp > 0 && !isBig(n) && segD(n.x, n.y - 12, X, Y, ex, ey) < 12) { damage(n, n.maxHp * .2 * dt * 3, X, Y, 'melee'); } }
+        // 敵に当たったら、まとめて一撃（0.6秒に一度まで）。毎フレーム当てると、当たった瞬間の止まりが続いてカクつくため
+        if (S11.stopT[i] <= 0) for (const n of enemies) if (n.hp > 0 && !isBig(n) && !(n.envHit > time) && segD(n.x, n.y - 12, X, Y, ex, ey) < 12) { n.envHit = time + .6; damage(n, n.maxHp * .3, X, Y, 'heavy'); } }
       if (mode === 'play' && S11.stopT[i] <= 0 && ((girl.atk > .03 && Math.hypot(girl.x - X, girl.y - 16 - Y) < 60) || bolts.some(b => Math.hypot(b.x - X, b.y - Y) < 20))) { S11.stopT[i] = 6; SFX.clank(); tone(200, 80, .5, 'square', .05); for (let k = 0; k < 10; k++) sparks(X, Y, '#c8ccd8', 1); } }
     // かまどの炎（大厨房と、体力の減ったボスの部屋）
     for (const [list, on] of [[OVENS11, true], [BOVENS11, S11.bossOven]]) { if (!on) continue; for (const o of list) { if (oven11(o) !== 'fire') continue; const y1 = ovenReach11(o), X0 = o.x * TS, X1 = (o.x + 2) * TS;
       if (mode === 'play' && girl.x > X0 - 2 && girl.x < X1 + 2 && girl.y > (o.y + 1) * TS && girl.y < y1 * TS + 8) hurtGirl(1, (o.x + 1) * TS, o.y * TS);
-      for (const n of enemies) if (n.hp > 0 && !isBig(n) && n.x > X0 && n.x < X1 && n.y > (o.y + 1) * TS && n.y < y1 * TS + 8) { damage(n, n.maxHp * .25 * dt, n.x, n.y - 30, 'fire'); n.burn = (n.burn || 0) + n.maxHp * .02 * dt; }
+      for (const n of enemies) if (n.hp > 0 && !isBig(n) && !(n.envHit > time) && n.x > X0 && n.x < X1 && n.y > (o.y + 1) * TS && n.y < y1 * TS + 8) { n.envHit = time + .5; damage(n, n.maxHp * .12, n.x, n.y - 30, 'fire'); n.burn = (n.burn || 0) + n.maxHp * .02; }
       if (Math.random() < .15 && Math.abs(X0 - cam.x - VW / 2) < VW) parts.push({ x: X0 + Math.random() * 64, y: (o.y + 1) * TS + Math.random() * (y1 - o.y - 1) * TS, vx: (Math.random() - .5) * 20, vy: -30, life: .4, col: Math.random() < .5 ? '#ffd166' : '#ff6a3d', g: 0 }); } }
     // 大鍋の蒸気：鍋ごとに、ときどき噴く
     for (let i = 0; i < POTS11.length; i++) { S11.potT[i] -= dt; if (S11.potT[i] <= 0) { S11.potT[i] = 4.5 + Math.random() * 2; const [x, y] = POTS11[i]; S11.steam.push({ x: (x + 1) * TS, y: (y + 2.4) * TS, r: 66, t: 0, life: 2.4, warn: .6 }); } }

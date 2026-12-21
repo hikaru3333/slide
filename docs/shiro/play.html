@@ -2224,7 +2224,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v16.1', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v16.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -6033,12 +6033,13 @@ defineStage(11, {
       const X = TC(s.cx), Y = TC(s.cy) - 8;
       for (const sg of [0, Math.PI]) { const ex = X + Math.cos(s.a + sg) * s.len * TS, ey = Y + Math.sin(s.a + sg) * s.len * TS;
         if (mode === 'play' && S11.stopT[i] <= 0 && segD(girl.x, girl.y - 12, X, Y, ex, ey) < 12) hurtGirl(1, ex, ey);
-        if (S11.stopT[i] <= 0) for (const n of enemies) if (n.hp > 0 && !isBig(n) && segD(n.x, n.y - 12, X, Y, ex, ey) < 12) { damage(n, n.maxHp * .2 * dt * 3, X, Y, 'melee'); } }
+        // 敵に当たったら、まとめて一撃（0.6秒に一度まで）。毎フレーム当てると、当たった瞬間の止まりが続いてカクつくため
+        if (S11.stopT[i] <= 0) for (const n of enemies) if (n.hp > 0 && !isBig(n) && !(n.envHit > time) && segD(n.x, n.y - 12, X, Y, ex, ey) < 12) { n.envHit = time + .6; damage(n, n.maxHp * .3, X, Y, 'heavy'); } }
       if (mode === 'play' && S11.stopT[i] <= 0 && ((girl.atk > .03 && Math.hypot(girl.x - X, girl.y - 16 - Y) < 60) || bolts.some(b => Math.hypot(b.x - X, b.y - Y) < 20))) { S11.stopT[i] = 6; SFX.clank(); tone(200, 80, .5, 'square', .05); for (let k = 0; k < 10; k++) sparks(X, Y, '#c8ccd8', 1); } }
     // かまどの炎（大厨房と、体力の減ったボスの部屋）
     for (const [list, on] of [[OVENS11, true], [BOVENS11, S11.bossOven]]) { if (!on) continue; for (const o of list) { if (oven11(o) !== 'fire') continue; const y1 = ovenReach11(o), X0 = o.x * TS, X1 = (o.x + 2) * TS;
       if (mode === 'play' && girl.x > X0 - 2 && girl.x < X1 + 2 && girl.y > (o.y + 1) * TS && girl.y < y1 * TS + 8) hurtGirl(1, (o.x + 1) * TS, o.y * TS);
-      for (const n of enemies) if (n.hp > 0 && !isBig(n) && n.x > X0 && n.x < X1 && n.y > (o.y + 1) * TS && n.y < y1 * TS + 8) { damage(n, n.maxHp * .25 * dt, n.x, n.y - 30, 'fire'); n.burn = (n.burn || 0) + n.maxHp * .02 * dt; }
+      for (const n of enemies) if (n.hp > 0 && !isBig(n) && !(n.envHit > time) && n.x > X0 && n.x < X1 && n.y > (o.y + 1) * TS && n.y < y1 * TS + 8) { n.envHit = time + .5; damage(n, n.maxHp * .12, n.x, n.y - 30, 'fire'); n.burn = (n.burn || 0) + n.maxHp * .02; }
       if (Math.random() < .15 && Math.abs(X0 - cam.x - VW / 2) < VW) parts.push({ x: X0 + Math.random() * 64, y: (o.y + 1) * TS + Math.random() * (y1 - o.y - 1) * TS, vx: (Math.random() - .5) * 20, vy: -30, life: .4, col: Math.random() < .5 ? '#ffd166' : '#ff6a3d', g: 0 }); } }
     // 大鍋の蒸気：鍋ごとに、ときどき噴く
     for (let i = 0; i < POTS11.length; i++) { S11.potT[i] -= dt; if (S11.potT[i] <= 0) { S11.potT[i] = 4.5 + Math.random() * 2; const [x, y] = POTS11[i]; S11.steam.push({ x: (x + 1) * TS, y: (y + 2.4) * TS, r: 66, t: 0, life: 2.4, warn: .6 }); } }
@@ -6352,7 +6353,7 @@ defineStage(12, {
     for (const gt of GATES12) { const st = gate12(gt); if (st !== 'run') continue; const X = TC(gt.x), Y = (gt.gy + 1) * TS + 4;
       const ex = X - girl.x, ey = Y - girl.y, e = Math.hypot(ex, ey) || 1; if (e < 90) move(girl, ex / e * 90 * dt * (1 - e / 120), ey / e * 90 * dt * (1 - e / 120));
       if (Math.abs(girl.x - X) < 14 && girl.y > gt.gy * TS && girl.y < (gt.gy + 2) * TS + 8) { if (!(girl.inv > 0)) { hurtGirl(2, X, Y); girl.kx = (girl.x < X ? -1 : 1) * 320; } }
-      for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 80) { move(n, fx2 / f2 * 70 * dt, fy2 / f2 * 70 * dt, 6); if (f2 < 20) { damage(n, n.maxHp * 1.2 * dt, X, Y, 'melee'); if (Math.random() < .3) sparks(X, Y, '#e8e0d0', 1); } } } }
+      for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 80) { move(n, fx2 / f2 * 70 * dt, fy2 / f2 * 70 * dt, 6); if (f2 < 20 && !(n.envHit > time)) { n.envHit = time + .4; damage(n, n.maxHp * .5, X, Y, 'heavy'); } } } }
     // 排水の栓：近くで E（または叩く）で、まわりの床が乾く（しばらくのあいだ）
     VALVES12.forEach(([vx, vy], i) => { if (S12.drain[i] > 0) return; if ((girl.atk > .03 && Math.hypot(girl.x - TC(vx), girl.y - 16 - TC(vy)) < 50) || bolts.some(b => Math.hypot(b.x - TC(vx), b.y - TC(vy)) < 18)) openValve12(i); });
     for (let i = 0; i < VALVES12.length; i++) if (S12.drain[i] > 0) { const [vx, vy] = VALVES12[i]; for (let y = vy - 5; y <= vy + 5; y++) for (let x = vx - 5; x <= vx + 5; x++) if (S12.wet[y] && Math.hypot(x - vx, y - vy) <= 4.5) S12.wet[y][x] = false; }
