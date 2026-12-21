@@ -188,8 +188,9 @@ const near = (px, py, r = 34) => Math.hypot(girl.x - px, girl.y - py) < r;
 function interactables() {
   const L = [], P = (x, y) => [x * TS, y * TS];
   if (STAGE === 1) stage1Interact(L, P); else if (HOOK.interact) HOOK.interact(L, P);
+  if (window.secretInteract) secretInteract(L);
   for (const [k, xy] of Object.entries(TRAYS)) if (!S.trays[k] && girl.hp < girl.maxHp) L.push({ p: xy, act: () => { S.trays[k] = 1; girl.hp = Math.min(girl.maxHp, girl.hp + 1); SFX.heal(); burst(xy[0], xy[1] - 10, '#ffe29a'); } });
-  for (const p of pickups) if (!COMMON.includes(p.kind)) L.push({ p: [p.x, p.y + 4], pick: true, act: () => { const k = pickups.indexOf(p); if (k >= 0) { pickups.splice(k, 1); collect(p); } } });
+  for (const p of pickups) if (!AUTO.includes(p.kind)) L.push({ p: [p.x, p.y + 4], pick: true, act: () => { const k = pickups.indexOf(p); if (k >= 0) { pickups.splice(k, 1); collect(p); } } });
   return L;
 }
 function stage1Interact(L, P) {
@@ -347,6 +348,8 @@ function respawn() {
 // ================= 探索・素材・改造 =================
 const FIXED_LOOT = { '15,4': 'oldlamp', '22,14': 'oldlamp', '34,4': 'tin', '17,22': 'spring2', '17,13': 'magnet', '54,2': 'ratchet', '50,22': 'goldgear' }; // 決まった樽・木箱の中身
 const COMMON = ['bolt', 'gear', 'wood', 'nail', 'bread', 'powder'];
+// 自動で拾うもの：いつもの小物に加えて、強化素材（金の歯車・炉心・古ランプなど）もすべて
+const AUTO = COMMON.concat(['oldlamp', 'spring2', 'tin', 'ratchet', 'goldgear', 'core', 'magnet', 'can', 'frame', 'spring']);
 const haveSpring2 = () => S.mats.spring2 > 0 || S.up.dmg || pickups.some(p => p.kind === 'spring2');
 function drop(kind, x, y, n = 1) { const p = { kind, x, y, n, t: 0 }; unstick(p); pickups.push(p); }
 // 落とし物が壁にめり込んだり、壁の向こうに落ちたりしたら、少女が歩いて行ける一番近い床へ移す
@@ -512,7 +515,7 @@ function update(dt) {
   if (mode === 'craft') { for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 60) * dt; p.life -= dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1); return; }
   if (mode === 'play') S.playT += dt; if (S.crankHint > 0) S.crankHint -= dt;
   const FZ = HOOK.frozen && HOOK.frozen(); // 敵に時を止められている間は、少女も鳥も矢も動けない
-  if (!FZ) { updateGirl(dt); updateBird(dt); } if (STAGE === 1) updateGuard(dt); if (HOOK.update) HOOK.update(dt);
+  if (!FZ) { updateGirl(dt); updateBird(dt); } if (STAGE === 1) updateGuard(dt); if (HOOK.update) HOOK.update(dt); if (window.secretUpdate) secretUpdate(dt);
   if (!FZ) updateBombs(dt);
   for (const n of enemies) updateEnemy(n, dt);
   for (let i = enemies.length - 1; i >= 0; i--) { const n = enemies[i]; if ((n.kind === 'rat' || (FOES[n.kind] && FOES[n.kind].fade)) && n.hp <= 0 && n.t > 2) enemies.splice(i, 1); }
@@ -520,11 +523,13 @@ function update(dt) {
   if (window.arsenalUpdate) arsenalUpdate(dt, FZ);
   if (mode === 'play' && (time * 2 | 0) !== ((time - dt) * 2 | 0)) for (const p of pickups) unstick(p, true); // 半秒ごとに、壁の中に残った物を救い出す
   for (let i = pickups.length - 1; i >= 0; i--) {
-    const p = pickups[i]; if (mode !== 'play' || FZ || !COMMON.includes(p.kind)) continue;
+    const p = pickups[i]; if (mode !== 'play' || FZ || !AUTO.includes(p.kind)) continue;
     if (p.kind === 'bread' && girl.hp >= girl.maxHp) continue;
     if (p.kind === 'bolt' && S.crossbow && S.bolts >= boltCap()) continue;
     const dx = girl.x - p.x, dy = girl.y - 6 - p.y, d = Math.hypot(dx, dy);
-    if (d < 60) { const sp = (220 - d * 2) * dt; p.x += dx / d * sp; p.y += dy / d * sp; p.stuck = false; } // 近くを通ると吸い寄せられる
+    // 近くを通ると吸い寄せられる。一度吸いついたら、どれだけ速く走っても追いかけてくる
+    if (d < 60 + 30 * (spdMul() - 1)) p.mag = 1;
+    if (p.mag && d < 900) { p.mt = (p.mt || 0) + dt; const run = 62 * spdMul(), sp = Math.min(d, (Math.max(220, run * 1.7) + 420 * p.mt) * dt); p.x += dx / d * sp; p.y += dy / d * sp; p.stuck = false; } else p.mag = 0;
     if (d < 14) { collect(p); pickups.splice(i, 1); }
   }
 
@@ -563,7 +568,7 @@ function updateBird(dt) {
     if (bird.st === 'back') { tx = sx; ty = sy; }
     else if (bird.target.enemy) { const n = bird.target.enemy; if (n.hp <= 0) { bird.st = 'back'; return; } const h = enemyHitbox(n); tx = n.x - (DV[n.dir] || [0, 0])[0] * 6; ty = h.y - h.r + 2; }
     else { tx = bird.target.x; ty = bird.target.y; }
-    const dx = tx - bird.x, dy = ty - bird.y, dd = Math.hypot(dx, dy), sp = 150 * dt;
+    const dx = tx - bird.x, dy = ty - bird.y, dd = Math.hypot(dx, dy), sp = (window.famFlySpeed ? famFlySpeed() : 150) * dt;
     if (dd < sp + 2) { bird.x = tx; bird.y = ty; if (bird.st === 'fly') { bird.st = 'pull'; bird.t = 0; } else { bird.st = 'shoulder'; } }
     else { bird.x += dx / dd * sp; bird.y += dy / dd * sp; if (Math.random() < .06) SFX.flap(); }
   } else if (bird.st === 'pull') {
@@ -743,6 +748,7 @@ function explode(x, y) {
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, (h.y - y + 10) * .8) < Rr + h.r * .6) { damage(n, 6, x, y, 'bomb'); if (S.up.steam && n.hp > 0) { n.stun = Math.max(n.stun || 0, n.kind === 'boss' || n.kind === 'pboss' ? 1.2 : 2.6); if (n.kind === 'war') n.st = 'stun'; } } }
   for (let ty = (y - Rr) / TS | 0; ty <= (y + Rr) / TS; ty++) for (let tx = (x - Rr) / TS | 0; tx <= (x + Rr) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(tx * TS + 16 - x, ty * TS + 16 - y) < Rr + 12) { hitProp(tx, ty); if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
   if (HOOK.explode) HOOK.explode(x, y, Rr);
+  if (window.secretExplode) secretExplode(x, y, Rr);
 }
 function fireRing(x, y) { if (fires.length > 6) fires.shift(); fires.push({ x, y, t: 0, r: 10, tick: .05 }); SFX.hiss(); }
 
@@ -820,6 +826,7 @@ function draw() {
   objs.push({ y: girl.y, d: drawGirl });
   if (STAGE === 1) { objs.push({ y: guard.y, d: drawGuard }); objs.push({ y: sleeper.y, d: () => spr(IMG.guard, 3, 0, 32, 56, sleeper.x - 16, sleeper.y - 54) }); }
   if (HOOK.objs) HOOK.objs(objs, ox, oy);
+  if (window.secretObjs) secretObjs(objs);
   if (window.extraObjs) extraObjs(objs);
   for (const b of bombs) objs.push({ y: b.y, d: () => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(b.x, b.y, 6, 3, 0, 0, 7); g.fill(); icon((b.R || 40) > 44 ? 'bigbomb' : 'bomb', b.x - 8, b.y - 14 - b.h); if (b.landed && (time * 16 | 0) % 2) { g.fillStyle = '#fff0a0'; g.fillRect(b.x + 1, b.y - 16, 2, 2); } } });
   for (const n of enemies) objs.push({ y: n.y, d: () => drawEnemy(n) });
@@ -1003,6 +1010,7 @@ function lightsNow() {
   WINDOWS.forEach(w => L.push({ x: w.x, y: w.y, r: 48 }));
   L.push({ x: girl.x, y: girl.y - 14, r: 46 });
   if (HOOK.lights) HOOK.lights(L);
+  if (window.secretLights) secretLights(L);
   for (const b of bombs) if (b.landed) L.push({ x: b.x, y: b.y - 6, r: 22 });
   if (STAGE === 1 && guard.y < 11 * TS) { const { lx, ly, a0, v } = guardEye(); L.push({ x: lx, y: ly, r: 34 }, { x: lx, y: ly, r: CONE_R, cone: { dx: v[0], dy: v[1], cos: Math.cos(CONE_HALF), a0 } }); }
   if (bird.st !== 'broken') L.push({ x: bird.x, y: bird.y, r: 14 });

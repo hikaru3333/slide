@@ -14,7 +14,7 @@ function wipeSave() { SAVE = null; try { localStorage.removeItem(SAVE_KEY); } ca
 function snapshot() {
   const d = SAVE || { v: 1, cleared: {}, last: 1 };
   d.inv = JSON.parse(JSON.stringify(S.inv)); d.eq = { ...S.eq }; d.grow = { ...S.grow };
-  d.mats = { ...S.mats }; d.gears = S.gears; d.playT = S.playT; d.seen = { ...S.seen }; d.known = { ...S.known }; d.famLv = { ...(S.famLv || {}) }; d.kills = { ...(S.kills || {}) };
+  d.mats = { ...S.mats }; d.gears = S.gears; d.playT = S.playT; d.seen = { ...S.seen }; d.known = { ...S.known }; d.famLv = { ...(S.famLv || {}) }; d.kills = { ...(S.kills || {}) }; d.dex = { ...(S.dex || {}) };
   d.bird = d.bird || bird.st !== 'broken'; d.t = Date.now();
   return d;
 }
@@ -30,7 +30,7 @@ function applySave(d) {
     if (d.eq) { for (const k of ['melee', 'right', 'left']) if (typeof d.eq[k] === 'number' && d.eq[k] >= 0) d.eq[k] = remap(d.eq[k]); if (!(d.eq.melee >= 0)) d.eq.melee = 0; }
   }
   if (d.eq) Object.assign(S.eq, d.eq); if (d.grow) Object.assign(S.grow, d.grow); if (d.mats) Object.assign(S.mats, d.mats);
-  S.famLv = { ...(d.famLv || {}) };
+  S.famLv = { ...(d.famLv || {}) }; S.dex = { ...(d.dex || {}) };
   // 倒した数の記録が無い古い記録では、クリア済みの面のボスと中ボスは倒したことにする
   S.kills = d.kills ? { ...d.kills } : {}; if (!d.kills) { const K = { 1: ['boss', 'hound'], 2: ['pboss', 'crab'], 3: ['tboss', 'knight'], 4: ['colossus', 'sawbot'], 5: ['driller', 'drillmole'], 6: ['frostworks', 'yeti'], 7: ['priest', 'graveknight'], 8: ['brewer', 'barrelgolem'], 9: ['winch'], 10: ['marionette', 'pierrot'] }; for (const st in (d.cleared || {})) for (const k of (K[st] || [])) S.kills[k] = 1; }
   S.gears = d.gears || 0; S.playT = d.playT || 0; Object.assign(S.seen, d.seen || {}); Object.assign(S.known, d.known || {});

@@ -49,6 +49,7 @@ function s8tile(gg, x, y, c) {
 const gasAt = (tx, ty) => at(tx, ty) === 'G' && !(S8.burnt[tx + ',' + ty] > 0);
 function gasGroup(tx, ty) { const st = [[tx, ty]], seen = new Set(), out = []; while (st.length) { const [x, y] = st.pop(), k = x + ',' + y; if (seen.has(k) || !gasAt(x, y)) continue; seen.add(k); out.push([x, y]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) st.push([x + dx, y + dy]); } return out; }
 function blastAt(x, y, R, big) {
+  if (window.secretExplode) secretExplode(x, y, R);
   SFX.boom(); shake = Math.max(shake, big ? 10 : 7); rings.push({ x, y, r: R, t: 0, dur: .4, wave: true }); for (let k = 0; k < 16; k++) sparks(x, y - 6, k % 2 ? '#a8e060' : '#ffb060', 1);
   if (Math.hypot(girl.x - x, (girl.y - y) * 1.1) < R) hurtGirl(3, x, y);
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, h.y - y) < R + h.r + (n.kind === 'brewer' ? 60 : 0)) { if (n.kind === 'brewer') { n.stall = 3.5; damage(n, 1500, x, y, 'bomb'); } else if (!isBig(n)) damage(n, 260, x, y, 'bomb'); else damage(n, 300, x, y, 'bomb'); } }
@@ -151,37 +152,92 @@ FOES.barrelgolem = {
   defeat(n) { midDefeat(n, 'twinbow_6'); },
 };
 
-// ================= ボス：大醸造機 =================
-window.makeBrewer = (x, y) => ({ kind: 'brewer', x, y, hx: x, hy: y, hp: 18000, maxHp: 18000, st: 'sleep', t: 0, cd: 2, stun: 0, flash: 0, vx: 0, vy: 0, face: 1, stall: 0 });
+// ================= ボス：大樽の親方（転がりまわる大樽） =================
+// 立ち上がっては倒れ込み、壁に跳ね返りながら転がりまわる。壁に何度もぶつかると目を回す（弱る）。
+// 発酵ガスに火を付けて巻きこむと、長く目を回して大きく弱る（いままでどおり）
+window.makeBrewer = (x, y) => ({ kind: 'brewer', x, y, hx: x, hy: y, hp: 34000, maxHp: 34000, st: 'sleep', t: 0, cd: 2, stun: 0, flash: 0, vx: 0, vy: 0, face: 1, stall: 0, dizzy: 0, roll: 0, rp: 0, ra: 0, h: 0 });
+const BR8R = 34; // 大樽の半径
+function rollStep8(n, dt) {
+  // 縦と横を別々に動かし、ぶつかった向きだけ跳ね返す
+  let bounced = false;
+  for (let s2 = 0; s2 < 2; s2++) { const sx = n.vx * dt / 2, sy = n.vy * dt / 2;
+    if (move(n, sx, 0, BR8R - 6)) { n.vx = -n.vx; bounced = true; }
+    if (move(n, 0, sy, BR8R - 6)) { n.vy = -n.vy; bounced = true; } }
+  n.rp += Math.hypot(n.vx, n.vy) * dt / BR8R; n.ra = Math.atan2(n.vy, n.vx);
+  return bounced;
+}
+function aimRoll8(n, spd, lead) { const tx = girl.x + (lead ? girl.vx || 0 : 0) * .3, ty = girl.y, a = Math.atan2(ty - n.y, tx - n.x); n.vx = Math.cos(a) * spd; n.vy = Math.sin(a) * spd; n.ra = a; }
 FOES.brewer = {
   boss: 1, kb: 0, cfg: { on: n => SK.bossOn && n.hp > 0, sum: [[12, ['corker', 'corker']], [9, ['corker', 'tapster']], [7, ['corker', 'corker', 'tapster']]] },
-  hit: n => ({ x: n.x, y: n.y - 40, r: 40 }),
-  armor: n => n.stall > 0 ? { mul: 1.9, armored: false } : { mul: .45, armored: true },
+  hit: n => ({ x: n.x, y: n.y - 30 - n.h, r: 38 }),
+  armor: n => n.stall > 0 ? { mul: 1.9, armored: false } : n.dizzy > 0 ? { mul: 1.25, armored: false } : n.st === 'roll' || n.st === 'hop' ? { mul: .25, armored: true } : { mul: .45, armored: true },
   update(n, dt, dx, dy, d) {
-    if (n.hp <= 0) return; n.stall = Math.max(0, n.stall - dt);
+    if (n.hp <= 0) return; n.stall = Math.max(0, n.stall - dt); n.dizzy = Math.max(0, n.dizzy - dt);
     if (n.st === 'sleep') { if (SK.bossOn) { n.st = 'wake'; n.t = 0; SFX.alert(); for (let k = 0; k < 3; k++) tone(90, 60, .9, 'sawtooth', .08, k * .35); } return; }
-    if (n.st === 'wake') { if (n.t > 1.5) { n.st = 'idle'; n.cd = 1; } return; }
-    if (n.stall > 0) { n.st = 'idle'; n.cd = Math.max(n.cd, .5); if (Math.random() < .3) steam(n.x + (Math.random() - .5) * 60, n.y - 60); return; }
+    if (n.st === 'wake') { if (n.t > 1.5) { n.st = 'idle'; n.cd = .6; } return; }
+    if (n.stall > 0 || n.dizzy > 0) { n.st = 'idle'; n.h = 0; n.cd = Math.max(n.cd, .4); if (Math.random() < .3) steam(n.x + (Math.random() - .5) * 60, n.y - 60); return; }
     const p = n.hp > n.maxHp * .6 ? 1 : n.hp > n.maxHp * .3 ? 2 : 3; n.face = dx >= 0 ? 1 : -1;
-    if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random(); n.st = r < .35 ? 'puff' : r < .6 ? 'spark' : r < .85 ? 'bottles' : 'pour'; } }
-    else if (n.st === 'puff') { if (n.t > .5 && !n.did) { n.did = 1; noise(.6, .04, 400); for (let k = 0; k < 1 + p; k++) { const a = Math.atan2(dy, dx) + (Math.random() - .5) * 1.6, rr = 50 + Math.random() * Math.min(d, 170); S8.puffs.push({ x: n.x + Math.cos(a) * rr, y: n.y + Math.sin(a) * rr * .8, r: 34 + Math.random() * 10, t: 0, life: 14, boom: false }); } } if (n.t > 1) { n.st = 'idle'; n.cd = p >= 3 ? .6 : 1; } }
-    else if (n.st === 'spark') { if (!n.did) { n.did = 1; let best = null, bd = 1e9; for (const q of S8.puffs) if (!q.boom) { const e = Math.hypot(q.x - girl.x, q.y - girl.y); if (e < bd) { bd = e; best = q; } } if (best && bd < 160) { rings.push({ x: best.x, y: best.y, r: best.r + 20, t: 0, dur: 1, warn: true }); later(1, () => { if (!best.boom) { best.boom = true; blastAt(best.x, best.y, best.r + 20, true); } }); } else eruptAt([[girl.x, girl.y]], 34, 1, 2, '#ffb060'); } if (n.t > 1.3) { n.st = 'idle'; n.cd = 1; } }
-    else if (n.st === 'bottles') { if (!n.did) { n.did = 1; const pts = []; for (let k = 0; k < 3 + p * 2; k++) { const a = Math.random() * 6.28, rr = Math.random() * 110; pts.push([girl.x + Math.cos(a) * rr, girl.y + Math.sin(a) * rr * .7]); } eruptAt(pts, 30, 1.1, 2, '#a8e060'); } if (n.t > 1.5) { n.st = 'idle'; n.cd = p >= 3 ? .6 : 1; } }
-    else if (n.st === 'pour') { if (n.t > .6 && !n.did) { n.did = 1; const a = Math.atan2(dy, dx); sweepBeam(n.x, n.y - 30, 200, a - .8, 1.2, 1.4, 1); if (p >= 2) sweepBeam(n.x, n.y - 30, 200, a + .8, -1.2, 1.4, 1); } if (n.t > 2.1) { n.st = 'idle'; n.cd = 1; } }
+    const ROLL = [0, 360, 450, 540][p];
+    if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random();
+        n.st = r < .5 ? 'tip' : r < .64 ? 'hop' : r < .76 ? 'spin' : r < .86 ? 'puff' : r < .94 ? 'spark' : 'bottles';
+        if (n.st === 'tip') { n.bounce = 1 + p; aimRoll8(n, ROLL, p >= 2); }
+        if (n.st === 'hop') { n.hops = p; n.hx0 = n.x; n.hy0 = n.y; n.tx = girl.x; n.ty = girl.y; rings.push({ x: n.tx, y: n.ty, r: 60, t: 0, dur: .75, warn: true }); } } }
+    // 倒れこむ前の身ぶるい（転がる向きの床に土ぼこり）
+    else if (n.st === 'tip') { if (Math.random() < .5) parts.push({ x: n.x + Math.cos(n.ra) * 36, y: n.y, vx: (Math.random() - .5) * 60, vy: -20, life: .5, col: 'rgba(140,110,80,.6)', g: 0 });
+      if (n.t > (p >= 3 ? .35 : .5)) { n.st = 'roll'; n.t = 0; n.tr = 0; SFX.wind(); noise(.4, .06, 200); } }
+    else if (n.st === 'roll') {
+      if (rollStep8(n, dt)) { shake = Math.max(shake, 6); SFX.slam(); for (let k = 0; k < 10; k++) sparks(n.x, n.y - 20, k % 2 ? '#8a5a34' : '#c8a050', 1);
+        n.bounce--;
+        // 跳ね返ると、少女のほうへ向き直す（体力が減るほど正確に）
+        if (n.bounce > 0) { const a = Math.atan2(girl.y - n.y, girl.x - n.x), b = Math.atan2(n.vy, n.vx), w = p >= 3 ? .8 : p >= 2 ? .55 : .3, c = b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) * w; n.vx = Math.cos(c) * ROLL; n.vy = Math.sin(c) * ROLL;
+          // 体力が減ると、ぶつかるたびに酒のしぶき（たまを周りへ）
+          if (p >= 2) { const N = p >= 3 ? 12 : 8; for (let k = 0; k < N; k++) { const a2 = k / N * 6.28 + Math.random() * .2; fshot(n.x, n.y - 20, Math.cos(a2) * 150, Math.sin(a2) * 150, { col: '#e8c060', r: 5 }); } } }
+        else { n.st = 'idle'; n.h = 0; n.dizzy = p >= 3 ? 1.0 : 1.4; n.cd = .3; shake = 9; rings.push({ x: n.x, y: n.y, r: 70, t: 0, dur: .3, wave: true }); } }
+      // 転がりながら、小さな樽をはじき出す（横へ）・ガスを残す
+      n.tr += dt; if (p >= 2 && n.tr > (p >= 3 ? .22 : .32)) { n.tr = 0; const sgn = Math.random() < .5 ? -1 : 1, px = -n.vy, py = n.vx, l = Math.hypot(px, py) || 1; fshot(n.x, n.y - 20, px / l * 170 * sgn, py / l * 170 * sgn, { col: '#c8a050', r: 6 }); }
+      if (p >= 3 && Math.random() < dt * 1.2 && S8.puffs.length < 10) S8.puffs.push({ x: n.x, y: n.y, r: 30, t: 0, life: 10, boom: false });
+      if (d < BR8R + 10) hurtGirl(2, n.x, n.y);
+      if (n.t > 9) { n.st = 'idle'; n.cd = .5; } }
+    // 跳ねてのしかかる（体力が減ると続けて何度も）
+    else if (n.st === 'hop') { const T = .75, k = Math.min(1, n.t / T); n.x = n.hx0 + (n.tx - n.hx0) * k; n.y = n.hy0 + (n.ty - n.hy0) * k; n.h = Math.sin(k * Math.PI) * 120; n.rp += dt * 8;
+      if (n.t >= T) { n.h = 0; while (solidAt(n.x / TS | 0, n.y / TS | 0)) n.y -= 4; SFX.slam(); shake = 10; rings.push({ x: n.x, y: n.y, r: 66, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - n.x, (girl.y - n.y) / .6) < 66) hurtGirl(2, n.x, n.y); shockwave(n.x, n.y, 200, 170, 1);
+        const N = 6 + p * 2; for (let q = 0; q < N; q++) { const a = q / N * 6.28; fshot(n.x, n.y - 16, Math.cos(a) * 130, Math.sin(a) * 130, { col: '#e8c060', r: 5 }); }
+        n.hops--; if (n.hops > 0) { n.t = -.25; n.hx0 = n.x; n.hy0 = n.y; n.tx = girl.x; n.ty = girl.y; rings.push({ x: n.tx, y: n.ty, r: 60, t: 0, dur: 1, warn: true }); } else { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; } } }
+    // その場でぐるぐる回って、酒をまき散らす（うずまき）
+    else if (n.st === 'spin') { n.rp += dt * 14; n.sp = (n.sp || 0) + dt; if (n.sp > .07) { n.sp = 0; const a = n.t * (p >= 3 ? 5 : 4); for (let q = 0; q < (p >= 2 ? 3 : 2); q++) { const b = a + q * 6.28 / (p >= 2 ? 3 : 2); fshot(n.x + Math.cos(b) * 30, n.y - 24 + Math.sin(b) * 20, Math.cos(b) * 140, Math.sin(b) * 140, { col: '#e8c060', r: 5 }); } }
+      if (n.t > 2.2) { n.st = 'idle'; n.cd = .6; } }
+    else if (n.st === 'puff') { if (n.t > .5 && !n.did) { n.did = 1; noise(.6, .04, 400); for (let k = 0; k < 1 + p; k++) { const a = Math.atan2(dy, dx) + (Math.random() - .5) * 1.6, rr = 50 + Math.random() * Math.min(d, 170); S8.puffs.push({ x: n.x + Math.cos(a) * rr, y: n.y + Math.sin(a) * rr * .8, r: 34 + Math.random() * 10, t: 0, life: 14, boom: false }); } } if (n.t > 1) { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; } }
+    else if (n.st === 'spark') { if (!n.did) { n.did = 1; let best = null, bd = 1e9; for (const q of S8.puffs) if (!q.boom) { const e = Math.hypot(q.x - girl.x, q.y - girl.y); if (e < bd) { bd = e; best = q; } } if (best && bd < 160) { rings.push({ x: best.x, y: best.y, r: best.r + 20, t: 0, dur: 1, warn: true }); later(1, () => { if (!best.boom) { best.boom = true; blastAt(best.x, best.y, best.r + 20, true); } }); } else eruptAt([[girl.x, girl.y]], 34, 1, 2, '#ffb060'); } if (n.t > 1.1) { n.st = 'idle'; n.cd = .7; } }
+    else if (n.st === 'bottles') { if (!n.did) { n.did = 1; const pts = []; for (let k = 0; k < 3 + p * 2; k++) { const a = Math.random() * 6.28, rr = Math.random() * 110; pts.push([girl.x + Math.cos(a) * rr, girl.y + Math.sin(a) * rr * .7]); } eruptAt(pts, 30, 1.1, 2, '#a8e060'); } if (n.t > 1.3) { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; } }
   },
   draw(n) {
-    const x = n.x, y = n.y, dead = n.hp <= 0, st = n.stall > 0;
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(x, y, 54, 14, 0, 0, 7); g.fill();
+    const x = n.x, y = n.y, dead = n.hp <= 0, st = n.stall > 0 || n.dizzy > 0, lying = !dead && (n.st === 'roll' || n.st === 'hop' || n.st === 'spin');
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(x, y, 50 - n.h * .12, 13 - n.h * .03, 0, 0, 7); g.fill();
     flashDraw(() => {
-      g.fillStyle = dead ? '#3a2a1a' : '#7a4a28'; g.beginPath(); g.ellipse(x, y - 44, 48, 44, 0, 0, 7); g.fill();
-      g.fillStyle = '#3a2a1a'; for (let k = -2; k <= 2; k++) g.fillRect(x - 48, y - 44 + k * 16, 96, 3); g.fillStyle = '#c8a050'; g.fillRect(x - 3, y - 88, 6, 88);
-      for (const s2 of [-1, 0, 1]) { g.fillStyle = '#8a8a9a'; g.fillRect(x + s2 * 26 - 4, y - 22, 8, 10); g.fillStyle = dead ? '#3a3a40' : '#a8e060'; g.fillRect(x + s2 * 26 - 2, y - 12, 4, 4 + (time * 6 + s2 * 2) % 4); }
-      g.fillStyle = st ? '#ff6a3d' : dead ? '#2a1a10' : '#ffd27a'; g.fillRect(x - 18, y - 62, 10, 6); g.fillRect(x + 8, y - 62, 10, 6);
-      g.fillStyle = '#5a5a66'; g.fillRect(x - 10, y - 104, 20, 18); g.fillStyle = '#3a3a44'; g.fillRect(x - 6, y - 112, 12, 8);
+      if (lying) {
+        // 横倒しの大樽：転がる向きに対して軸が直角。胴の板と箍が転がる向きへ流れる
+        g.save(); g.translate(x, y - 30 - n.h); g.rotate(n.st === 'spin' ? n.rp : n.ra + Math.PI / 2);
+        const L = 40, R = BR8R; g.fillStyle = '#7a4a28'; g.beginPath(); g.moveTo(-L, -R * .8); g.quadraticCurveTo(0, -R * 1.15, L, -R * .8); g.lineTo(L, R * .8); g.quadraticCurveTo(0, R * 1.15, -L, R * .8); g.closePath(); g.fill();
+        g.save(); g.clip(); g.fillStyle = '#5a3418'; const ph = (n.rp * R) % 14; for (let k = -6; k <= 6; k++) g.fillRect(-L, k * 14 + ph - 1, L * 2, 2);
+        g.fillStyle = '#3a2a1a'; for (const hx of [-26, -9, 9, 26]) g.fillRect(hx - 2, -R * 1.2, 4, R * 2.4); g.restore();
+        g.fillStyle = '#5a3418'; for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(s2 * L, 0, 6, R * .8, 0, 0, 7); g.fill(); }
+        g.restore();
+        // 怒った目（いつも上を向いて光る）
+        g.fillStyle = '#ffd27a'; g.fillRect(x - 14, y - 50 - n.h, 8, 5); g.fillRect(x + 6, y - 50 - n.h, 8, 5); g.fillStyle = '#ff6a3d'; g.fillRect(x - 12, y - 49 - n.h, 4, 3); g.fillRect(x + 8, y - 49 - n.h, 4, 3);
+        return;
+      }
+      // 立っている大樽（顔つき）。身ぶるい中は揺れる
+      const wob = n.st === 'tip' ? Math.sin(time * 50) * 3 : 0, X = x + wob;
+      g.fillStyle = dead ? '#3a2a1a' : '#7a4a28'; g.beginPath(); g.moveTo(X - 36, y - 2); g.quadraticCurveTo(X - 48, y - 44, X - 36, y - 86); g.lineTo(X + 36, y - 86); g.quadraticCurveTo(X + 48, y - 44, X + 36, y - 2); g.closePath(); g.fill();
+      g.fillStyle = '#5a3418'; for (let k = -3; k <= 3; k++) g.fillRect(X + k * 11 - 1, y - 84, 2, 80);
+      g.fillStyle = '#3a2a1a'; for (const hy of [-78, -58, -30, -10]) g.fillRect(X - 42, y + hy, 84, 4);
+      g.fillStyle = '#5a3418'; g.beginPath(); g.ellipse(X, y - 86, 36, 9, 0, 0, 7); g.fill(); g.fillStyle = '#3a2418'; g.beginPath(); g.ellipse(X, y - 86, 28, 6, 0, 0, 7); g.fill();
+      g.fillStyle = st ? '#ff6a3d' : dead ? '#2a1a10' : '#ffd27a'; g.fillRect(X - 20, y - 64, 12, 6); g.fillRect(X + 8, y - 64, 12, 6);
+      g.fillStyle = '#8a8a9a'; g.fillRect(X - 5, y - 34, 10, 8); g.fillStyle = dead ? '#3a3a40' : '#e8c060'; g.fillRect(X - 2, y - 26, 4, 4 + (time * 6) % 4);
     }, n.flash > 0);
-    if (st && !dead) stars(x, y - 110);
+    if (st && !dead) stars(x, y - 100);
   },
-  defeat(n) { bossDown(n); S8.puffs.length = 0; },
+  defeat(n) { n.h = 0; n.st = 'idle'; bossDown(n); S8.puffs.length = 0; },
 };
 
 // ---- 絵：転がる樽・発酵槽・ガス ----

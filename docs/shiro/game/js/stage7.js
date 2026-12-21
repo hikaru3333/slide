@@ -14,8 +14,11 @@ const litKey = (x, y) => x + ',' + y;
 const isLit = (x, y) => !!S7.lit[litKey(x, y)];
 function allBr() { const r = []; for (const k in BR7) for (const [x, y] of BR7[k]) r.push([x, y, k]); return r; }
 function litNear(px, py, R = 140) { for (const [x, y] of allBr()) if (isLit(x, y) && Math.hypot(TC(x) - px, TC(y) - py) < R) return true; return false; }
-function lightBr(x, y) { const k = litKey(x, y); if (S7.lit[k]) return; S7.lit[k] = true; SFX.pick(); tone(500, 900, .3, 'triangle', .05); for (let q = 0; q < 14; q++) sparks(TC(x), y * TS + 6, '#ffd166', 1); check7(); }
-function snuff(x, y) { const k = litKey(x, y); if (!S7.lit[k]) return; delete S7.lit[k]; tone(400, 120, .4, 'sine', .05); for (let q = 0; q < 10; q++) parts.push({ x: TC(x), y: y * TS + 4, vx: (Math.random() - .5) * 20, vy: -20 - Math.random() * 20, life: .9, col: 'rgba(120,120,140,.6)', g: -5 }); }
+// 灯した火はしばらく（GRACE7秒）消されない。そのあいだに次の燭台へ走れる
+const GRACE7 = 20, S7at = {};
+const guarded7 = (x, y) => isLit(x, y) && time - (S7at[litKey(x, y)] || -99) < GRACE7;
+function lightBr(x, y) { const k = litKey(x, y); if (S7.lit[k]) return; S7.lit[k] = true; S7at[k] = time; SFX.pick(); tone(500, 900, .3, 'triangle', .05); for (let q = 0; q < 14; q++) sparks(TC(x), y * TS + 6, '#ffd166', 1); check7(); }
+function snuff(x, y) { const k = litKey(x, y); if (!S7.lit[k] || guarded7(x, y)) return; delete S7.lit[k]; tone(400, 120, .4, 'sine', .05); for (let q = 0; q < 10; q++) parts.push({ x: TC(x), y: y * TS + 4, vx: (Math.random() - .5) * 20, vy: -20 - Math.random() * 20, life: .9, col: 'rgba(120,120,140,.6)', g: -5 }); }
 function check7() { for (const k of ['A', 'B']) if (!S7.open[k] && BR7[k].every(([x, y]) => isLit(x, y))) { S7.open[k] = true; for (const [x, y] of DOOR7[k]) MAP[y][x] = '.'; dirty = true; SFX.gate(); shake = 4; } }
 const litCount7 = () => BR7.C.filter(([x, y]) => isLit(x, y)).length;
 
@@ -111,8 +114,8 @@ FOES.snuffer = {
   kb: 90, fade: 1, hit: n => ({ x: n.x, y: n.y - 14, r: 9 }),
   update(n, dt, dx, dy, d) {
     if (n.hp <= 0) return;
-    let best = null, bd = 1e9; for (const [x, y] of allBr()) if (isLit(x, y)) { const q = Math.hypot(TC(x) - n.x, TC(y) - n.y); if (q < bd && q < 420) { bd = q; best = [x, y]; } }
-    if (best) { const tx = TC(best[0]), ty = (best[1] + 1.4) * TS, ex = tx - n.x, ey = ty - n.y, e = Math.hypot(ex, ey) || 1; if (e > 10) { move(n, ex / e * 60 * dt, ey / e * 60 * dt, 6); n.sn = 0; } else { n.sn = (n.sn || 0) + dt; if (n.sn > 2) { snuff(best[0], best[1]); n.sn = 0; } } n.face = ex >= 0 ? 1 : -1; }
+    let best = null, bd = 1e9; for (const [x, y] of allBr()) if (isLit(x, y) && !guarded7(x, y)) { const q = Math.hypot(TC(x) - n.x, TC(y) - n.y); if (q < bd && q < 420) { bd = q; best = [x, y]; } }
+    if (best) { const tx = TC(best[0]), ty = (best[1] + 1.4) * TS, ex = tx - n.x, ey = ty - n.y, e = Math.hypot(ex, ey) || 1; if (e > 10) { move(n, ex / e * 60 * dt, ey / e * 60 * dt, 6); n.sn = 0; } else { n.sn = (n.sn || 0) + dt; if (n.sn > 4.5) { snuff(best[0], best[1]); n.sn = 0; } } n.face = ex >= 0 ? 1 : -1; }
     else if (d < 120) { move(n, -dx / d * 50 * dt, -dy / d * 50 * dt, 6); n.face = dx >= 0 ? -1 : 1; }
   },
   draw(n) {
@@ -187,7 +190,7 @@ FOES.priest = {
     // 少女から距離をとって漂う
     const want = d < 130 ? -1 : d > 220 ? 1 : 0; move(n, dx / d * want * 50 * dt, dy / d * want * 50 * dt, 16);
     n.tp -= dt; n.sn -= dt;
-    if (n.sn <= 0) { n.sn = p >= 3 ? 8 : 12; const lit = BR7.C.filter(([x, y]) => isLit(x, y)); if (lit.length) { const [bx, by] = lit[Math.random() * lit.length | 0]; hazards.push({ k: 'line', x: n.x, y: n.y - 34, a: Math.atan2(by * TS - (n.y - 34), TC(bx) - n.x), len: Math.hypot(TC(bx) - n.x, by * TS - (n.y - 34)), t: -.6, dur: .3, dmg: 1 }); later(.6, () => snuff(bx, by)); } }
+    if (n.sn <= 0) { n.sn = p >= 3 ? 14 : 20; const lit = BR7.C.filter(([x, y]) => isLit(x, y) && !guarded7(x, y)); if (lit.length) { const [bx, by] = lit[Math.random() * lit.length | 0]; hazards.push({ k: 'line', x: n.x, y: n.y - 34, a: Math.atan2(by * TS - (n.y - 34), TC(bx) - n.x), len: Math.hypot(TC(bx) - n.x, by * TS - (n.y - 34)), t: -.6, dur: .3, dmg: 1 }); later(.6, () => snuff(bx, by)); } }
     if (n.tp <= 0) { n.tp = p >= 3 ? 4.5 : 6.5; for (let k = 0; k < 16; k++) parts.push({ x: n.x, y: n.y - 30, vx: (Math.random() - .5) * 80, vy: (Math.random() - .5) * 80, life: .5, col: 'rgba(200,160,255,.7)', g: 0 }); for (let k = 0; k < 10; k++) { const R7 = CHAPEL7[Math.random() * 2 | 0], nx = TC(R7[0] + 1 + Math.random() * (R7[2] - R7[0] - 2)), ny = TC(R7[1] + 1 + Math.random() * (R7[3] - R7[1] - 2)); if (!solidAt(nx / TS | 0, ny / TS | 0) && Math.hypot(nx - girl.x, ny - girl.y) > 140) { n.x = nx; n.y = ny; break; } } tone(1200, 300, .3, 'sine', .04); }
     if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random(); n.st = p >= 2 && r < .3 ? 'souls' : r < .45 ? 'wisp' : r < .78 ? 'pillar' : 'ring'; if (n.st === 'ring') rings.push({ x: n.x, y: n.y, r: 80, t: 0, dur: .8, warn: true }); } }
     else if (n.st === 'wisp') { if (n.t > .5 && !n.did) { n.did = 1; const a = Math.atan2(girl.y - 16 - (n.y - 34), girl.x - n.x), N = p >= 2 ? 6 : 5; for (let k = 0; k < N; k++) { const o = (k - (N - 1) / 2) * .22; fshot(n.x, n.y - 34, Math.cos(a + o) * 130, Math.sin(a + o) * 130, { col: '#c8a0ff', r: 6, slow: 1 }); } tone(800, 1200, .3, 'sine', .04); } if (n.t > 1.1) { n.st = 'idle'; n.cd = p >= 3 ? .9 : 1.3; } }
@@ -241,6 +244,6 @@ defineStage(7, {
     if (dark) { S7.darkT -= dt; if (S7.darkT <= 0) { S7.darkT = 2.6 + Math.random() * 1.2; const pts = [[girl.x + girl.kx * .05, girl.y]]; for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28; pts.push([girl.x + Math.cos(a) * 60, girl.y + Math.sin(a) * 40]); } eruptAt(pts, 28, .85, 1, '#8a6ab8'); tone(180, 90, .6, 'sine', .05); for (let k = 0; k < 8; k++) parts.push({ x: girl.x + (Math.random() - .5) * 40, y: girl.y, vx: 0, vy: -25, life: .8, col: 'rgba(140,110,190,.6)', g: 0 }); } }
     else S7.darkT = Math.max(S7.darkT, 1.6);
   },
-  lights(L) { for (const [x, y] of allBr()) if (isLit(x, y)) L.push({ x: TC(x), y: y * TS + 6, r: 140 }); },
+  lights(L) { for (const [x, y] of allBr()) if (isLit(x, y)) L.push({ x: TC(x), y: y * TS + 6, r: guarded7(x, y) ? 160 + 8 * Math.sin(time * 6) : 140 }); },
   glow(G) { for (const [x, y] of allBr()) if (isLit(x, y)) G.push({ x: TC(x), y: y * TS + 4, r: 60, c: 'rgba(255,170,90,.28)' }); },
 });

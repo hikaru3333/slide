@@ -153,13 +153,13 @@ FOES.dynamo = {
     if (on && B.hp > 0 && B.st !== 'sleep') { g.strokeStyle = `rgba(159,232,255,${.5 + .4 * Math.random()})`; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 44); const ex = B.x, ey = B.y - 72, N = 10; for (let k = 1; k <= N; k++) { const f = k / N; g.lineTo(x + (ex - x) * f + (k < N ? (Math.random() - .5) * 14 : 0), y - 44 + (ey - (y - 44)) * f - Math.sin(f * Math.PI) * 30 + (k < N ? (Math.random() - .5) * 14 : 0)); } g.stroke(); }
     if (on) { g.fillStyle = '#2a2436'; g.fillRect(x - 14, y - 52, 28, 3); g.fillStyle = '#9fe8ff'; g.fillRect(x - 14, y - 52, 28 * n.hp / n.maxHp, 3); }
   },
-  defeat(n) { SFX.boom(); shake = 5; n.regrow = n.owner.hp < n.owner.maxHp * .3 ? 12 : 16; for (let k = 0; k < 20; k++) sparks(n.x, n.y - 24, k % 2 ? '#9fe8ff' : '#ffd27a', 1); if (!shielded9(n.owner)) { tone(600, 100, .8, 'sawtooth', .07); rings.push({ x: n.owner.x, y: n.owner.y - 60, r: 70, t: 0, dur: .6, wave: true }); } },
+  defeat(n) { SFX.boom(); shake = 5; n.regrow = n.owner.hp < n.owner.maxHp * .3 ? 8 : n.owner.hp < n.owner.maxHp * .6 ? 10 : 12; for (let k = 0; k < 20; k++) sparks(n.x, n.y - 24, k % 2 ? '#9fe8ff' : '#ffd27a', 1); if (!shielded9(n.owner)) { tone(600, 100, .8, 'sawtooth', .07); rings.push({ x: n.owner.x, y: n.owner.y - 60, r: 70, t: 0, dur: .6, wave: true }); } },
 };
-window.makeWinch = (x, y) => ({ kind: 'winch', x, y, hx: x, hy: y, hp: 15000, maxHp: 15000, st: 'sleep', t: 0, cd: 2, stun: 0, flash: 0, vx: 0, vy: 0, face: 1, cx: x, cy: y, a: 0 });
+window.makeWinch = (x, y) => ({ kind: 'winch', x, y, hx: x, hy: y, hp: 32000, maxHp: 32000, st: 'sleep', t: 0, cd: 2, stun: 0, flash: 0, vx: 0, vy: 0, face: 1, cx: x, cy: y, a: 0, slams: 0 });
 FOES.winch = {
   boss: 1, kb: 0, cfg: { on: n => SK.bossOn && n.hp > 0, sum: [[11, ['cagebot', 'cagebot']], [8, ['cagebot', 'bat']], [6, ['cagebot', 'cagebot', 'wyvern']]] },
   hit: n => n.st === 'stuck' ? { x: n.cx, y: n.cy - 14, r: 22 } : { x: n.x, y: n.y - 60, r: 30 },
-  armor: n => shielded9(n) ? { mul: 0, armored: true } : n.st === 'stuck' ? { mul: 2, armored: false } : { mul: 1, armored: false },
+  armor: n => shielded9(n) ? { mul: 0, armored: true } : n.st === 'stuck' ? { mul: 1.6, armored: false } : { mul: .7, armored: false },
   update(n, dt, dx, dy, d) {
     if (n.hp <= 0) return;
     if (n.st === 'sleep') { if (SK.bossOn) { if (!dynamos9(n).length) makeDynamos(n); n.st = 'wake'; n.t = 0; SFX.alert(); for (let k = 0; k < 4; k++) tone(120, 70, .7, 'square', .05, k * .25); } return; }
@@ -167,12 +167,20 @@ FOES.winch = {
     const p = n.hp > n.maxHp * .6 ? 1 : n.hp > n.maxHp * .3 ? 2 : 3; n.a += dt;
     // 止めた発電機は、しばらくすると動き直す（倒れた敵は動かないので、主がここで数える）
     for (const e of dynamos9(n)) if (e.hp <= 0) { e.regrow -= dt; if (e.regrow <= 0) { e.hp = e.maxHp; e.st = 'on'; e.flash = .3; SFX.wind(); tone(200, 900, .6, 'square', .05); for (let k = 0; k < 12; k++) sparks(e.x, e.y - 24, '#9fe8ff', 1); } }
-    if (n.st !== 'stuck' && n.st !== 'claw') { const tx = Math.max(10 * TS, Math.min(40 * TS, girl.x + Math.cos(n.a * .7) * 80)), ty = Math.max(3 * TS, Math.min(7 * TS, girl.y - 70)); n.x += (tx - n.x) * Math.min(1, dt * .8); n.y += (ty - n.y) * Math.min(1, dt * .8); n.cx = n.x; n.cy = n.y; }
-    if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random(); n.st = r < .35 ? 'claw' : r < .65 ? 'cables' : 'grid'; if (n.st === 'claw') { n.tx = girl.x; n.ty = girl.y; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: p >= 3 ? .8 : 1, warn: true }); } } }
-    else if (n.st === 'claw') { const T = p >= 3 ? .8 : 1; const k = Math.min(1, n.t / T); n.cx = n.x + (n.tx - n.x) * k; n.cy = (n.y - 40) + (n.ty - (n.y - 40)) * k * k; if (n.t > T && !n.did) { n.did = 1; SFX.slam(); shake = 10; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - n.tx, (girl.y - n.ty) / .7) < 48) hurtGirl(2, n.tx, n.ty); shockwave(n.tx, n.ty, 220, 170, 1); n.st = 'stuck'; n.t = 0; n.cx = n.tx; n.cy = n.ty; } }
-    else if (n.st === 'stuck') { if (n.t > (p >= 3 ? 1.4 : 2)) { n.st = 'idle'; n.cd = .8; } }
-    else if (n.st === 'cables') { if (n.t > .6 && !n.did) { n.did = 1; const a0 = Math.atan2(girl.y - n.y, girl.x - n.x) - 1; sweepBeam(n.x, n.y - 40, 240, a0, 1.3, 1.8, 1); sweepBeam(n.x, n.y - 40, 240, a0 + Math.PI, 1.3, 1.8, 1); if (p >= 3) sweepBeam(n.x, n.y - 40, 240, a0 + Math.PI / 2, -1.3, 1.8, 1); tone(400, 1600, 1.5, 'sawtooth', .03); } if (n.t > 2.6) { n.st = 'idle'; n.cd = p >= 3 ? .6 : 1; } }
-    else if (n.st === 'grid') { if (!n.did) { n.did = 1; const N = 2 + p; for (let k = 0; k < N; k++) { const y = girl.y + (k - (N - 1) / 2) * 70; lineShot(7 * TS, y - 14, 0, 37 * TS, .9 + k * .1, 1); } if (p >= 2) for (let k = 0; k < 2; k++) { const x = girl.x + (k - .5) * 90; lineShot(x, 2 * TS, Math.PI / 2, 9 * TS, 1.2, 1); } } if (n.t > 1.8) { n.st = 'idle'; n.cd = p >= 3 ? .6 : 1; } }
+    if (n.st !== 'stuck' && n.st !== 'claw' && n.st !== 'magnet') { const tx = Math.max(10 * TS, Math.min(40 * TS, girl.x + Math.cos(n.a * .7) * 80)), ty = Math.max(3 * TS, Math.min(7 * TS, girl.y - 70)); n.x += (tx - n.x) * Math.min(1, dt * .8); n.y += (ty - n.y) * Math.min(1, dt * .8); n.cx = n.x; n.cy = n.y; }
+    if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random(); n.st = r < .32 ? 'claw' : r < .52 ? 'cables' : r < .7 ? 'grid' : r < .86 ? 'hail' : 'magnet'; if (n.st === 'claw') { n.slams = p; n.tx = girl.x; n.ty = girl.y; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: p >= 3 ? .7 : .85, warn: true }); } } }
+    else if (n.st === 'claw') { const T = p >= 3 ? .7 : .85; const k = Math.min(1, n.t / T); n.cx = n.x + (n.tx - n.x) * k; n.cy = (n.y - 40) + (n.ty - (n.y - 40)) * k * k; if (n.t > T && !n.did) { n.did = 1; SFX.slam(); shake = 10; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - n.tx, (girl.y - n.ty) / .7) < 48) hurtGirl(2, n.tx, n.ty); shockwave(n.tx, n.ty, 220, 170, 1); n.st = 'stuck'; n.t = 0; n.cx = n.tx; n.cy = n.ty; } }
+    else if (n.st === 'stuck') { n.slams = (n.slams || 1);
+      // 体力が減ると、鉤爪を引き上げて何度も続けて叩きつける（最後の一回のあとだけ長く刺さったまま）
+      if (n.slams > 1 && n.t > .45) { n.slams--; n.st = 'claw'; n.t = 0; n.did = 0; n.tx = girl.x; n.ty = girl.y; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: .7, warn: true }); }
+      else if (n.slams <= 1 && n.t > (p >= 3 ? 1.1 : 1.4)) { n.st = 'idle'; n.cd = .6; } }
+    // 天井から鉄の檻・木箱を雨のように落とす
+    else if (n.st === 'hail') { if (!n.did) { n.did = 1; const pts = []; for (let k = 0; k < 4 + p * 3; k++) { const a = Math.random() * 6.28, rr = k === 0 ? 0 : 30 + Math.random() * 150; pts.push([girl.x + Math.cos(a) * rr, girl.y + Math.sin(a) * rr * .6]); } eruptAt(pts, 32, 1, 2, '#b8c0d0'); later(.9, () => { shake = Math.max(shake, 5); SFX.slam(); }); } if (n.t > 1.6) { n.st = 'idle'; n.cd = p >= 3 ? .5 : .8; } }
+    // 磁石：少女を本体へ引き寄せながら、電気の火花をばらまく
+    else if (n.st === 'magnet') { if (n.t < 2.2) { const ex = n.x - girl.x, ey = n.y - girl.y, e = Math.hypot(ex, ey) || 1; if (e > 60) move(girl, ex / e * (70 + 20 * p) * dt, ey / e * (70 + 20 * p) * dt); n.mg = (n.mg || 0) + dt; if (n.mg > (p >= 3 ? .18 : .26)) { n.mg = 0; const a = Math.random() * 6.28; fshot(n.x, n.y - 60, Math.cos(a) * 110, Math.sin(a) * 110 + 40, { col: '#9fe8ff', r: 5, life: 3 }); } if (Math.random() < .4) parts.push({ x: girl.x, y: girl.y - 14, vx: (n.x - girl.x) * .8, vy: (n.y - 60 - girl.y) * .8, life: .3, col: 'rgba(159,232,255,.7)', g: 0 }); }
+      if (n.t > 2.6) { n.st = 'idle'; n.cd = .6; } }
+    else if (n.st === 'cables') { if (n.t > .6 && !n.did) { n.did = 1; const a0 = Math.atan2(girl.y - n.y, girl.x - n.x) - 1; sweepBeam(n.x, n.y - 40, 240, a0, 1.3, 1.8, 1); sweepBeam(n.x, n.y - 40, 240, a0 + Math.PI, 1.3, 1.8, 1); if (p >= 3) sweepBeam(n.x, n.y - 40, 240, a0 + Math.PI / 2, -1.3, 1.8, 1); tone(400, 1600, 1.5, 'sawtooth', .03); } if (n.t > 2.4) { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; } }
+    else if (n.st === 'grid') { if (!n.did) { n.did = 1; const N = 2 + p; for (let k = 0; k < N; k++) { const y = girl.y + (k - (N - 1) / 2) * 70; lineShot(7 * TS, y - 14, 0, 37 * TS, .9 + k * .1, 1); } if (p >= 2) for (let k = 0; k < 2; k++) { const x = girl.x + (k - .5) * 90; lineShot(x, 2 * TS, Math.PI / 2, 9 * TS, 1.2, 1); } } if (n.t > 1.6) { n.st = 'idle'; n.cd = p >= 3 ? .4 : .7; } }
   },
   draw(n) {
     if (S9.rise && !S.mid[9]) return; // 昇降機が上がっている間、上の部屋はまだ来ていない

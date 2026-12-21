@@ -96,8 +96,28 @@ const CARD_COL = { multi: '#ffd27a', para: '#9fe08a', fan: '#9fd8ec', blast: '#f
 const CARD_MAX = { multi: 4, para: 4, fan: 4, blast: 8, ghost: 2, fire: 8, shock: 8, ice: 8, homing: 5, knock: 5, vamp: 3, inf: 1 };
 // 面ごとに出るカードの強さ：1〜3面は面と同じ、そこからは2面ごとに1つ上がる（ボスは+1）
 const cardTop = st => st <= 3 ? st : 3 + Math.floor((st - 3) / 2);
-const FAM_T = ['bird', 'bat', 'beetle', 'wyvern', 'weaver'];
-const FAM_CD = { bird: 4, bat: 2.4, beetle: 3, wyvern: 3.5, weaver: 3 };
+// 使い魔は三つの系統。種類ごとに、効き方・強さ・飛ぶ速さ・使える間隔がちがう
+//   hinder（妨害）：痺れ・糸（遅くする）・混乱・氷結。範囲は一体だけか周り全部か。強化で効く時間と飛ぶ速さが伸びる（範囲と間隔は変わらない）
+//   attack（攻撃）：音波・炎・電気・氷。強化で威力・飛ぶ速さ・攻撃の間隔が伸びる。肩にいる間も、近づいた敵を自動で攻撃する
+//   guard（防御）：肩にいる間、ダメージを減らす（軽減）か、一定の確率で無効にする。上限はどちらも90%で、強化100段で届く。軽減しても必ず1は入る。飛ばすと体当たり
+const FAMDEF = {
+  bird:        { cat: 'hinder', eff: 'shock', R: 0,  dur: 3,   spd: 150, cd: 4 },
+  firefly:     { cat: 'hinder', eff: 'shock', R: 60, dur: 1.6, spd: 220, cd: 3.5 },
+  weaver:      { cat: 'hinder', eff: 'web',   R: 70, dur: 4,   spd: 120, cd: 3 },
+  moth:        { cat: 'hinder', eff: 'conf',  R: 80, dur: 3,   spd: 160, cd: 5 },
+  frostmoth:   { cat: 'hinder', eff: 'ice',   R: 0,  dur: 2.5, spd: 200, cd: 4 },
+  bat:         { cat: 'attack', eff: 'sonic', R: 64, pow: 5,  spd: 180, cd: 2.4, pR: 62, pPow: 2,   pCd: 1.4 },
+  wyvern:      { cat: 'attack', eff: 'fire',  R: 56, pow: 10, spd: 150, cd: 3.5, pR: 74, pPow: 6.5, pCd: 2 },
+  thunderbird: { cat: 'attack', eff: 'elec',  R: 130, pow: 7, spd: 240, cd: 2.8, pR: 90, pPow: 3,   pCd: 1.2 },
+  icedrake:    { cat: 'attack', eff: 'ice',   R: 50, pow: 9,  spd: 130, cd: 3.2, pR: 80, pPow: 3,   pCd: 1.6 },
+  beetle:      { cat: 'guard', def: 'block',  base: .25, pow: 18, spd: 130, cd: 3 },
+  stag:        { cat: 'guard', def: 'block',  base: .12, pow: 30, spd: 110, cd: 3.5 },
+  scarab:      { cat: 'guard', def: 'reduce', base: .20, pow: 12, spd: 170, cd: 2.5 },
+  pillbug:     { cat: 'guard', def: 'reduce', base: .35, pow: 8,  spd: 100, cd: 3 },
+};
+const FAM_T = Object.keys(FAMDEF);
+const FAM_CD = Object.fromEntries(FAM_T.map(t => [t, FAMDEF[t].cd]));
+const FAM_CAT_COL = { hinder: '#c8a0ff', attack: '#ff9a4d', guard: '#9fe08a' };
 const MATS = ['gear', 'nail', 'wood', 'powder', 'goldgear', 'core'];
 const BIGK = ['boss', 'pboss', 'valve', 'tboss', 'cboss'];
 const isBig = n => BIGK.includes(n.kind) || (FOES[n.kind] && (FOES[n.kind].mid || FOES[n.kind].boss));
@@ -174,6 +194,15 @@ function glyph(c, name, x, y, s = 1) {
     case 'f:wyvern': c.fillStyle = '#a83a2a'; c.beginPath(); c.moveTo(3, 4); c.lineTo(8, 8); c.lineTo(13, 4); c.lineTo(11, 11); c.lineTo(8, 13); c.lineTo(5, 11); c.closePath(); c.fill(); R(7, 5, 3, 4, '#c85a3a'); R(9, 3, 3, 3, '#c85a3a'); R(11, 4, 1, 1, '#ffe29a'); R(12, 6, 3, 1, '#ff9a4d'); break;
     case 'f:bird': c.drawImage(IMG.bird, 0, 0, 16, 16, 0, 0, 16, 16); break;
     case 'f:weaver': L(8, 0, 8, 5, 'rgba(240,240,255,.8)', 1); c.fillStyle = '#5a4a6a'; c.beginPath(); c.ellipse(8, 10, 4, 4, 0, 0, 7); c.fill(); c.beginPath(); c.arc(8, 6, 2.5, 0, 7); c.fill(); for (const s2 of [-1, 1]) for (let k = 0; k < 3; k++) L(8 + s2 * 3, 8 + k * 2, 8 + s2 * 7, 6 + k * 4, '#8a7aa0', 1); R(7, 5, 1, 1, '#ffd27a'); R(9, 5, 1, 1, '#ffd27a'); break;
+    case 'f:firefly': c.fillStyle = 'rgba(255,240,120,.35)'; c.beginPath(); c.arc(8, 11, 6, 0, 7); c.fill(); R(6, 4, 4, 5, '#3a3a2a'); R(6, 9, 4, 5, '#fff07a'); R(7, 10, 2, 3, '#ffffff'); c.fillStyle = 'rgba(220,230,255,.75)'; c.beginPath(); c.ellipse(4, 6, 3, 2, -.4, 0, 7); c.fill(); c.beginPath(); c.ellipse(12, 6, 3, 2, .4, 0, 7); c.fill(); L(7, 4, 5, 1, '#3a3a2a', 1); L(9, 4, 11, 1, '#3a3a2a', 1); break;
+    case 'f:moth': c.fillStyle = '#7a5a9a'; c.beginPath(); c.ellipse(4, 7, 4, 5, -.3, 0, 7); c.fill(); c.beginPath(); c.ellipse(12, 7, 4, 5, .3, 0, 7); c.fill(); c.fillStyle = '#c8a0ff'; c.beginPath(); c.arc(4, 7, 1.6, 0, 7); c.fill(); c.beginPath(); c.arc(12, 7, 1.6, 0, 7); c.fill(); R(4, 7, 1, 1, '#ffd27a'); R(12, 7, 1, 1, '#ffd27a'); R(7, 4, 2, 9, '#3a2a4a'); L(7, 4, 5, 1, '#c8a0ff', 1); L(9, 4, 11, 1, '#c8a0ff', 1); break;
+    case 'f:frostmoth': c.fillStyle = '#bfe8ff'; c.beginPath(); c.moveTo(8, 8); c.lineTo(1, 2); c.lineTo(2, 10); c.closePath(); c.fill(); c.beginPath(); c.moveTo(8, 8); c.lineTo(15, 2); c.lineTo(14, 10); c.closePath(); c.fill(); c.fillStyle = '#e8fbff'; c.beginPath(); c.moveTo(8, 9); c.lineTo(3, 14); c.lineTo(6, 9); c.closePath(); c.fill(); c.beginPath(); c.moveTo(8, 9); c.lineTo(13, 14); c.lineTo(10, 9); c.closePath(); c.fill(); R(7, 4, 2, 9, '#4a6a8a'); R(7, 5, 1, 1, '#ffffff'); break;
+    case 'f:thunderbird': c.fillStyle = '#3a4a7a'; c.beginPath(); c.moveTo(1, 6); c.lineTo(8, 9); c.lineTo(15, 6); c.lineTo(11, 12); c.lineTo(8, 14); c.lineTo(5, 12); c.closePath(); c.fill(); R(6, 4, 4, 6, '#5a6aa8'); R(9, 3, 3, 3, '#5a6aa8'); R(12, 4, 2, 1, '#ffd27a'); R(10, 4, 1, 1, '#fff07a'); L(3, 2, 5, 5, '#fff07a', 1); L(5, 5, 3, 7, '#fff07a', 1); L(13, 9, 15, 12, '#fff07a', 1); break;
+    case 'f:icedrake': c.fillStyle = '#4a8aa8'; c.beginPath(); c.moveTo(3, 4); c.lineTo(8, 8); c.lineTo(13, 4); c.lineTo(11, 11); c.lineTo(8, 13); c.lineTo(5, 11); c.closePath(); c.fill(); R(7, 5, 3, 4, '#7ac0d8'); R(9, 3, 3, 3, '#7ac0d8'); R(11, 4, 1, 1, '#ffffff'); R(12, 6, 3, 1, '#e8fbff'); R(14, 5, 1, 3, '#bfe8ff'); R(4, 3, 1, 2, '#e8fbff'); break;
+    case 'f:stag': c.fillStyle = '#5a3a24'; c.beginPath(); c.ellipse(8, 10, 5, 5, 0, 0, 7); c.fill(); L(8, 6, 8, 15, '#2a1a10', 1); R(6, 4, 4, 3, '#3a2418'); L(6, 4, 3, 0, '#8a5a34', 2); L(3, 0, 5, 1, '#8a5a34', 1); L(10, 4, 13, 0, '#8a5a34', 2); L(13, 0, 11, 1, '#8a5a34', 1); R(5, 8, 2, 1, '#a87a4a'); break;
+    case 'f:scarab': c.fillStyle = '#a8862a'; c.beginPath(); c.ellipse(8, 9, 6, 5, 0, 0, 7); c.fill(); c.fillStyle = '#ffd27a'; c.beginPath(); c.ellipse(6, 7, 2, 2, 0, 0, 7); c.fill(); L(8, 4, 8, 14, '#5a4a1a', 1); R(6, 2, 4, 3, '#7a6018'); R(4, 1, 2, 2, '#ffd27a'); R(10, 1, 2, 2, '#ffd27a'); break;
+    case 'f:pillbug': c.fillStyle = '#5a6070'; c.beginPath(); c.ellipse(8, 9, 7, 5, 0, 0, 7); c.fill(); c.fillStyle = '#7a8090'; for (let k = 0; k < 5; k++) c.fillRect(3 + k * 2.5, 5, 1.5, 8); R(1, 8, 2, 2, '#3a404a'); R(1, 8, 1, 1, '#ffd27a'); break;
+    case 'dex': R(2, 1, 12, 14, '#7a4a28'); R(3, 2, 10, 12, '#c8a070'); R(8, 2, 1, 12, '#7a4a28'); R(4, 4, 3, 1, '#5a3418'); R(4, 6, 3, 1, '#5a3418'); R(10, 4, 2, 2, '#ffd27a'); R(10, 8, 2, 2, '#9fe08a'); break;
     default:
       if (name.startsWith('c:')) { const [, t, lv] = name.split(':'); cardMini(c, t, +lv || 1); break; }
       if (name === 'card') { R(2, 0, 12, 16, '#efe6d2'); R(3, 1, 10, 14, '#6a5a8a'); R(4, 2, 8, 12, '#2a2240'); c.fillStyle = '#ffd27a'; c.font = 'bold 10px serif'; c.textAlign = 'center'; c.fillText('?', 8, 12); c.textAlign = 'start'; break; }
@@ -418,6 +447,7 @@ function explodeAt(x, y, Rr, dmg, o = {}) {
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, (h.y - y + 10) * .8) < Rr + h.r * .6) { damage(n, dmg, x, y, 'bomb'); if (o.f) onHit(n, h, o.f, dmg); } }
   for (let ty = (y - Rr) / TS | 0; ty <= (y + Rr) / TS; ty++) for (let tx = (x - Rr) / TS | 0; tx <= (x + Rr) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(tx * TS + 16 - x, ty * TS + 16 - y) < Rr + 12) { hitProp(tx, ty); if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
   if (HOOK.explode) HOOK.explode(x, y, Rr);
+  if (window.secretExplode) secretExplode(x, y, Rr);
 }
 explode = (x, y) => explodeAt(x, y, 40, 6);
 const flames = [];
@@ -483,56 +513,102 @@ function leash(n, dt) {
 updateEnemy = function (n, dt) {
   if (mode === 'play' && leash(n, dt)) return;
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
-  if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; }
+  if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; } if (n.web > 0) n.web -= dt;
+  // 混乱：雑魚はふらふら歩き回り、近くの仲間に当たる。大きな敵は動きがにぶる
+  if (n.conf > 0) { n.conf -= dt;
+    if (!isBig(n)) { n.confA += (Math.random() - .5) * 6 * dt; if (move(n, Math.cos(n.confA) * 40 * dt, Math.sin(n.confA) * 40 * dt, 6)) n.confA += Math.PI; n.confT = (n.confT || 0) - dt;
+      if (n.confT <= 0) { n.confT = .6; for (const m of enemies) if (m !== n && m.hp > 0 && m.st !== 'sleep' && Math.hypot(m.x - n.x, m.y - n.y) < 46) { damage(m, 3 * famPow(), n.x, n.y, 'melee'); break; } }
+      n.t = (n.t || 0) + dt; n.flash = Math.max(0, (n.flash || 0) - dt); return; }
+    dt *= .55; }
   return _updateEnemy(n, dt);
 };
 
 // ================= 使い魔（Q） =================
 const famPow = () => 1 + .7 * (STAGE - 1);
-// 使い魔の強化（作業台）：1段ごとに攻撃力 +25%、攻撃の速さ +12%
+// 使い魔の強化（作業台）。系統ごとに伸びるものがちがう（FAMDEF の説明を参照）
 S.famLv = S.famLv || {};
-const famLv = t => (S.famLv && S.famLv[t]) || 0, famMul = t => 1 + .25 * famLv(t), famSpd = t => 1 + .12 * famLv(t);
+const famLv = t => (S.famLv && S.famLv[t]) || 0, famMul = t => 1 + .25 * famLv(t);
+const famCat = t => (FAMDEF[t] || FAMDEF.bird).cat;
+// 攻撃の間隔：攻撃系だけ強化で短くなる
+const famSpd = t => famCat(t) === 'attack' ? 1 + .06 * famLv(t) : 1;
+const famFly = t => (FAMDEF[t] || FAMDEF.bird).spd * (1 + .03 * famLv(t));
+const famDur = t => (FAMDEF[t].dur || 0) * (1 + .08 * famLv(t));
+// 防御：基本の値から、100段で90%まで一直線に伸びる
+const famDef = t => { const D = FAMDEF[t]; return D && D.cat === 'guard' ? Math.min(.9, D.base + (.9 - D.base) * Math.min(1, famLv(t) / 100)) : 0; };
+window.famFlySpeed = () => famFly(S.eq.fam || 'bird');
 const hpMulNow = () => HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5);
+const famTargets = (x, y, R, one) => one ? [one] : enemies.filter(m => m.hp > 0 && m.st !== 'sleep' && (() => { const q = enemyHitbox(m); return Math.hypot(q.x - x, q.y - y) < R; })());
+// 妨害：大きな敵（中ボス・ボス）には効く時間が短く、氷結は凍らずに鈍るだけ
+function hinder(m, eff, dur) {
+  const big = isBig(m), d = big ? dur * .4 : dur, h = enemyHitbox(m);
+  if (eff === 'shock') { m.stun = Math.max(m.stun || 0, d); if (m.kind === 'war' || m.kind === 'boss') m.st = m.st === 'sleep' ? m.st : 'stun'; for (let k = 0; k < 6; k++) sparks(h.x, h.y, '#fff07a', 1); }
+  else if (eff === 'web') { m.chill = Math.max(m.chill || 0, d * 1.5); m.web = Math.max(m.web || 0, d * 1.5); for (let k = 0; k < 8; k++) parts.push({ x: h.x + (Math.random() - .5) * 30, y: h.y + (Math.random() - .5) * 30, vx: 0, vy: 0, life: .8, col: 'rgba(240,240,255,.8)', g: 0 }); }
+  else if (eff === 'conf') { m.conf = Math.max(m.conf || 0, d); m.confA = Math.random() * 6.28; }
+  else if (eff === 'ice') { if (big) m.chill = Math.max(m.chill || 0, d * 2); else m.frozen = Math.max(m.frozen || 0, d); for (let k = 0; k < 8; k++) sparks(h.x, h.y, '#e8fbff', 1); }
+}
+function chainZap(x0, y0, first, N, dmg, R) {
+  const hit = new Set(); let cur = first, px = x0, py = y0;
+  for (let k = 0; k < N && cur; k++) { hit.add(cur); const h = enemyHitbox(cur); damage(cur, dmg, px, py, 'melee'); cur.stun = Math.max(cur.stun || 0, isBig(cur) ? .05 : .25);
+    let lx = px, ly = py; for (let q = 1; q <= 6; q++) { const f = q / 6, nx = px + (h.x - px) * f + (q < 6 ? (Math.random() - .5) * 14 : 0), ny = py + (h.y - py) * f + (q < 6 ? (Math.random() - .5) * 14 : 0); parts.push({ x: nx, y: ny, vx: 0, vy: 0, life: .18, col: q % 2 ? '#fff07a' : '#e8fbff', g: 0 }); lx = nx; ly = ny; }
+    px = h.x; py = h.y; let nb = null, bd = R; for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep' || hit.has(m)) continue; const q = enemyHitbox(m), d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; nb = m; } } cur = nb; }
+  tone(1800, 600, .15, 'square', .03);
+}
+function iceBurst(x, y, R, dmg) {
+  rings.push({ x, y: y + 10, r: R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28; parts.push({ x, y, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, life: .4, col: k % 2 ? '#e8fbff' : '#9fd8ec', g: 0 }); }
+  for (const m of famTargets(x, y, R)) { damage(m, dmg, x, y, 'melee'); m.chill = Math.max(m.chill || 0, 3); m.frost = (m.frost || 0) + 2; if (!isBig(m) && m.frost >= 4) { m.frozen = 1.2; m.frost = 0; } }
+  tone(2600, 1400, .25, 'triangle', .04);
+}
 function famHit(n) {
-  const t = S.eq.fam || 'bird', big = isBig(n), P = famPow() * famMul(t), h = enemyHitbox(n);
+  const t = S.eq.fam || 'bird', D = FAMDEF[t] || FAMDEF.bird, big = isBig(n), P = famPow() * famMul(t), h = enemyHitbox(n);
   bird.cd = FAM_CD[t] / famSpd(t);
-  if (t === 'bird') { const L = famLv('bird'); if (L) damage(n, 2 * L * famPow(), bird.x, bird.y, 'melee'); n.stun = Math.max(n.stun || 0, (big ? 1.2 : n.kind === 'war' ? 2.6 : 3) * (1 + .1 * L)); SFX.wind(); sparks(n.x, bird.y, '#ffd27a', 6); if (n.kind === 'war' || n.kind === 'boss') { n.st = n.st === 'sleep' ? n.st : 'stun'; } }
-  else if (t === 'bat') sonic(h.x, h.y, 64, 5 * P, .3);
-  else if (t === 'beetle') { // 指定した敵へ強烈な体当たり
-    damage(n, 18 * P, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, 6); hitStop = .05; SFX.slam(); for (let k = 0; k < 18; k++) sparks(h.x, h.y, k % 2 ? '#8ab06a' : '#e8eef8', 1);
-    if (!big) n.stun = Math.max(n.stun || 0, .6);
-  } else if (t === 'weaver') { // 糸繰り蜘蛛：糸で縛る（雑魚は動けなくなり、大きな敵は鈍る）
-    damage(n, 4 * P, bird.x, bird.y, 'melee'); n.chill = Math.max(n.chill || 0, 4); if (!big) n.frozen = Math.max(n.frozen || 0, 2.5 * (1 + .1 * famLv(t))); for (let k = 0; k < 10; k++) parts.push({ x: h.x + (Math.random() - .5) * 30, y: h.y + (Math.random() - .5) * 30, vx: 0, vy: 0, life: .8, col: 'rgba(240,240,255,.8)', g: 0 }); tone(2400, 1800, .2, 'sine', .03);
-  } else if (t === 'wyvern') { // 強い炎
-    damage(n, 10 * P, bird.x, bird.y, 'fire'); for (let k = 0; k < 10; k++) flame(h.x + (Math.random() - .5) * 56, h.y + 12 + (Math.random() - .5) * 32, 2 + (STAGE >> 1)); noise(.5, .06, 900); tone(200, 90, .4, 'sawtooth', .05);
-  }
+  if (D.cat === 'hinder') {
+    if (t === 'bird') { const L = famLv('bird'); if (L) damage(n, 2 * L * famPow(), bird.x, bird.y, 'melee'); SFX.wind(); }
+    else damage(n, 2 * famPow(), bird.x, bird.y, 'melee');
+    const list = D.R ? famTargets(h.x, h.y, D.R) : [n]; if (D.R && !list.includes(n)) list.push(n);
+    for (const m of list) hinder(m, D.eff, famDur(t));
+    if (D.R) rings.push({ x: h.x, y: h.y + 10, r: D.R, t: 0, dur: .35, wave: true });
+    if (D.eff === 'conf') tone(500, 900, .4, 'sine', .04); else if (D.eff === 'web') tone(2400, 1800, .2, 'sine', .03); else if (D.eff === 'ice') tone(2600, 1600, .2, 'triangle', .04); else tone(1600, 900, .15, 'square', .03);
+  } else if (D.cat === 'guard') { // 体当たり
+    damage(n, D.pow * P, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, t === 'stag' ? 8 : 5); hitStop = .05; SFX.slam(); for (let k = 0; k < 18; k++) sparks(h.x, h.y, k % 2 ? '#8ab06a' : '#e8eef8', 1);
+    if (!big) n.stun = Math.max(n.stun || 0, t === 'stag' ? 1 : .6);
+  } else if (t === 'bat') sonic(h.x, h.y, D.R, D.pow * P, .3);
+  else if (t === 'wyvern') { damage(n, D.pow * P, bird.x, bird.y, 'fire'); for (let k = 0; k < 10; k++) flame(h.x + (Math.random() - .5) * D.R, h.y + 12 + (Math.random() - .5) * 32, 2 + (STAGE >> 1)); noise(.5, .06, 900); tone(200, 90, .4, 'sawtooth', .05); }
+  else if (t === 'thunderbird') chainZap(bird.x, bird.y, n, 5, D.pow * P, D.R);
+  else if (t === 'icedrake') iceBurst(h.x, h.y, D.R, D.pow * P);
 }
 function sonic(x, y, R, dmg, stun) {
   for (let k = 0; k < 3; k++) rings.push({ x, y: y + 10, r: R * (.4 + k * .3), t: -k * .06, dur: .3, wave: true });
   tone(3200, 2400, .2, 'sine', .035);
   for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - x, q.y - y) < R) { damage(m, dmg, x, y, 'melee'); if (!isBig(m)) m.stun = Math.max(m.stun || 0, stun); } }
 }
-// 肩にとまっている間の働き：コウモリは近づいた敵に自動で音波、飛竜は自動で弱い炎、甲虫は30%で攻撃を防ぐ
+// 肩にとまっている間の働き：攻撃系は近づいた敵を自動で攻撃する（防御系は hurtGirl で守る）
 function famPassive(dt) {
   if (bird.st !== 'shoulder' || !S.inv.fams.includes(S.eq.fam)) return;
+  const t = S.eq.fam, D = FAMDEF[t]; if (!D || D.cat !== 'attack') return;
   S.famT = (S.famT || 0) - dt; if (S.famT > 0) return;
-  const t = S.eq.fam, R = t === 'bat' ? 62 : 74; let near = null, bd = R;
+  let near = null, bd = D.pR;
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - girl.x, h.y - girl.y + 16); if (d < bd) { bd = d; near = n; } }
-  if (!near) return;
+  if (!near) { S.famT = .2; return; }
   const P = famPow() * famMul(t), h = enemyHitbox(near), sp = famSpd(t);
-  if (t === 'bat') { sonic(girl.x, girl.y - 16, R, 2 * P, .2); S.famT = 1.4 / sp; }
-  else if (t === 'weaver') { for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - girl.x, q.y - girl.y + 16) < 80) m.chill = Math.max(m.chill || 0, 1.5); } S.famT = 1.2 / sp; }
-  else if (t === 'wyvern') { damage(near, 6.5 * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); S.famT = 2 / sp; }
-  else S.famT = .5;
+  if (t === 'bat') sonic(girl.x, girl.y - 16, D.pR, D.pPow * P, .2);
+  else if (t === 'wyvern') { damage(near, D.pPow * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); }
+  else if (t === 'thunderbird') chainZap(bird.x, bird.y, near, 2, D.pPow * P, 90);
+  else if (t === 'icedrake') { damage(near, D.pPow * P, bird.x, bird.y, 'melee'); near.chill = Math.max(near.chill || 0, 1.5); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2.5, vy: (h.y - bird.y) * 2.5, life: .25, col: '#e8fbff', g: 0 }); tone(2400, 1800, .1, 'triangle', .03); }
+  S.famT = D.pCd / sp;
 }
 const _hurtGirl = hurtGirl;
 const DMGMUL = { 1: 1, 2: 1, 3: 1.5, 4: 2, 5: 2.5, 6: 2.5, 7: 2.75, 8: 3, 9: 3, 10: 3.25 };
 hurtGirl = function (amt, fx2, fy) {
   if (girl.inv > 0 || mode !== 'play') return _hurtGirl(amt, fx2, fy);
-  if (S.eq.fam === 'beetle' && bird.st === 'shoulder' && S.inv.fams.includes('beetle') && Math.random() < .3) { // 甲虫が身代わりに受け止める
+  const ft = S.eq.fam, FD = FAMDEF[ft], guard = FD && FD.cat === 'guard' && bird.st === 'shoulder' && S.inv.fams.includes(ft);
+  // 防御系：確率で無効（身代わりに受け止める）
+  if (guard && FD.def === 'block' && Math.random() < famDef(ft)) {
     girl.inv = .5; SFX.armor(); for (let k = 0; k < 10; k++) sparks(bird.x, bird.y - 10, '#8ab06a', 1); rings.push({ x: girl.x, y: girl.y - 10, r: 22, t: 0, dur: .25, wave: true }); return;
   }
-  return _hurtGirl(Math.ceil(amt * (DMGMUL[STAGE] || 2)), fx2, fy);
+  let dmg = amt * (DMGMUL[STAGE] || 2);
+  // 防御系：軽減（どれだけ強くしても必ず1は入る）
+  if (guard && FD.def === 'reduce') { dmg *= 1 - famDef(ft); for (let k = 0; k < 5; k++) sparks(bird.x, bird.y - 10, '#c8b060', 1); }
+  return _hurtGirl(Math.max(1, Math.ceil(dmg - 1e-9)), fx2, fy);
 };
 const _drawBird = drawBird;
 drawBird = function () {
@@ -572,7 +648,7 @@ defeat = function (n) {
   _defeat(n);
   if (Math.random() < (BREAD[n.kind] || 0)) drop('bread', n.x - 6, n.y + 10, 1);
   if (FOES[n.kind] && FOES[n.kind].mid) for (let k = 0; k < 3; k++) drop('bread', n.x - 30 + k * 30, n.y + 40, 1);
-  const L = LOOT[n.kind]; if (L) { lootMats(n, L[0]); if (Math.random() < L[1]) drop(rollCard(), n.x, n.y + 14, 1); if (Math.random() < L[2]) drop(rollWeapon(), n.x - 10, n.y + 16, 1); }
+  const L = LOOT[n.kind]; if (L) { lootMats(n, L[0]); if (Math.random() < L[1] * .5) drop(rollCard(), n.x, n.y + 14, 1); if (Math.random() < L[2] * .5) drop(rollWeapon(), n.x - 10, n.y + 16, 1); } // ふだんの敵の武器・カードは控えめに（半分）
   if (['boss', 'pboss', 'tboss'].includes(n.kind) || (FOES[n.kind] && FOES[n.kind].boss && !FOES[n.kind].phase1)) {
     // 初めて倒したときはたくさん落とす。2回目からは少なめ（確率で）
     S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
@@ -646,7 +722,9 @@ function extraGlowDraw() {
   for (const b of bolts) if (b.kind === 'orb') { const r = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, 14); r.addColorStop(0, 'rgba(127,230,255,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(b.x - 14, b.y - 14, 28, 28); }
   if (window.foesGlowDraw) foesGlowDraw();
   g.save(); g.globalCompositeOperation = 'source-over';
-  for (const n of enemies) { if (n.hp <= 0) continue; const h = enemyHitbox(n); if (n.frozen > 0) { g.fillStyle = 'rgba(180,230,255,.45)'; g.fillRect(h.x - h.r - 2, h.y - h.r - 2, h.r * 2 + 4, h.r * 2 + 4); g.strokeStyle = '#e8fbff'; g.lineWidth = 1; g.strokeRect(h.x - h.r - 1.5, h.y - h.r - 1.5, h.r * 2 + 3, h.r * 2 + 3); } else if (n.chill > 0) { g.fillStyle = 'rgba(168,232,255,.5)'; for (let k = 0; k < 3; k++) g.fillRect(h.x + Math.cos(time * 3 + k * 2) * h.r, h.y + Math.sin(time * 3 + k * 2) * h.r * .6, 2, 2); } }
+  for (const n of enemies) { if (n.hp <= 0) continue; const h = enemyHitbox(n); if (n.frozen > 0) { g.fillStyle = 'rgba(180,230,255,.45)'; g.fillRect(h.x - h.r - 2, h.y - h.r - 2, h.r * 2 + 4, h.r * 2 + 4); g.strokeStyle = '#e8fbff'; g.lineWidth = 1; g.strokeRect(h.x - h.r - 1.5, h.y - h.r - 1.5, h.r * 2 + 3, h.r * 2 + 3); } else if (n.chill > 0 && !(n.web > 0)) { g.fillStyle = 'rgba(168,232,255,.5)'; for (let k = 0; k < 3; k++) g.fillRect(h.x + Math.cos(time * 3 + k * 2) * h.r, h.y + Math.sin(time * 3 + k * 2) * h.r * .6, 2, 2); }
+    if (n.web > 0) { g.strokeStyle = 'rgba(240,240,255,.55)'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * .785; g.moveTo(h.x - Math.cos(a) * h.r, h.y - Math.sin(a) * h.r); g.lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r); } g.stroke(); g.beginPath(); g.arc(h.x, h.y, h.r * .6, 0, 7); g.stroke(); }
+    if (n.conf > 0) { for (let k = 0; k < 3; k++) { const a = time * 4 + k * 2.09; g.fillStyle = k % 2 ? '#c8a0ff' : '#ffd27a'; g.beginPath(); g.arc(h.x + Math.cos(a) * 12, h.y - h.r - 8 + Math.sin(a) * 4, 2.5, 0, 7); g.fill(); } } }
   for (const p of pops) { g.globalAlpha = Math.min(1, (0.7 - p.t) * 4); const s = String(p.v), w = s.length * 5 + 2; g.fillStyle = 'rgba(10,10,18,.7)'; g.fillRect(p.x - w / 2, p.y - 6, w, 8); digitsC(p.v, p.x - w / 2 + 1, p.y, p.col); }
   g.restore();
 }
@@ -667,7 +745,7 @@ damage = function (n, amt, fx2, fy, kind) {
 // ================= 作業台・装備の画面 =================
 let held = null, etab = 0; S.atBench = false;
 // 持ち物の一覧が収まらないときのスクロール（段の数）。武器・カードそれぞれ
-const escroll = [0, 0];
+const escroll = [0, 0, 0, 0];
 workbench = function () {
   rest('bench'); S.atBench = true;
   if (S.frame && S.spring && !owns('crossbow')) { S.frame = false; S.spring = false; addWeapon('crossbow'); S.crossbow = true; }
@@ -684,6 +762,16 @@ function equipGun(i) {
   if (S.eq.right < 0) S.eq.right = i; else if (S.eq.left < 0) S.eq.left = i; else S.eq.right = i;
 }
 // 武器を分解して素材に戻す（段階が高いほど多く戻る）
+// ---- 捨てる（作業台で）：捨てる前に確かめる。捨てると素材になる ----
+let confirmD = null; // { ic: 絵, gain: 手に入る素材, ok: 捨てる }
+const salvageGain = w => { const T = WEAPONS[w.id].tier, o = { gear: 3 * T + w.lv * 2, nail: 2 * T }; if (T >= 3) o.goldgear = 1; return o; };
+const cardGain = c => { const o = { gear: 2 + 3 * c.lv, nail: c.lv }; if (c.lv >= 4) o.goldgear = 1; if (RARE_CARDS.includes(c.t)) o.core = 1; return o; };
+const famGain = t => { const L = famLv(t); return { gear: 10 + 6 * L, nail: 5 + L, goldgear: 1 + (L >> 2) }; };
+function payOut(o) { for (const [k, n] of Object.entries(o)) { if (k === 'gear') S.gears += n; else S.mats[k] = (S.mats[k] || 0) + n; } }
+function askDiscard(ic, gain, ok) { confirmD = { ic, gain, ok, init: 1 }; SFX.clank(); }
+function dropCard(key) { const i = S.inv.cards.findIndex(c => cardKey(c) === key); if (i < 0) return; const c = S.inv.cards[i]; S.inv.cards.splice(i, 1); payOut(cardGain(c)); SFX.craft(); burst(girl.x, girl.y - 30, '#cfd6e6', 16); }
+function dropFam(t) { if (t === 'bird') return; const o = famGain(t); S.inv.fams = S.inv.fams.filter(f => f !== t); if (S.famLv) delete S.famLv[t]; if (S.eq.fam === t) S.eq.fam = S.inv.fams.includes('bird') ? 'bird' : (S.inv.fams[0] || 'bird'); payOut(o); SFX.craft(); burst(girl.x, girl.y - 30, '#cfd6e6', 16); }
+const trashIcon = (x, y, w, h) => { g.fillStyle = '#cfd6e6'; g.fillRect(x + w / 2 - 4, y + 2, 8, 2); g.fillRect(x + w / 2 - 1, y + 3, 2, h - 5); };
 function salvage(i) {
   const w = S.inv.w[i], T = WEAPONS[w.id].tier; if (S.eq.melee === i || S.eq.right === i || S.eq.left === i) { SFX.clank(); return; }
   for (const c of w.ench) if (c) S.inv.cards.push(c);
@@ -739,7 +827,7 @@ drawCraft = function () {
   g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(RX - 6, Y0 + 4, W - 214, 210);
   const order = S.inv.w.map((w, i) => i).sort((a, b) => { const A = WEAPONS[S.inv.w[a].id], B = WEAPONS[S.inv.w[b].id]; return (A.t === 'melee' ? 0 : 1) - (B.t === 'melee' ? 0 : 1) || B.tier - A.tier || S.inv.w[b].lv - S.inv.w[a].lv; });
   // 見出し：武器・カード・使い魔を切り替えて見る（数が増えても一画面に収まるように）
-  const TABS = [['sword', S.inv.w.length], ['c:fire:1', S.inv.cards.length], ['f:bird', S.inv.fams.length]];
+  const TABS = [['sword', S.inv.w.length], ['c:fire:1', S.inv.cards.length], ['f:bird', S.inv.fams.length], ['dex', window.dexCount ? dexCount() : 0]];
   TABS.forEach(([ic, cnt], k) => { const x = RX + k * 70, y = Y0 + 6, ci = cells.length; cells.push({ x, y, w: 64, h: 22, act: () => { etab = k; SFX.pick(); } });
     box(x, y, 64, 22, sel(ci), etab === k ? 'rgba(255,210,122,.22)' : 'rgba(0,0,0,.2)'); g.globalAlpha = etab === k ? 1 : .55; glyph(g, ic, x + 6, y + 3, 1); g.globalAlpha = 1; digitsC(cnt, x + 34, y + 15, etab === k ? '#ffffff' : '#6a6480'); });
   if (held && etab !== 1) etab = 1;
@@ -758,7 +846,7 @@ drawCraft = function () {
     if (mark) { g.fillStyle = '#efe6d2'; g.fillRect(x + IS - 10, y + 1, 9, 9); g.fillStyle = '#2a2230'; g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.fillText(mark, x + IS - 5.5, y + 8.5); g.textAlign = 'start'; }
     if (w.lv) digitsC(w.lv, x + 2, y + 4, '#9fe08a');
     w.ench.forEach((c, j) => { if (c) { g.fillStyle = CARD_COL[c.t]; g.fillRect(x + 1 + j * 6, y + IS - 6, 5, 5); } });
-    if (bench && !eq) { const ci2 = cells.length, sh = smallW ? 9 : 11; cells.push({ x, y: y + IS + 1, w: IS, h: sh, grid: 0, row, act: () => salvage(i) }); box(x, y + IS + 1, IS, sh, sel(ci2), 'rgba(160,80,60,.25)'); g.fillStyle = '#cfd6e6'; g.fillRect(x + IS / 2 - 4, y + IS + 3, 8, 2); g.fillRect(x + IS / 2 - 1, y + IS + 4, 2, sh - 5); }
+    if (bench && !eq) { const ci2 = cells.length, sh = smallW ? 9 : 11; cells.push({ x, y: y + IS + 1, w: IS, h: sh, grid: 0, row, act: () => askDiscard('w:' + w.id, salvageGain(w), () => salvage(S.inv.w.indexOf(w))) }); box(x, y + IS + 1, IS, sh, sel(ci2), 'rgba(160,80,60,.25)'); g.fillStyle = '#cfd6e6'; g.fillRect(x + IS / 2 - 4, y + IS + 3, 8, 2); g.fillRect(x + IS / 2 - 1, y + IS + 4, 2, sh - 5); }
   });
   const cy0 = TY;
   const stacks = etab === 1 ? stackCards() : [];
@@ -774,15 +862,21 @@ drawCraft = function () {
     if (hidden) return;
     box(x, y, 26, 34, sel(ci), 'rgba(0,0,0,.25)'); drawCard(g, st, x + 1, y + 1, 1);
     if (st.n > 1) { g.fillStyle = '#2a2230'; g.fillRect(x + 14, y + 24, 12, 9); digitsC(st.n, x + 15, y + 30, '#ffd27a'); }
-    if (bench && st.n >= 3 && st.lv < CARD_MAX[st.t]) { const ci2 = cells.length; cells.push({ x, y: y + 36, w: 26, h: 11, grid: 1, row, act: () => fuse(st.k) }); box(x, y + 36, 26, 11, sel(ci2), 'rgba(255,210,122,.25)'); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 13, y + 38); g.lineTo(x + 8, y + 44); g.lineTo(x + 18, y + 44); g.closePath(); g.fill(); }
+    if (bench && st.n >= 3 && st.lv < CARD_MAX[st.t]) { const ci2 = cells.length; cells.push({ x, y: y + 36, w: 13, h: 11, grid: 1, row, act: () => fuse(st.k) }); box(x, y + 36, 13, 11, sel(ci2), 'rgba(255,210,122,.25)'); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 6.5, y + 38); g.lineTo(x + 2.5, y + 44); g.lineTo(x + 10.5, y + 44); g.closePath(); g.fill(); }
+    // 一枚捨てる（確かめてから）
+    if (bench) { const ci3 = cells.length; cells.push({ x: x + 14, y: y + 36, w: 12, h: 11, grid: 1, row, act: () => askDiscard('c:' + st.t + ':' + st.lv, cardGain(st), () => dropCard(st.k)) }); box(x + 14, y + 36, 12, 11, sel(ci3), 'rgba(160,80,60,.25)'); trashIcon(x + 14, y + 36, 12, 11); }
   });
   // 持っているカードを置く場所（どこにも挿さずに戻す）
   if (held && etab === 1) { const k = stacks.length, x = RX + (k % 13) * 30, y = cy0 + ((k / 13 | 0) - escroll[1]) * 49, ci = cells.length; cells.push({ x, y, w: 26, h: 34, act: () => { S.inv.cards.push(held); held = null; SFX.pick(); } }); box(x, y, 26, 34, sel(ci), 'rgba(255,255,255,.08)'); g.strokeStyle = '#ffd27a'; g.setLineDash([2, 2]); g.strokeRect(x + 4.5, y + 4.5, 17, 25); g.setLineDash([]); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 13, y + 26); g.lineTo(x + 8, y + 18); g.lineTo(x + 18, y + 18); g.closePath(); g.fill(); }
-  if (etab === 2) S.inv.fams.forEach((t, i) => {
-    const x = RX + i * 44, y = TY + 6, ci = cells.length;
-    cells.push({ x, y, w: 32, h: 32, info: { fam: t }, act: () => { setFam(t); SFX.flap(); } });
-    box(x, y, 32, 32, sel(ci), S.eq.fam === t ? 'rgba(255,210,122,.15)' : null); glyph(g, 'f:' + t, x, y, 2);
-  });
+  // 使い魔：系統ごとに一段ずつ（妨害・攻撃・防御）。左の色が系統
+  if (etab === 2) ['hinder', 'attack', 'guard'].forEach((cat, r) => {
+    const yy = TY + 2 + r * 44; g.fillStyle = FAM_CAT_COL[cat]; g.fillRect(RX - 4, yy + 2, 3, 32); catIcon(cat, RX + 2, yy + 12);
+    S.inv.fams.filter(t => famCat(t) === cat).forEach((t, i) => {
+      const x = RX + 20 + i * 40, y = yy, ci = cells.length;
+      cells.push({ x, y, w: 32, h: 32, info: { fam: t }, act: () => { setFam(t); SFX.flap(); } });
+      box(x, y, 32, 32, sel(ci), S.eq.fam === t ? 'rgba(255,210,122,.15)' : null); glyph(g, 'f:' + t, x, y, 2);
+      if (famLv(t)) digitsC(famLv(t), x + 26, y + 31, '#ffe29a');
+      if (bench && t !== 'bird') { const ci2 = cells.length; cells.push({ x, y: y + 33, w: 32, h: 9, act: () => askDiscard('f:' + t, famGain(t), () => dropFam(t)) }); box(x, y + 33, 32, 9, sel(ci2), 'rgba(160,80,60,.25)'); trashIcon(x, y + 33, 32, 9); } }); });
   // ---- 下：作業台での強化（上限なし） ----
   const GY = Y0 + 226;
   g.fillStyle = bench ? 'rgba(255,210,122,.07)' : 'rgba(255,255,255,.03)'; g.fillRect(X0 + 6, GY - 4, W - 12, 102);
@@ -804,8 +898,10 @@ drawCraft = function () {
     const colW = Math.min(50, cw / 2); Object.entries(o.cost).forEach(([k, n], j) => { icon(k, x + 6 + (j % 2) * colW, y + 48 + (j >> 1) * 20); digitsC(n, x + 24 + (j % 2) * colW, y + 57 + (j >> 1) * 20, matN(k) >= n ? '#9fe08a' : '#e07a6a'); });
     g.globalAlpha = 1;
   });
+  // 図鑑（4つ目の見出し）：手に入れたものは色つき、まだのものは影、カードは灰色
+  let dexR = null; if (etab === 3 && window.drawDex) { dexR = drawDex(cells, sel, box, RX, TY, GB, W, escroll[3]); escroll[3] = dexR.sc; }
   // スクロールの目印と▲▼（押すと一段ずつ動く。マウスのホイールや、指で上下になぞっても動く）
-  if (etab < 2) { const tot = etab ? rowsC : rowsW, vis = etab ? visC : visW;
+  if (etab !== 2) { const tot = etab === 3 ? dexR.tot : etab ? rowsC : rowsW, vis = etab === 3 ? dexR.vis : etab ? visC : visW;
     if (tot > vis) { const bx = RX - 6 + (W - 214) - 14, top = TY, bot = GB, th = Math.max(16, (bot - top - 32) * vis / tot), ty = top + 16 + (bot - top - 32 - th) * escroll[etab] / (tot - vis);
       g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(bx + 4, top + 16, 4, bot - top - 32); g.fillStyle = '#ffd27a'; g.fillRect(bx + 4, ty, 4, th);
       for (const [dy, yy] of [[-1, top], [1, bot - 14]]) { const ci = cells.length; cells.push({ x: bx, y: yy, w: 12, h: 14, act: () => { escroll[etab] += dy; SFX.pick(); } }); box(bx, yy, 12, 14, sel(ci), 'rgba(0,0,0,.3)'); g.fillStyle = (dy < 0 ? escroll[etab] > 0 : escroll[etab] < tot - vis) ? '#ffd27a' : '#5a5470'; g.beginPath(); if (dy < 0) { g.moveTo(bx + 6, yy + 4); g.lineTo(bx + 2, yy + 10); g.lineTo(bx + 10, yy + 10); } else { g.moveTo(bx + 6, yy + 10); g.lineTo(bx + 2, yy + 4); g.lineTo(bx + 10, yy + 4); } g.closePath(); g.fill(); } }
@@ -814,6 +910,18 @@ drawCraft = function () {
   { const c0 = cells[Math.min(craftSel, cells.length - 1)]; if (c0 && c0.info) drawInfo(c0.info, RX - 2, Y0 + 176, W - 222); }
   craftCells = cells;
   if (craftSel >= cells.length) craftSel = cells.length - 1;
+  // 捨てる前の確かめ：捨てるものの絵 → 手に入る素材。✓で捨てる、✕（はじめはこちらを選んでいる）でやめる
+  if (confirmD) {
+    cells.length = 0; g.fillStyle = 'rgba(8,6,14,.72)'; g.fillRect(0, 0, VW, VH);
+    const bw = 300, bh = 120, bx = (VW - bw) / 2, by = (VH - bh) / 2; g.fillStyle = '#1e1a2a'; g.fillRect(bx, by, bw, bh); g.strokeStyle = '#e07a6a'; g.lineWidth = 2; g.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+    const ic = confirmD.ic; if (ic.startsWith('c:')) { const [, t, lv] = ic.split(':'); drawCard(g, { t, lv: +lv }, bx + 20, by + 14, 1); } else glyph(g, ic, bx + 16, by + 14, 2);
+    trashIcon(bx + 56, by + 22, 20, 20); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(bx + 84, by + 24); g.lineTo(bx + 94, by + 30); g.lineTo(bx + 84, by + 36); g.closePath(); g.fill();
+    { let xx = bx + 104; for (const [k, n] of Object.entries(confirmD.gain)) { icon(k, xx, by + 22); g.fillStyle = '#9fe08a'; g.fillRect(xx + 17, by + 29, 4, 1); g.fillRect(xx + 18.5, by + 27.5, 1, 4); digitsC(n, xx + 23, by + 31, '#9fe08a'); xx += 23 + String(n).length * 5 + 8; } }
+    const B = [{ ok: 1, x: bx + 60, col: 'rgba(224,122,106,.3)' }, { ok: 0, x: bx + 170, col: 'rgba(255,255,255,.08)' }];
+    B.forEach(o => { const ci = cells.length; cells.push({ x: o.x, y: by + 70, w: 70, h: 36, act: () => { const d = confirmD; confirmD = null; craftSel = 0; if (o.ok) d.ok(); else SFX.pick(); } }); box(o.x, by + 70, 70, 36, sel(ci), o.col);
+      g.lineWidth = 4; g.strokeStyle = o.ok ? '#e07a6a' : '#cfd6e6'; g.beginPath(); if (o.ok) { g.moveTo(o.x + 24, by + 88); g.lineTo(o.x + 32, by + 96); g.lineTo(o.x + 48, by + 78); } else { g.moveTo(o.x + 26, by + 78); g.lineTo(o.x + 44, by + 98); g.moveTo(o.x + 44, by + 78); g.lineTo(o.x + 26, by + 98); } g.stroke(); });
+    if (confirmD.init) { confirmD.init = 0; craftSel = 1; } craftSel = Math.min(craftSel, 1);
+  }
   const c = cells[craftSel]; if (c && !c.ghost) { keycap(c.x + c.w - 12, c.y + c.h - 12, 'E'); if (held) drawCard(g, held, c.x + c.w - 10, c.y - 18, .8); }
 };
 craftKey = function (k) {
@@ -822,7 +930,7 @@ craftKey = function (k) {
   if (k === 'arrowleft' || k === 'a') mv(-1, 0); else if (k === 'arrowright' || k === 'd') mv(1, 0);
   else if (k === 'arrowup' || k === 'w') mv(0, -1); else if (k === 'arrowdown' || k === 's') mv(0, 1);
   else if (k === 'e' || k === ' ' || k === 'enter') { if (cur) cur.act(); }
-  else if (['escape', 'q', 'i', 'tab'].includes(k)) { if (held && k === 'q') { S.inv.cards.push(held); held = null; SFX.pick(); return; } closeEquip(); } // カードを持っていたら、Qはまずカードを戻す
+  else if (['escape', 'q', 'i', 'tab'].includes(k)) { if (confirmD) { confirmD = null; craftSel = 0; SFX.pick(); return; } if (held && k === 'q') { S.inv.cards.push(held); held = null; SFX.pick(); return; } closeEquip(); } // カードを持っていたら、Qはまずカードを戻す
 };
 
 // 体力のランプ：数が増えたら間隔を詰め、12個を超えたら2段、24個を超えたら「ランプ×数字」にする（上の真ん中のボスの体力の帯に重ならないように）
@@ -847,6 +955,44 @@ function drawLamps(hp, max, x, y) {
   for (let k = 0; k < max; k++) { const r = k < perRow ? 0 : 1, c = r ? k - perRow : k; icon(k < hp ? 'lamp_on' : 'lamp_off', x + c * per + r * per / 2, y + r * 11); }
 }
 // 選んだ物の性能を絵で見せる：威力（星）・届く距離（矢印）・速さ（羽）の棒。装備中の同じ種類と比べて▲▼
+// 使い魔の系統と効き方の小さな絵
+function catIcon(cat, x, y) {
+  g.fillStyle = FAM_CAT_COL[cat];
+  if (cat === 'attack') { g.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, rr = q % 2 ? 2.5 : 6; g.lineTo(x + 6 + Math.cos(a) * rr, y + 6 + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+  else if (cat === 'guard') { g.beginPath(); g.moveTo(x + 1, y + 1); g.lineTo(x + 11, y + 1); g.lineTo(x + 11, y + 6); g.lineTo(x + 6, y + 12); g.lineTo(x + 1, y + 6); g.closePath(); g.fill(); }
+  else { g.strokeStyle = FAM_CAT_COL[cat]; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 14; k++) { const a = k * .55, rr = k * .45; g.lineTo(x + 6 + Math.cos(a) * rr, y + 6 + Math.sin(a) * rr); } g.stroke(); }
+}
+function effIcon(eff, x, y) {
+  if (eff === 'shock' || eff === 'elec') { g.fillStyle = '#fff07a'; g.beginPath(); g.moveTo(x + 7, y); g.lineTo(x + 2, y + 7); g.lineTo(x + 6, y + 7); g.lineTo(x + 4, y + 12); g.lineTo(x + 10, y + 5); g.lineTo(x + 6, y + 5); g.closePath(); g.fill(); }
+  else if (eff === 'web') { g.strokeStyle = '#e8e8f8'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * .785; g.moveTo(x + 6 - Math.cos(a) * 6, y + 6 - Math.sin(a) * 6); g.lineTo(x + 6 + Math.cos(a) * 6, y + 6 + Math.sin(a) * 6); } g.stroke(); g.beginPath(); g.arc(x + 6, y + 6, 3.5, 0, 7); g.stroke(); }
+  else if (eff === 'conf') { for (let k = 0; k < 3; k++) { g.fillStyle = k % 2 ? '#c8a0ff' : '#ffd27a'; g.beginPath(); g.arc(x + 6 + Math.cos(k * 2.1) * 4, y + 6 + Math.sin(k * 2.1) * 4, 2.2, 0, 7); g.fill(); } }
+  else if (eff === 'ice') { g.strokeStyle = '#bfe8ff'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 3; k++) { const a = k * 1.047; g.moveTo(x + 6 - Math.cos(a) * 6, y + 6 - Math.sin(a) * 6); g.lineTo(x + 6 + Math.cos(a) * 6, y + 6 + Math.sin(a) * 6); } g.stroke(); }
+  else if (eff === 'sonic') { g.strokeStyle = '#c8a0ff'; g.lineWidth = 1.5; for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(x + 2, y + 6, k * 3, -.8, .8); g.stroke(); } }
+  else if (eff === 'fire') { g.fillStyle = '#ff8a3d'; g.beginPath(); g.moveTo(x + 6, y); g.quadraticCurveTo(x + 12, y + 7, x + 6, y + 12); g.quadraticCurveTo(x, y + 7, x + 6, y); g.fill(); g.fillStyle = '#ffd166'; g.fillRect(x + 5, y + 6, 2, 4); }
+  else if (eff === 'block') { g.strokeStyle = '#9fe08a'; g.lineWidth = 2; g.beginPath(); g.arc(x + 6, y + 6, 5, 0, 7); g.moveTo(x + 2.5, y + 9.5); g.lineTo(x + 9.5, y + 2.5); g.stroke(); }
+  else if (eff === 'reduce') { g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(x + 6, y + 12); g.lineTo(x + 1, y + 6); g.lineTo(x + 4, y + 6); g.lineTo(x + 4, y); g.lineTo(x + 8, y); g.lineTo(x + 8, y + 6); g.lineTo(x + 11, y + 6); g.closePath(); g.fill(); }
+}
+// 一体だけ／周り全部
+function rangeIcon(R, x, y) { g.strokeStyle = '#9fd8ec'; g.fillStyle = '#9fd8ec'; g.lineWidth = 1.5; if (!R) { g.beginPath(); g.arc(x + 6, y + 6, 2.5, 0, 7); g.fill(); g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 3, y + 6); g.moveTo(x + 9, y + 6); g.lineTo(x + 12, y + 6); g.stroke(); } else { const k = Math.min(6, 2 + R / 25); g.beginPath(); g.arc(x + 6, y + 6, k, 0, 7); g.stroke(); for (let q = 0; q < 3; q++) g.fillRect(x + 6 + Math.cos(q * 2.1) * (k - 2.5) - 1, y + 6 + Math.sin(q * 2.1) * (k - 2.5) - 1, 2, 2); } }
+function timeIcon(x, y, col) { g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.arc(x + 6, y + 6, 5, 0, 7); g.moveTo(x + 6, y + 6); g.lineTo(x + 6, y + 3); g.moveTo(x + 6, y + 6); g.lineTo(x + 9, y + 7); g.stroke(); }
+// 使い魔の性能：系統の絵と、伸び方の棒（強化で伸びるものは右に小さな上向き矢印）
+function famStats(t, x, y, w) {
+  const D = FAMDEF[t]; if (!D) return; catIcon(D.cat, x, y + 1); effIcon(D.def || D.eff, x + 16, y + 1);
+  const items = [];
+  const up = (on) => on;
+  if (D.cat === 'hinder') items.push(['rng', D.R, 0, 0], ['dur', famDur(t) / 8, 1, '#c8a0ff'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', 1 / D.cd / (1 / 1.2), 0, '#ffd27a']);
+  else if (D.cat === 'attack') items.push(['rng', D.R, 0, 0], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', famSpd(t) / D.cd / (1 / 1.2), 1, '#ffd27a']);
+  else items.push(['def', famDef(t), 1, '#9fe08a'], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a']);
+  const cw = (w - 34) / 2;
+  items.forEach(([k, v, grows, col], i) => {
+    const bx = x + 34 + (i % 2) * cw, by = y + (i / 2 | 0) * 16;
+    if (k === 'rng') { rangeIcon(v, bx, by); return; }
+    if (k === 'dur') timeIcon(bx, by, '#c8a0ff'); else if (k === 'frq') { g.fillStyle = '#ffd27a'; for (let q = 0; q < 3; q++) g.fillRect(bx + q * 4, by + 3, 2, 7); } else if (k === 'def') effIcon(D.def, bx, by); else statIcon(k, bx, by);
+    const bw = cw - 34; g.fillStyle = '#2a2436'; g.fillRect(bx + 15, by + 3, bw, 6); g.fillStyle = col; g.fillRect(bx + 15, by + 3, Math.max(2, bw * Math.min(1, v)), 6);
+    if (k === 'def') { g.fillStyle = '#ffffff'; g.fillRect(bx + 15 + bw * .9, by + 1, 1, 10); digitsC(Math.round(v * 100), bx + bw + 18, by + 10, '#e8f8e0'); }
+    if (grows) { g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(bx + bw + (k === 'def' ? 34 : 20), by + 2); g.lineTo(bx + bw + (k === 'def' ? 31 : 17), by + 7); g.lineTo(bx + bw + (k === 'def' ? 37 : 23), by + 7); g.closePath(); g.fill(); }
+  });
+}
 function statIcon(k, x, y) {
   if (k === 'pow') { g.fillStyle = '#ff9a4d'; g.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, rr = q % 2 ? 2.5 : 6; g.lineTo(x + 6 + Math.cos(a) * rr, y + 6 + Math.sin(a) * rr); } g.closePath(); g.fill(); }
   if (k === 'rng') { g.fillStyle = '#9fd8ec'; g.fillRect(x, y + 5, 9, 2); g.beginPath(); g.moveTo(x + 12, y + 6); g.lineTo(x + 8, y + 2); g.lineTo(x + 8, y + 10); g.closePath(); g.fill(); }
@@ -866,14 +1012,15 @@ function drawInfo(info, x, y, w) {
     });
     if (k2(W)) drawCostList(W.cost, x + w - 40, y + 4);
   } else if (info.card) { drawCard(g, info.card, x + 6, y + 2, 1); g.save(); g.translate(x + 40, y + 2); g.scale(2, 2); cardMini(g, info.card.t, info.card.lv); g.restore(); }
-  else if (info.fam) { glyph(g, 'f:' + info.fam, x + 4, y + 2, 2); const L = famLv(info.fam); g.fillStyle = '#9fe08a'; g.fillRect(x + 42, y + 15, 7, 2); g.fillRect(x + 44.5, y + 12.5, 2, 7); digitsC(L, x + 52, y + 18, '#ffe29a'); }
+  else if (info.dex) { if (window.drawDexInfo) drawDexInfo(info.dex, x, y, w); }
+  else if (info.fam) { glyph(g, 'f:' + info.fam, x + 4, y + 2, 2); const L = famLv(info.fam); g.fillStyle = '#9fe08a'; g.fillRect(x + 42, y + 15, 7, 2); g.fillRect(x + 44.5, y + 12.5, 2, 7); digitsC(L, x + 52, y + 18, '#ffe29a'); famStats(info.fam, x + 76, y + 4, w - 80); }
 }
 const k2 = W => !!W.cost;
 // 落ちている武器・カードは2倍の大きさで、段階や種類の色で光らせる
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.7', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v15.9', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -932,12 +1079,12 @@ applyDebug = function () {
   S.inv.w.forEach(w => w.lv = Math.max(w.lv, P.wlv));
   for (const t of CARD_T) for (let lv = 1; lv <= CARD_MAX[t]; lv++) if (!S.inv.cards.some(c => c.t === t && c.lv === lv)) addCard({ t, lv }, true);
   for (const t of FAM_T) addFam(t, true);
-  S.famLv = S.famLv || {}; for (const [t, lv] of Object.entries(P.fam)) S.famLv[t] = Math.max(S.famLv[t] || 0, lv);
+  S.famLv = S.famLv || {}; for (const t of FAM_T) S.famLv[t] = Math.max(S.famLv[t] || 0, P.fam[t] || 8);
   S.grow.hp = Math.max(S.grow.hp, P.hp); S.grow.spd = Math.max(S.grow.spd, P.spd);
   // 装備：セーブで持っている装備がまだ弱い（はじめから遊んだばかり）なら、強い組み合わせを持たせる。強い装備ならそのまま
   for (const [slot, [id, ench]] of Object.entries(P.eq)) { const cur = wOf(slot); if (cur && cur.lv >= P.wlv && WEAPONS[cur.id].tier >= 4) continue; const i = S.inv.w.findIndex(w => w.id === id); if (i >= 0) { S.eq[slot] = i; if (!S.inv.w[i].ench.some(Boolean)) S.inv.w[i].ench = ench.map(c => ({ ...c })); } }
   if (!S.eq.fam || S.eq.fam === 'bird') S.eq.fam = 'wyvern';
-  for (const m of MATS) { if (m === 'gear') S.gears = 9999; else S.mats[m] = 9999; }
+  for (const m of MATS.concat(['oldlamp', 'spring2', 'tin', 'ratchet', 'magnet', 'can'])) { if (m === 'gear') S.gears = 9999; else S.mats[m] = 9999; see(m); }
   S.crossbow = true; S.bombs = true;
   if (bird.st === 'broken' || bird.st === 'wind') { bird.st = 'shoulder'; bird.cd = 0; }
   girl.maxHp = maxHp(); girl.hp = girl.maxHp;
@@ -945,5 +1092,5 @@ applyDebug = function () {
 see = function (kind) { S.seen[kind] = 1; };
 
 // 持ち物画面：ホイールや指でなぞって一覧を上下に送る
-cv.addEventListener('wheel', e => { if (mode !== 'craft' || etab > 1) return; e.preventDefault(); escroll[etab] = Math.max(0, escroll[etab] + Math.sign(e.deltaY)); }, { passive: false });
-{ let sy = null; cv.addEventListener('pointerdown', e => { if (mode === 'craft') sy = e.clientY; }); cv.addEventListener('pointermove', e => { if (mode !== 'craft' || sy == null || etab > 1) return; const r = cv.getBoundingClientRect(), d = (e.clientY - sy) / r.height * VH; if (Math.abs(d) > 28) { escroll[etab] = Math.max(0, escroll[etab] - Math.sign(d)); sy = e.clientY; } }); cv.addEventListener('pointerup', () => { sy = null; }); }
+cv.addEventListener('wheel', e => { if (mode !== 'craft' || etab === 2) return; e.preventDefault(); escroll[etab] = Math.max(0, escroll[etab] + Math.sign(e.deltaY)); }, { passive: false });
+{ let sy = null; cv.addEventListener('pointerdown', e => { if (mode === 'craft') sy = e.clientY; }); cv.addEventListener('pointermove', e => { if (mode !== 'craft' || sy == null || etab === 2) return; const r = cv.getBoundingClientRect(), d = (e.clientY - sy) / r.height * VH; if (Math.abs(d) > 28) { escroll[etab] = Math.max(0, escroll[etab] - Math.sign(d)); sy = e.clientY; } }); cv.addEventListener('pointerup', () => { sy = null; }); }
