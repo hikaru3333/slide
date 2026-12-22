@@ -35,6 +35,7 @@ const FAVOR = {
   dancer: [['w:repeater', .03], ['c:multi', .04]], drummer: [['c:knock', .04], ['tin', .08]], conductor: [['c:multi', .3], ['c:para', .25]],
   pikeman: [['w:rifle', .03], ['c:gravity', .03], ['nail', .15]], cannoncart: [['c:gravity', .05], ['powder', .2]], captain: [['c:gravity', .3], ['c:blast', .25]],
   chimera: [['w:icespear', .03], ['w:blueflamer', .03], ['c:ice', .04]], protodrone: [['c:gravity', .03], ['spring2', .08]], homunculus: [['c:ice', .3], ['c:fire', .25]],
+  shade16: [['c:reflect', .04], ['w:shadowdagger', .02]], mannequin: [['c:multi', .03], ['wood', .2]],
   // 中ボス
   // 第2章の使い魔：その面の強敵が必ず落とす（まだ仲間でないときだけ）
   hound: [['w:blunder', .25]], crab: [['c:shock', .25]], knight: [['w:twinbow', .25]], sawbot: [['w:whip', .25]],
@@ -66,7 +67,7 @@ famDrop = function () {};
 // 出やすいものを落とす
 function favorItem(k) {
   if (k.startsWith('w:')) { const fam = k.slice(2), hi = tierMax(STAGE); let ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1 && wAvail(id)); if (!ids.length) ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi); if (!ids.length) return null; return 'w:' + ids[Math.random() * ids.length | 0]; }
-  if (k.startsWith('c:')) { const t = k.slice(2), top = Math.min(CARD_MAX[t], cardTop(STAGE)); return 'c:' + t + ':' + Math.max(1, top - (Math.random() < .6 ? 1 : 0)); }
+  if (k.startsWith('c:')) { const t = k.slice(2), top = cardTopT(t, STAGE); return 'c:' + t + ':' + Math.max(1, top - (Math.random() < .6 ? 1 : 0)); }
   if (k.startsWith('f:')) { const t = k.slice(2); return S.inv.fams.includes(t) || pickups.some(q => q.kind === k) ? null : k; }
   return k;
 }
@@ -84,10 +85,10 @@ const ENEMY_ST = {
   boss: [1], pboss: [2], tboss: [3], colossus: [4], driller: [5], frostworks: [6], priest: [7], brewer: [8], winch: [9], marionette: [10], pierrot: [10],
 };
 // 第2章後半（14〜20面）
-Object.assign(ENEMY_ST, { vineflower: [14, 20], beebot: [14, 20], flytrap: [14], gardener: [14], mimic: [15, 20], coinroll: [15], goldgolem: [15], vaultlord: [15],
-  mirrorling: [16], lampbot: [16], prismknight: [16], mirrorwitch: [16], dancer: [17, 20], drummer: [17], conductor: [17], ballerina: [17],
-  pikeman: [18, 20], cannoncart: [18, 20], captain: [18], warmachine: [18], chimera: [19, 20], protodrone: [19, 20], homunculus: [19], protoking: [19], tinkerer: [20], weldspider: [20] });
-for (const [k, st] of [['spider', [14, 15, 17, 19]], ['bat', [14, 15, 16, 17, 18, 19]], ['sentry', [15, 16, 18, 19]]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), ...st])];
+Object.assign(ENEMY_ST, { vineflower: [14], beebot: [14], flytrap: [14], gardener: [14], mimic: [15], coinroll: [15], goldgolem: [15], vaultlord: [15],
+  mirrorling: [16], lampbot: [16], prismknight: [16], mirrorwitch: [16], dancer: [17], drummer: [17], conductor: [17], ballerina: [17],
+  pikeman: [18], cannoncart: [18, 20], captain: [18], warmachine: [18], chimera: [19, 20], protodrone: [19, 20], homunculus: [19], protoking: [19], tinkerer: [20], weldspider: [20] });
+for (const [k, st] of [['spider', [14, 15, 17, 19]], ['bat', [14, 15, 16, 17, 18, 19]], ['sentry', [15, 16, 18, 19, 20]], ['bat', [10]], ['wyvern', [9]], ['mole', [9]], ['corker', [9]], ['wraith', [9]], ['snowman', [9]], ['tapster', [9]], ['armork', [9]], ['brute', [9]], ['golem', [9]], ['shade16', [16]], ['mannequin', [17]]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), ...st])].sort((a, b) => a - b);
 // 中ボスが初めて倒れたときに必ず落とす武器
 const MID_W = { flytrap: 'scatter_9', goldgolem: 'rocket_9', prismknight: 'prism_10', conductor: 'repeater_10', captain: 'rifle_11', homunculus: 'icespear_11', cauldron: 'flameaxe_7', tub: 'thunderblade_7', tome: 'shadowdagger_7', hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
 // 武器の段階 T が、面 s の敵の落とし物として出るか（その面の上から二段）／隠し部屋で出るか（その面の上と、さらに一つ上）
@@ -95,26 +96,40 @@ const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
 // 上位の新しい種類は from の面から
 const wFromOk = (id, s) => !WEAPONS[id].from || s >= WEAPONS[id].from;
 const wTierSecret = (T, s) => T <= tierMax(s) + 1 && T >= tierMax(s);
-// どこから出るか：[{ kind, st:[面…] }]。'*any' はどの敵でも（ふだんの落とし物・箱）、'*secret' は隠し部屋
+// ふだんの落とし物の確率 [カード, 武器]（種類を問わない。実際に倒して数えた値）
+const GENP = { rat: [.005, 0], war: [.036, .008], machine: [.078, .017], spider: [.008, 0], bat: [.009, 0], brute: [.058, .025], beetle: [.019, 0], wyvern: [.026, 0], pump: [.020, .005], keeper: [.042, .014], golem: [.054, 0], sentry: [.044, 0], mole: [.030, 0], pickman: [.040, 0], snowman: [.038, 0], wraith: [.043, 0], armork: [.046, 0], snuffer: [.030, 0], corker: [.032, 0], tapster: [.044, 0], cook: [.038, 0], potlid: [.048, 0], pincrab: [.035, 0], eel: [.046, 0], bookworm: [.041, 0], flybook: [.020, 0], inkblob: [.037, 0], vineflower: [.043, 0], beebot: [.016, 0], mimic: [.064, 0], coinroll: [.032, 0], mirrorling: [.032, 0], lampbot: [.034, 0], dancer: [.032, 0], drummer: [.033, 0], pikeman: [.031, 0], cannoncart: [.032, 0], chimera: [.044, 0], protodrone: [.027, 0] };
+const wPool = (s, fam) => Object.keys(WEAPONS).filter(id => id !== 'wrench' && (!fam || WEAPONS[id].g === fam) && wTierAt(WEAPONS[id].tier, s) && wFromOk(id, s));
+const cPool = s => CARD_T.filter(t => !RARE_CARDS.includes(t) && (!CARD_FROM[t] || s >= CARD_FROM[t]));
+const beaten = k => !!(S.kills && S.kills[k]);
+// どこから出るか：[{ kind, st:[面…], p:確率 }]。確率の高い順。'*any' はどの敵でも、'*secret' は隠し部屋。ボス・中ボスは、初めてなら100%、倒したあとは二度目からの確率
 function dexSources(k) {
-  const out = [], add = (kind, sts) => { if (sts.length) out.push({ kind, st: sts }); };
+  const out = [], add = (kind, sts, p) => { if (sts.length && p > 0) { const o = out.find(q => q.kind === kind); if (o) { o.p = Math.max(o.p, p); o.st = [...new Set([...o.st, ...sts])].sort((a, b) => a - b); } else out.push({ kind, st: sts, p }); } };
+  const all = []; for (let s = 1; s <= STAGES_NOW; s++) all.push(s);
   if (k.startsWith('w:')) {
-    const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier;
-    for (const [kind, L] of Object.entries(FAVOR)) if (L.some(([it]) => it === fam)) add(kind, (ENEMY_ST[kind] || []).filter(s => wTierAt(T, s)));
-    for (const [kind, w] of Object.entries(BOSS_W)) if (w === k) add(kind, ENEMY_ST[kind] || []);
-    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || []);
-    const all = []; for (let s = 1; s <= 10; s++) if (wTierAt(T, s)) all.push(s); add('*any', all);
-    const sec = []; for (let s = 1; s <= 10; s++) if (wTierSecret(T, s)) sec.push(s); add('*secret', sec);
-    return out;
+    const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier, at1 = s => wTierAt(T, s) && wFromOk(id, s);
+    for (const [kind, w] of Object.entries(BOSS_W)) if (w === k) add(kind, ENEMY_ST[kind] || [], beaten(kind) ? .12 : 1);
+    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || [], beaten(kind) ? .1 : 1);
+    for (const [kind, L] of Object.entries(FAVOR)) for (const [it, p] of L) if (it === fam) { const st = (ENEMY_ST[kind] || []).filter(at1); if (st.length) add(kind, st, Math.max(...st.map(s => p / wPool(s, W.g).length))); }
+    for (const [kind, [, p]] of Object.entries(GENP)) if (p > 0) { const st = (ENEMY_ST[kind] || []).filter(at1); if (st.length) add(kind, st, Math.max(...st.map(s => p / wPool(s).length))); }
+    const sec = all.filter(s => wTierSecret(T, s) && wFromOk(id, s)); if (sec.length) add('*secret', sec, Math.max(...sec.map(s => { const n = Object.keys(WEAPONS).filter(q => q !== 'wrench' && WEAPONS[q].tier === T && wFromOk(q, s)).length; return .5 * (T === tierMax(s) + 1 ? .2 : .8) / n; })));
+  } else {
+    const key = k.startsWith('m:') ? k.slice(2) : k;
+    for (const [kind, L] of Object.entries(FAVOR)) for (const [it, p] of L) if (it === key) add(kind, (ENEMY_ST[kind] || []).filter(s => !k.startsWith('c:') || !CARD_FROM[key.slice(2)] || s >= CARD_FROM[key.slice(2)]), p);
+    if (k === 'f:weaver') add('pierrot', [10], beaten('pierrot') ? 0 : 1);
+    if (k === 'f:bird') add('*bird', [1], 1);
+    if (k.startsWith('c:')) { const t = k.slice(2), from = CARD_FROM[t] || 1, sts = all.filter(s => s >= from);
+      if (t === 'timestop') add('tinkerer', [20], beaten('tinkerer') ? 0 : 1);
+      else if (t === 'vamp' || t === 'inf') for (const [kind, sts2] of Object.entries(ENEMY_ST)) { if (FOES[kind] && FOES[kind].boss && !FOES[kind].phase1 || ['boss', 'pboss', 'tboss'].includes(kind)) add(kind, sts2, t === 'vamp' ? (beaten(kind) ? .04 : FOES[kind] && FOES[kind].chapter ? 1 : .2) : (beaten(kind) ? .02 : .58)); }
+      else { const g0 = Object.entries(GENP).filter(([q]) => (ENEMY_ST[q] || []).some(s => s >= from)).map(([, v]) => v[0]); add('*any', sts, g0.reduce((a, b) => a + b, 0) / g0.length / cPool(20).length); add('*secret', sts, .5 / cPool(20).length); } }
+    if (k.startsWith('m:') && ['gear', 'nail', 'wood', 'powder'].includes(key)) add('*any', all, { gear: .96, nail: .94, wood: .88, powder: .81 }[key]);
+    if (key === 'goldgear') for (const [q, p] of [['machine', .31], ['keeper', .3], ['mimic', .32]]) add(q, ENEMY_ST[q], p);
+    if (key === 'core') for (const [q, p] of [['war', .25], ['pump', .12]]) add(q, ENEMY_ST[q], p);
   }
-  const key = k.startsWith('m:') ? k.slice(2) : k;
-  for (const [kind, L] of Object.entries(FAVOR)) if (L.some(([it]) => it === key)) add(kind, ENEMY_ST[kind] || []);
-  if (k === 'f:weaver') add('marionette', [10]);
-  if (k === 'f:bird') add('*bird', [1]);
-  if (k.startsWith('c:')) { add('*any', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); add('*secret', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); }
-  if (k.startsWith('m:') && ['gear', 'nail', 'wood', 'powder'].includes(key)) add('*any', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  return out;
+  return out.sort((a, b) => b.p - a.p);
 }
+// 面の並びを短く：続きは「-」でつなぐ。長いときは最初と最後だけ
+const stTxt = st => { const G = []; for (const s of st) { const q = G[G.length - 1]; if (q && q[1] === s - 1) q[1] = s; else G.push([s, s]); } const t = G.map(([a, b]) => a === b ? a : b === a + 1 ? a + ',' + b : a + '-' + b).join(','); return t.length <= 7 ? t : st[0] + '-' + st[st.length - 1]; };
+const pctTxt = p => p >= .995 ? '100%' : p >= .1 ? Math.round(p * 100) + '%' : p >= .001 ? (p * 100).toFixed(1) + '%' : (p * 100).toFixed(2) + '%';
 
 // ---- 絵：シルエット（未開放）と灰色のカード ----
 const DEXC = {};
@@ -126,21 +141,32 @@ function dexIcon(k, own) {
   return (DEXC[id] = c);
 }
 // 敵の小さな絵（その場で描く）
-const PSCALE = { hound: .45, crab: .4, knight: .45, sawbot: .4, drillmole: .4, yeti: .35, graveknight: .4, barrelgolem: .35, marionette: .18, golem: .55, brute: .55, armork: .6, pickman: .7 };
 function enemyPortrait(kind, x, y, s = 30) {
   g.save(); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y, s, s); g.beginPath(); g.rect(x, y, s, s); g.clip();
   if (kind === '*bird') { glyph(g, 'f:bird', x + 7, y + 7, 1); g.restore(); return; }
   if (kind === '*any') { g.fillStyle = '#7c5232'; g.fillRect(x + 6, y + 8, 20, 18); g.fillStyle = '#5a3a22'; g.fillRect(x + 6, y + 16, 20, 2); g.fillRect(x + 15, y + 8, 2, 18); g.restore(); return; }
   if (kind === '*secret') { g.fillStyle = '#4a2a5a'; g.fillRect(x + 6, y + 12, 20, 14); g.fillStyle = '#5a3a6a'; g.fillRect(x + 5, y + 7, 22, 7); g.fillStyle = '#c8a050'; g.fillRect(x + 5, y + 7, 22, 2); g.fillRect(x + 15, y + 12, 2, 14); g.fillStyle = '#ffd27a'; g.fillRect(x + 14, y + 14, 4, 3); g.restore(); return; }
-  const n = { kind, x: 0, y: 0, hx: 0, hy: 0, hp: 10, maxHp: 10, st: 'idle', t: 1, face: 1, dir: 'down', flash: 0, stun: 0, vx: 0, vy: 0, cd: 1, h: 0, sc: 1, a: 0, cx: 0, cy: 0, dd: [0, 1], step: 0, owner: { hp: 0 }, wob: 0 };
-  const sc = (PSCALE[kind] || .75) * s / 30;
-  g.translate(x + s / 2, y + s - 3); g.scale(sc, sc);
-  try {
-    if (kind === 'pump' && IMG.pump) g.drawImage(IMG.pump, 0, 0, 32, 44, -16, -42, 32, 44);
-    else if (kind === 'keeper' && typeof drawKeeper === 'function') drawKeeper(n);
-    else drawEnemy(n);
-  } catch (e) { g.setTransform(1, 0, 0, 1, 0, 0); g.restore(); g.save(); g.fillStyle = '#5a5470'; g.fillRect(x + s / 2 - 4, y + s / 2 - 4, 8, 8); }
+  const im = portrait(kind); if (im) { const [bx, by, bw, bh] = im.box, k = Math.min((s - 2) / bw, (s - 2) / bh, 1), W = Math.max(1, Math.round(bw * k)), H = Math.max(1, Math.round(bh * k)); g.imageSmoothingEnabled = k < 1; g.imageSmoothingQuality = 'high'; g.drawImage(im, bx, by, bw, bh, Math.round(x + (s - W) / 2), Math.round(y + s - 1 - H), W, H); g.imageSmoothingEnabled = false; }
+  else { g.fillStyle = '#5a5470'; g.fillRect(x + s / 2 - 4, y + s / 2 - 4, 8, 8); }
   g.restore();
+}
+// 敵の全身を一度だけ大きな紙に描き、体のある所だけを切り取っておく（足しか写らない・何も写らないのを防ぐ）
+const PORT = {}, DRAW2 = (typeof HOOK !== 'undefined' && HOOK.drawEnemy) || {}; // 2面の敵の描き方は、読み込んだ時点の HOOK にある
+const PNAME = { pboss: 'PBoss', tboss: 'TBoss', armork: 'ArmorK', graveknight: 'GraveKnight', barrelgolem: 'BarrelGolem' };
+const PSET = { mole: { st: 'up' }, wraith: { a: 1 }, war: { dir: 'down' }, eel: { up: 1 }, shade16: { flash: 1 } };
+function portrait(kind) {
+  if (PORT[kind] !== undefined) return PORT[kind];
+  if (!IMG.girl) return null;
+  const W = 420, H = 340, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }), G = g, np = parts.length; let ok = false;
+  let made = {}; const cap = PNAME[kind] || kind[0].toUpperCase() + kind.slice(1), nE = enemies.length; try { made = (0, eval)('typeof make' + cap + ' === "function" ? make' + cap + '(200, 200) : {}') || {}; } catch (e) { } enemies.length = nE;
+  const n = Object.assign({ kind, hx: 200, hy: 200, hp: 10, maxHp: 10, t: 1, face: 1, dir: 'down', flash: 0, stun: 0, vx: 0, vy: 0, cd: 1, h: 0, a: 0, cx: 200, cy: 200, dd: [0, 1], step: 0, owner: { hp: 0 }, wob: 0 }, made, { x: 200, y: 200, st: 'idle', sc: 1, bsc: 1, t: 1 }, PSET[kind] || {}); n.hp = n.maxHp = Math.max(1, n.maxHp || 10);
+  for (const mode2 of ['idle', 'walk', 'fight', 'sleep']) { if (!(PSET[kind] && PSET[kind].st)) n.st = mode2; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.translate(10, 90); x.imageSmoothingEnabled = false; g = x;
+    try { const f = kind === 'keeper' ? drawKeeper : kind === 'tboss' ? drawTBoss : ['pump', 'pboss', 'valve'].includes(kind) ? DRAW2[kind] : null; if (f) f(n); else if (FOES[kind] && FOES[kind].draw) FOES[kind].draw(n); else drawEnemy(n); } catch (e) { } g = G;
+    x.setTransform(1, 0, 0, 1, 0, 0); const im = x.getImageData(0, 0, W, H), d = im.data, X = new Array(W).fill(0), Y = new Array(H).fill(0); let N = 0;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 110) { X[i]++; Y[j]++; N++; }
+    if (N < 30) continue; ok = true; const lo = A => A.findIndex(v => v > 1), hi = A => { let i = A.length - 1; while (i > 0 && A[i] <= 1) i--; return i; }; let x0 = Math.max(0, lo(X) - 1), x1 = Math.min(W - 1, hi(X) + 1), y0 = Math.max(0, lo(Y) - 1), y1 = Math.min(H - 1, hi(Y) + 1);
+    if (y1 - y0 > 190) y0 = y1 - 190; const o = CRISP.finish(c, { soft: 1 }); o.box = [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; PORT[kind] = o; break; }
+  parts.length = Math.min(parts.length, np); if (!ok) PORT[kind] = null; return PORT[kind];
 }
 
 // ---- 図鑑の一覧（持ち物画面の4つ目の見出し）----
@@ -148,9 +174,9 @@ const DEX_PITCH = 22;
 function dexRows() {
   const rows = [];
   rows.push({ head: 'm', items: DEX_MATS.map(m => 'm:' + m) });
-  rows.push({ head: 'f', items: DEX_FAMS.map(t => 'f:' + t) });
+  for (const cat of ['hinder', 'attack', 'guard']) rows.push({ head: 'f', items: DEX_FAMS.filter(t => famCat(t) === cat).map(t => 'f:' + t) });
   rows.push({ head: 'c', items: DEX_CARDS.map(t => 'c:' + t) });
-  for (const f of WFAM) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
+  for (const f of WFAM) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f && WEAPONS[id].tier <= tierMax(STAGES_NOW) + 1 /* その先の段階は、21面から */ && (!WEAPONS[id].from || WEAPONS[id].tier >= tierMax(WEAPONS[id].from) - 1)).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
   return rows;
 }
 window.dexCount = () => { let n = 0, all = 0; for (const r of dexRows()) for (const k of r.items) { all++; if (dexHas(k)) n++; } return n; };
@@ -181,9 +207,10 @@ window.drawDexInfo = function (k, x, y, w) {
   g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x + 44, y + 12); g.lineTo(x + 52, y + 18); g.lineTo(x + 44, y + 24); g.closePath(); g.fill();
   if (!src.length) { // まだどこからも出ない
     g.strokeStyle = '#8a8098'; g.lineWidth = 2; g.beginPath(); g.arc(x + 72, y + 13, 6, Math.PI, 0); g.stroke(); g.fillStyle = '#8a8098'; g.fillRect(x + 64, y + 13, 16, 12); g.fillStyle = '#2a2436'; g.fillRect(x + 71, y + 17, 2, 4); return; }
-  const n = Math.floor((w - 60) / 38); src.slice(0, n).forEach((o, i) => { const px = x + 60 + i * 38; enemyPortrait(o.kind, px, y + 1, 30);
-    const st = o.st, txt = st.length === 1 ? String(st[0]) : st[st.length - 1] - st[0] === st.length - 1 ? st[0] + '-' + st[st.length - 1] : st.join(',');
-    dexDigits(txt, px + 15, y + 40); });
+  // 上から：敵の絵・出る面・一体倒したときに落ちる確率（薄く）
+  const n = Math.floor((w - 60) / 38); src.slice(0, n).forEach((o, i) => { const px = x + 58 + i * 38; enemyPortrait(o.kind, px + 5, y + 1, 21);
+    dexDigits(stTxt(o.st), px + 15, y + 27);
+    const pt = pctTxt(o.p), pw = [...pt].reduce((a, c) => a + (c === '.' ? 3 : 5), 0); g.globalAlpha = .6; numTxt(pt, px + 15 - pw / 2, y + 33, '#c8c0dc'); g.globalAlpha = 1; });
 };
 
 // 数字と「-」「,」を小さく（真ん中寄せ）

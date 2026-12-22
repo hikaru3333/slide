@@ -57,7 +57,7 @@ function secRoll() {
     return 'w:' + ids[Math.random() * ids.length | 0];
   }
   const pool = CARD_T.filter(t => !RARE_CARDS.includes(t) && cardOk(t)), t = pool[Math.random() * pool.length | 0];
-  const mx = Math.min(CARD_MAX[t], cardTop(STAGE) + 1), lv = top ? mx : Math.max(1, mx - 1);
+  const mx = Math.min(CARD_MAX[t], cardTopT(t, STAGE) + 1), lv = top ? mx : Math.max(1, mx - 1);
   return 'c:' + t + ':' + lv;
 }
 function secTake() {

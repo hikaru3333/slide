@@ -15,10 +15,10 @@
 'use strict';
 const NEW_FAM2 = {
   scatter:    { b: 'blunder',  t: 'gun',   from: 14, base: { dmg: 19 * 4.84 * 1.1, cd: .78, cost: { nail: 1, powder: 1 }, per: 2, pellets: 10 }, innate: T => ({ knock: Math.min(4, 1 + ((T - 7) >> 1)) }) },
-  rocket:     { b: 'bombgun',  t: 'gun',   from: 15, base: { dmg: 62 * 4.84 * 1.15, cd: .8, cost: { powder: 1 }, per: 2, R: 84, rocket: 1 }, innate: T => ({ homing: Math.min(4, 1 + ((T - 7) >> 1)), blast: 1 }) },
+  rocket:     { b: 'bombgun',  t: 'gun',   from: 15, base: { dmg: 62 * 4.84 * 1.9, cd: .8, cost: { powder: 1 }, per: 2, R: 84, rocket: 1 }, innate: T => ({ homing: Math.min(4, 1 + ((T - 7) >> 1)), blast: 1 }) },
   prism:      { b: 'laser',    t: 'gun',   from: 16, base: { dmg: 95 * 4.84 * .9, cd: .95, cost: { gear: 2, nail: 1 }, per: 1 }, innate: T => ({ reflect: Math.min(3, 1 + ((T - 7) >> 1)), fan: 2, prism: 1 }) },
   repeater:   { b: 'crossbow', t: 'gun',   from: 17, base: { dmg: 40 * 4.84 * .75, cd: .26, cost: { nail: 1, gear: 1 }, per: 3 }, innate: T => ({ vol: T >= 12 ? 3 : 2 }) },
-  rifle:      { b: 'crossbow', t: 'gun',   from: 18, base: { dmg: 40 * 4.84 * 2.6, cd: .85, cost: { nail: 1, powder: 1 }, per: 2, rifle: 1 }, innate: T => ({ knock: 2 }) },
+  rifle:      { b: 'crossbow', t: 'gun',   from: 18, base: { dmg: 40 * 4.84 * 8.4, cd: .9, cost: { nail: 1, powder: 1 }, per: 2, rifle: 1 }, innate: T => ({ knock: 2 }) },
   icespear:   { b: 'spear',    t: 'melee', from: 19, base: { dmg: 60 * 4.84 * 1.1, reach: 60, cd: .42 }, innate: T => ({ ice: Math.min(8, 3 + (T - 7)) }) },
   blueflamer: { b: 'flamer',   t: 'gun',   from: 19, base: { dmg: 11 * 4.84 * 1.25, cd: .09, cost: { wood: 1 }, per: 18, blue: 1 }, innate: T => ({ fire: Math.min(8, 3 + (T - 7)), ghost: 1 }) },
 };
@@ -29,12 +29,12 @@ Object.assign(RANGE_G, { scatter: 140, rocket: 270, prism: 380, repeater: 360, r
 CARD_T.splice(CARD_T.indexOf('vamp'), 0, 'giant', 'reflect', 'gravity', 'timestop');
 Object.assign(CARD_FROM, { giant: 15, reflect: 16, gravity: 18, timestop: 20 });
 Object.assign(CARD_COL, { giant: '#ffa040', reflect: '#c0f0ff', gravity: '#9a7aff', timestop: '#e8e0c0' });
-Object.assign(CARD_MAX, { giant: 4, reflect: 3, gravity: 4, timestop: 3 });
+Object.assign(CARD_MAX, { giant: 7, reflect: 5, gravity: 6, timestop: 5 });
 RARE_CARDS.push('timestop');
 
 // ---- 撃った弾に効果を足す ----
 let CUR_W = null;
-const _emit2 = emit; emit = function (w, dir, mul) { CUR_W = WEAPONS[w.id]; try { return _emit2(w, dir, mul); } finally { CUR_W = null; } };
+const _emit2 = emit; emit = function (w, dir, mul) { CUR_W = WEAPONS[w.id]; try { if (CUR_W.rifle) { shake = Math.max(shake, 5); noise(.18, .07, 500); tone(140, 50, .22, 'square', .06); } return _emit2(w, dir, mul); } finally { CUR_W = null; } };
 const _mkShot2 = mkShot;
 mkShot = function (kind, x, y, vx, vy, dmg, f, o) {
   const b = _mkShot2(kind, x, y, vx, vy, dmg, f, o); if (BUNDLE > 1) b.bundle = BUNDLE;

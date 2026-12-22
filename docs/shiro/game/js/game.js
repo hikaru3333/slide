@@ -401,8 +401,8 @@ function see(kind) {
   if (S.seen[kind]) return; S.seen[kind] = 1;
   for (const r of RECIPES) if (!S.known[r.id] && Object.keys(r.need).every(k => S.seen[k])) { S.known[r.id] = 1; S.notes.push({ icon: r.result || r.icon, t: 0 }); }
 }
-function hitProp(tx, ty) {
-  const k = tx + ',' + ty; S.propHit[k] = (S.propHit[k] || 0) + 1; SFX.thunk();
+function hitProp(tx, ty, by = 1) { // by：近接は2（一回で壊れる）、飛び道具は1（二回）
+  const k = tx + ',' + ty; S.propHit[k] = (S.propHit[k] || 0) + by; SFX.thunk();
   for (let i = 0; i < 5; i++) sparks(tx * TS + 16, ty * TS + 16, '#8a5a34', 1);
   if (S.propHit[k] < 2) return;
   if (MAP[ty][tx] === 'k') { S.kegs = S.kegs || {}; S.kegs[k] = 1; }
