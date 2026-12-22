@@ -35,6 +35,9 @@ function adjTile(ch, R = 1) { const gx = girl.x / TS | 0, gy = (girl.y - 6) / TS
 // ================= 面をひとつ定義する =================
 // D: build, start:[x,y], cp:[x,y], benches:[[bx,by,cpx,cpy]], loot, spawn(E), mid:{make,at:[x,y]}, boss:{make,at:[x,y]}, arena:[x0,y0,x1,y1], needMid,
 //    stairs:[x,y], lantern, tint, solid, sight, tile, under, objs, lights, glow, drawGlow, interact, birdTargets, explode, update, onStart, onRespawn
+// 炭火の台の場所：面が変わったときだけ数え直す（毎コマ面じゅうを探さない）
+let coalL = [], coalM = null, coalV = -1;
+function coals() { if (coalM !== MAP || coalV !== window.GROUND_V) { coalM = MAP; coalV = window.GROUND_V; coalL = []; for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'h') coalL.push([x, y]); } return coalL; }
 function defineStage(n, D) {
   (window.STAGE_D = window.STAGE_D || {})[n] = D; // 後から面の作りを足せるように（wing2.js）
   window['startStage' + n] = function () {
@@ -45,8 +48,8 @@ function defineStage(n, D) {
     HOOK.solid = (c, x, y) => c === 'U' ? false : c === 'h' ? true : D.solid ? D.solid(c, x, y) : undefined;
     HOOK.sight = (c, x, y) => c === 'U' || c === 'h' ? false : D.sight ? D.sight(c, x, y) : undefined;
     HOOK.tile = (gg, x, y, c) => c === 'U' ? (stairsTile(gg, x, y), true) : c === 'h' ? (floorTile(gg, x, y, D.floorTint), true) : D.tile ? (D.tile(gg, x, y, c) || (!'#wMnBmTLGKREDsSpr|gxdZqJ'.includes(c) && c !== '.' && D.tile(gg, x, y, '.'))) : false;
-    if (D.under) HOOK.drawUnder = D.under;
-    HOOK.objs = objs => { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'h') { const X = x, Y = y; objs.push({ y: (Y + 1) * TS, d: () => brazierDraw(X, Y) }); } objs.push({ y: girl.y + 1, d: carryDraw }); if (D.objs) D.objs(objs); };
+    if (D.under) HOOK.drawUnder = D.under; if (D.back) HOOK.drawBack = D.back;
+    HOOK.objs = objs => { for (const [x, y] of coals()) { const X = x, Y = y; objs.push({ y: (Y + 1) * TS, d: () => brazierDraw(X, Y) }); } objs.push({ y: girl.y + 1, d: carryDraw }); if (D.objs) D.objs(objs); };
     HOOK.loot = D.loot || {};
     HOOK.groundAfter = gg => { if (D.tint) { gg.fillStyle = D.tint; gg.fillRect(0, 0, MW * TS, MH * TS); } };
     HOOK.interact = (L, P) => {
@@ -59,11 +62,11 @@ function defineStage(n, D) {
     HOOK.lights = L => {
       L.push({ x: girl.x, y: girl.y - 14, r: typeof D.lantern === 'function' ? D.lantern() : D.lantern || 80 });
       if (girl.coal) L.push({ x: girl.x + 8, y: girl.y - 50, r: 60 });
-      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'h') L.push({ x: TC(x), y: y * TS + 10, r: 90 });
+      for (const [x, y] of coals()) L.push({ x: TC(x), y: y * TS + 10, r: 90 });
       if (D.lights) D.lights(L);
       const b = bossOf(); if (b && b.st !== 'sleep' && SK.bossOn) L.push({ x: b.x, y: b.y - 30, r: 150 });
     };
-    HOOK.glow = G => { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'h') G.push({ x: TC(x), y: y * TS + 6, r: 50, c: 'rgba(255,140,60,.25)' }); if (SK.stairs) G.push({ x: TC(D.stairs[0]), y: TC(D.stairs[1]), r: 60, c: 'rgba(255,220,150,.3)' }); if (D.glow) D.glow(G); };
+    HOOK.glow = G => { for (const [x, y] of coals()) G.push({ x: TC(x), y: y * TS + 6, r: 50, c: 'rgba(255,140,60,.25)' }); if (SK.stairs) G.push({ x: TC(D.stairs[0]), y: TC(D.stairs[1]), r: 60, c: 'rgba(255,220,150,.3)' }); if (D.glow) D.glow(G); };
     if (D.drawGlow) HOOK.drawGlow = D.drawGlow;
     // 部屋のほの明るさ：暗い所の暗さの上限（地下は 200。数が小さいほど明るい）
     HOOK.ambA = D.ambient ? Math.round(200 - D.ambient * 90) : 0;

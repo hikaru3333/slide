@@ -4,7 +4,7 @@
 // 上に着くと扉が開き、巻き上げ機の主（ボス）の間へ。
 // ボス：巻き上げ機の主（電気の綱を振り回す・鉤爪で床を叩く・籠の手下を落とす。鉤爪が床に刺さっている間が狙い目）
 'use strict';
-const S9 = { rise: false, wave: 0, waveT: 0, rubble: [], rubT: 2, off: 0, done: false, phase: 'idle', bt: 0, broken: {}, fall: [], voidPath: null };
+const S9 = { rise: false, wave: 0, waveT: 0, rubble: [], rubT: 2, off: 0, done: false, phase: 'idle', bt: 0, broken: {}, fall: [] };
 // 四つの昇降機の床（2×2）。渡り板でつながっていて、いっしょに上がる。敵の波を一つ退けるたびに、床が一つずつ壊れて落ちていく
 const PLAT9 = { A: [18, 21, 26, 28], B: [30, 21, 38, 28], C: [18, 32, 26, 39], D: [30, 32, 38, 39] };
 const WALK9 = [[27, 24, 29, 25, 'A', 'B'], [27, 35, 29, 36, 'C', 'D'], [21, 29, 22, 31, 'A', 'C'], [34, 29, 35, 31, 'B', 'D']];
@@ -33,7 +33,7 @@ const s9solid = c => c === 'e' ? false : c === '!' || c === 'v' ? true : undefin
 const s9sight = c => c === 'e' || c === '!' || c === 'v' ? false : undefined;
 function s9tile(gg, x, y, c) {
   const X = x * TS, Y = y * TS;
-  if (c === 'v') { gg.fillStyle = '#07070b'; gg.fillRect(X, Y, TS, TS); return true; }
+  if (c === 'v') { gg.clearRect(X, Y, TS, TS); return true; } // 縦穴は透かしておき、奥（s9back）を先に描く
   if (c === 'e') {
     gg.fillStyle = '#3a3a44'; gg.fillRect(X, Y, TS, TS); gg.fillStyle = '#4a4a56'; gg.fillRect(X + 1, Y + 1, TS - 2, TS - 2); gg.fillStyle = '#2a2a32'; gg.fillRect(X + 3, Y + 3, 2, 2); gg.fillRect(X + TS - 5, Y + 3, 2, 2); gg.fillRect(X + 3, Y + TS - 5, 2, 2); gg.fillRect(X + TS - 5, Y + TS - 5, 2, 2);
     // 床の縁：下は厚み、横と上は黄色と黒の縞
@@ -46,12 +46,11 @@ function s9tile(gg, x, y, c) {
   if (c === '!') { gg.fillStyle = '#4a4a56'; gg.fillRect(X, Y, TS, TS); return true; }
   return false;
 }
-function voidPath9() { const P = new Path2D(); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (at(x, y) === 'v') P.rect(x * TS, y * TS, TS, TS); return P; }
 // 縦穴の壁が下へ流れていく（床が上がっていると分かるように）。壊れた床は回りながら落ちていく
-function s9under() {
-  if (!S9.voidPath) S9.voidPath = voidPath9();
+// 地面より先に描く（穴ごしに見える）。複雑な形の切り抜きは、スマホでは一筆ごとに重いので使わない
+function s9back(ox, oy) {
   const X0 = SHAFT9[0] * TS, Y0 = SHAFT9[1] * TS, X1 = (SHAFT9[2] + 1) * TS, Y1 = (SHAFT9[3] + 1) * TS, H = Y1 - Y0, o = S9.off;
-  g.save(); g.clip(S9.voidPath); g.fillStyle = '#0c0c12'; g.fillRect(0, 0, MW * TS, MH * TS);
+  g.save(); g.fillStyle = '#0c0c12'; g.fillRect(ox - 8, oy - 8, VW + 16, VH + 16);
   // 置いていかれた入口の部屋が下へ遠ざかる
   if (S9.low) g.drawImage(S9.low.img, S9.low.x * TS, S9.low.y * TS + S9.lowDrop);
   g.fillStyle = '#0c0c12'; g.fillRect(X0, Y0, X1 - X0, H);
@@ -65,6 +64,8 @@ function s9under() {
   if (S9.high && S9.phase === 'arrive') g.drawImage(S9.high.img, S9.high.x * TS, S9.high.y * TS + S9.highOff);
   for (const f of S9.fall) { g.save(); g.translate(f.x, f.y); g.rotate(f.a); g.fillStyle = f.girl ? '#c0392b' : '#3a3a44'; g.fillRect(-f.w / 2, -f.h / 2, f.w, f.h); g.fillStyle = '#d8a830'; g.fillRect(-f.w / 2, -f.h / 2, f.w, 3); g.restore(); }
   g.restore();
+}
+function s9under() {
   // 壊れかけの床：赤く点滅し、きしむ
   if (S9.phase === 'break') { const [x0, y0, x1, y1] = PLAT9[S9.bk], a = .12 + .18 * ((time * (S9.bt < 1 ? 14 : 6) | 0) % 2); g.fillStyle = `rgba(255,60,40,${a})`; g.fillRect(x0 * TS, y0 * TS, (x1 - x0 + 1) * TS, (y1 - y0 + 1) * TS); g.strokeStyle = 'rgba(255,90,60,.8)'; g.lineWidth = 2; g.strokeRect(x0 * TS + 1, y0 * TS + 1, (x1 - x0 + 1) * TS - 2, (y1 - y0 + 1) * TS - 2); }
 }
@@ -75,7 +76,7 @@ function warn9(k) {
   for (let i = 0; i < q.length; i++) { const [x, y, n] = q[i]; if (!bad.has(x + ',' + y)) { d = n; break; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, kk = X + ',' + Y; if (seen.has(kk) || !'e!'.includes(at(X, Y))) continue; seen.add(kk); q.push([X, Y, n + 1]); } }
   return Math.max(3.2, 1.2 + d * TS * 1.1 / (62 * spdMul()));
 }
-function setVoid9(list) { for (const [x, y] of list) if (at(x, y) === 'e' || at(x, y) === '!') MAP[y][x] = 'v'; S9.voidPath = null; dirty = true; }
+function setVoid9(list) { for (const [x, y] of list) if (at(x, y) === 'e' || at(x, y) === '!') MAP[y][x] = 'v'; dirty = true; }
 function nearestFloor9(px, py) { let best = null, bd = 1e9; for (let y = SHAFT9[1]; y <= SHAFT9[3]; y++) for (let x = SHAFT9[0]; x <= SHAFT9[2]; x++) if (at(x, y) === 'e') { const d = Math.hypot(TC(x) - px, TC(y) - py); if (d < bd) { bd = d; best = [x, y]; } } return best; }
 // 床が一つ落ちる：上にいた敵は落ちていき、少女は近くの床へ飛び移る（少し痛い）
 function collapse9(k) {
@@ -92,17 +93,18 @@ function collapse9(k) {
 // 上に着いた：残った床から扉へ渡り板が伸びる
 // 昇降機と一緒には動かない所：下の入口の部屋（置いていかれる）と、上のボスの間・控えの間（最後に上から下りてくる）
 const RIDE9 = [18, 21, 38, 39], LOW9 = [2, 31, 15, 42], HIGH9 = [5, 0, 45, 19];
-function snap9(R) { if (dirty) buildGround(); const [x0, y0, x1, y1] = R, c = document.createElement('canvas'); c.width = (x1 - x0 + 1) * TS; c.height = (y1 - y0 + 1) * TS; c.getContext('2d').drawImage(ground, -x0 * TS, -y0 * TS); const tiles = []; for (let y = y0; y <= y1; y++) tiles.push(MAP[y].slice(x0, x1 + 1)); return { img: c, x: x0, y: y0, tiles }; }
-function hide9(R) { const [x0, y0, x1, y1] = R; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (MAP[y][x] !== '#') MAP[y][x] = 'v'; S9.voidPath = null; dirty = true; }
-function restore9(snap) { snap.tiles.forEach((row, j) => row.forEach((c, i) => { MAP[snap.y + j][snap.x + i] = c; })); S9.voidPath = null; dirty = true; }
+// 部屋の絵を写し取る。入口の部屋はすぐ要るのでその場で、最上階は着くまでに少しずつ塗る（レバーを引いた瞬間に仕事を集めない）
+function snap9(R, now) { const s = groundSnap(R, MAP.map(r => r.slice())); if (now) s.step(99); s.tiles = MAP.slice(R[1], R[3] + 1).map(r => r.slice(R[0], R[2] + 1)); return s; }
+function hide9(R) { const [x0, y0, x1, y1] = R; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (MAP[y][x] !== '#') MAP[y][x] = 'v'; dirty = true; }
+function restore9(snap) { snap.tiles.forEach((row, j) => row.forEach((c, i) => { MAP[snap.y + j][snap.x + i] = c; })); dirty = true; }
 function arrive9(fresh) {
-  for (let y = 20; y <= 25; y++) for (let x = 27; x <= 29; x++) MAP[y][x] = 'e'; S9.voidPath = null; dirty = true;
+  for (let y = 20; y <= 25; y++) for (let x = 27; x <= 29; x++) MAP[y][x] = 'e'; dirty = true;
   if (!fresh) return;
   if (S9.high) restore9(S9.high); for (let y = 20; y <= 25; y++) for (let x = 27; x <= 29; x++) MAP[y][x] = 'e';
   S.mid[9] = true; S9.rise = false; S9.phase = 'done'; SFX.gate(); shake = 14; SFX.slam(); for (let q = 0; q < 40; q++) parts.push({ x: (HIGH9[0] + Math.random() * (HIGH9[2] - HIGH9[0])) * TS, y: 19.6 * TS, vx: (Math.random() - .5) * 80, vy: -20 - Math.random() * 40, life: 1, col: 'rgba(140,130,120,.6)', g: 60 }); for (let k = 0; k < 5; k++) tone(392 * [1, 1.25, 1.5, 2, 1.5][k], 392, .6, 'triangle', .05, k * .25);
   lootMats({ x: TC(34), y: TC(25) }, 14, 50); for (let k = 0; k < 3; k++) drop('bread', TC(32 + k * 2), TC(26), 1); drop(rollCard(), TC(36), TC(23), 1); drop('goldgear', TC(33), TC(23), 2);
 }
-function lever9() { /* 乗っていないのに鳥で引いて、置いていかれるのを防ぐ */ if (S9.rise || S.mid[9] || !inRect(girl.x, girl.y, RIDE9)) { SFX.clank(); return; } S9.rise = true; S9.wave = 0; S9.waveT = 3; S9.phase = 'wave'; setVoid9([[16, 35], [17, 35], [16, 36], [17, 36]]); S9.low = snap9(LOW9); S9.high = snap9(HIGH9); S9.lowDrop = 0; hide9(LOW9); hide9(HIGH9); for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.wave && !(FOES[e.kind] && FOES[e.kind].boss) && !e.bossPart && (inRect(e.x, e.y, LOW9) || inRect(e.x, e.y, HIGH9))) enemies.splice(i, 1); } SFX.lever(); setTimeout(() => SFX.gate(), 200); shake = 6; for (let k = 0; k < 4; k++) tone(80, 60, .8, 'sawtooth', .06, k * .3); }
+function lever9() { /* 乗っていないのに鳥で引いて、置いていかれるのを防ぐ */ if (S9.rise || S.mid[9] || !inRect(girl.x, girl.y, RIDE9)) { SFX.clank(); return; } S9.rise = true; S9.wave = 0; S9.waveT = 3; S9.phase = 'wave'; setVoid9([[16, 35], [17, 35], [16, 36], [17, 36]]); S9.low = snap9(LOW9, true); S9.high = snap9(HIGH9); S9.lowDrop = 0; hide9(LOW9); hide9(HIGH9); for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.wave && !(FOES[e.kind] && FOES[e.kind].boss) && !e.bossPart && (inRect(e.x, e.y, LOW9) || inRect(e.x, e.y, HIGH9))) enemies.splice(i, 1); } SFX.lever(); setTimeout(() => SFX.gate(), 200); shake = 6; for (let k = 0; k < 4; k++) tone(80, 60, .8, 'sawtooth', .06, k * .3); }
 function spawnWave(i) {
   for (const [mk2, cnt] of WAVES9[i]) for (let k = 0; k < cnt; k++) for (let q = 0; q < 12; q++) {
     const F = []; for (const k in PLAT9) if (!S9.broken[k]) { const [x0, y0, x1, y1] = PLAT9[k]; F.push([x0 + Math.random() * (x1 - x0 + 1), y0 + 1 + Math.random() * (y1 - y0)]); } const pick = F[Math.random() * F.length | 0], x = pick[0] * TS, y = pick[1] * TS; if (at(x / TS | 0, (y - 4) / TS | 0) !== 'e' || Math.hypot(x - girl.x, y - girl.y) < (F.length > 1 ? 150 : 90)) continue;
@@ -216,7 +218,7 @@ defineStage(9, {
   boss: { make: makeWinch, at: [25, 5] }, arena: [6, 2, 44, 10], needMid: true, stairs: [25, 3],
   lantern: 84, tint: 'rgba(60,60,80,.12)',
   lights(L) { { const X0 = SHAFT9[0] * TS, Y0 = SHAFT9[1] * TS, X1 = (SHAFT9[2] + 1) * TS, H = (SHAFT9[3] + 1) * TS - Y0; for (let k = 0; k < 4; k++) { const y = Y0 + ((k * 330 + S9.off + 90) % (H + 330)) - 330; L.push({ x: X0 + 9, y, r: 70 }, { x: X1 - 9, y: y + 40, r: 70 }); } } for (const k in PLAT9) if (!S9.broken[k]) { const [x0, y0, x1, y1] = PLAT9[k]; L.push({ x: (x0 + x1 + 1) / 2 * TS, y: (y0 + y1 + 1) / 2 * TS, r: 150 }); } for (const e of enemies) if (e.kind === 'dynamo' && e.hp > 0 && e.owner.st !== 'sleep') L.push({ x: e.x, y: e.y - 40, r: 70 }); },
-  solid: s9solid, sight: s9sight, tile: s9tile, under: s9under,
+  solid: s9solid, sight: s9sight, tile: s9tile, under: s9under, back: s9back,
   objs(objs) {
     if (at(21, 33) === '!') objs.push({ y: 33 * TS + 28, d: () => { const X = TC(21), Y = 33 * TS + 26, on = S9.rise || S.mid[9]; g.fillStyle = '#2a2430'; g.fillRect(X - 10, Y - 6, 20, 10); g.strokeStyle = '#a8752e'; g.lineWidth = 3; g.beginPath(); g.moveTo(X, Y - 4); g.lineTo(X + (on ? -10 : 10), Y - 22); g.stroke(); g.fillStyle = on ? '#9fe08a' : '#c0392b'; g.fillRect(X + (on ? -13 : 7), Y - 26, 6, 6); } });
     for (const r of S9.rubble) objs.push({ y: r.y + 2, d: () => { const k = Math.min(1, r.t / r.warn); if (r.t < r.warn) { g.fillStyle = `rgba(0,0,0,${.15 + .4 * k})`; g.beginPath(); g.ellipse(r.x, r.y, 5 + 11 * k, 3 + 4 * k, 0, 0, 7); g.fill(); const fy = r.y - 220 * (1 - k); g.fillStyle = '#6a6a76'; g.fillRect(r.x - 7, fy - 14, 14, 10); } } });
@@ -225,21 +227,22 @@ defineStage(9, {
   },
   interact(L, P) { if (!S9.rise && !S.mid[9]) L.push({ p: P(21.5, 34.3), act: lever9 }); },
   birdTargets: () => !S9.rise && !S.mid[9] && inRect(girl.x, girl.y, RIDE9) ? [{ x: TC(21), y: 33.4 * TS, act: lever9 }] : [],
-  onStart() { Object.assign(S9, { rise: false, wave: 0, waveT: 0, rubble: [], rubT: 2, off: 0, done: false, phase: 'idle', bt: 0, broken: {}, fall: [], voidPath: null }); if (S.mid[9]) arrive9(); },
+  onStart() { Object.assign(S9, { rise: false, wave: 0, waveT: 0, rubble: [], rubT: 2, off: 0, done: false, phase: 'idle', bt: 0, broken: {}, fall: [] }); if (S.mid[9]) arrive9(); },
   onRespawn() {
     // 入口からやり直すときは、昇降機もはじめから（ボスを倒していなければ）。上の控えの間からなら、そのまま
     const atStart = SK.cp[1] > 30;
-    if (!SK.bossDead && (atStart || !S.mid[9])) { S.mid[9] = false; Object.assign(S9, { rise: false, wave: 0, waveT: 0, phase: 'idle', broken: {}, low: null, high: null, lowDrop: 0, highOff: 0, off: 0 }); S9.fall.length = 0; for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].wave) enemies.splice(i, 1); MAP = build9(); S9.voidPath = null; dirty = true; }
+    if (!SK.bossDead && (atStart || !S.mid[9])) { S.mid[9] = false; Object.assign(S9, { rise: false, wave: 0, waveT: 0, phase: 'idle', broken: {}, low: null, high: null, lowDrop: 0, highOff: 0, off: 0 }); S9.fall.length = 0; for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].wave) enemies.splice(i, 1); MAP = build9(); dirty = true; }
     S9.rubble.length = 0; },
   update(dt) {
     for (let i = S9.fall.length - 1; i >= 0; i--) { const f = S9.fall[i]; f.vy += 500 * dt; f.y += f.vy * dt; f.a += f.va * dt; if (f.y > (SHAFT9[3] + 8) * TS) S9.fall.splice(i, 1); }
     if (mode !== 'play') return;
     if (S9.rise && !S.mid[9]) {
+      if (S9.high && !S9.high.done && (S9.snapT = (S9.snapT || 0) + 1) % 6 === 0) S9.high.step(1);
       if (S9.phase !== 'arrive') S9.off += dt * 110; S9.lowDrop = (S9.lowDrop || 0) + dt * 110; if (S9.lowDrop > 2000) S9.low = null; if (Math.random() < dt * 3) shake = Math.max(shake, 1);
       const alive = enemies.filter(e => e.wave && e.hp > 0).length; S9.waveT -= dt;
       if (S9.phase === 'wave') {
         if (S9.wave === 0 && S9.waveT <= 0) { spawnWave(0); S9.wave = 1; S9.waveT = 30; }
-        else if (S9.wave > 0 && (alive === 0 || S9.waveT <= 0)) { if (S9.wave < 4) { S9.phase = 'break'; S9.bk = BREAK9[S9.wave - 1]; S9.bt = warn9(S9.bk); SFX.alert(); } else if (alive === 0) { S9.phase = 'arrive'; S9.arrT = 0; S9.highOff = -700; tone(70, 50, 1.2, 'sawtooth', .07); } }
+        else if (S9.wave > 0 && (alive === 0 || S9.waveT <= 0)) { if (S9.wave < 4) { S9.phase = 'break'; S9.bk = BREAK9[S9.wave - 1]; S9.bt = warn9(S9.bk); SFX.alert(); } else if (alive === 0) { S9.phase = 'arrive'; if (S9.high) S9.high.step(99); S9.arrT = 0; S9.highOff = -700; tone(70, 50, 1.2, 'sawtooth', .07); } }
       } else if (S9.phase === 'break') { S9.bt -= dt; if (Math.random() < dt * 10) { const [x0, y0, x1, y1] = PLAT9[S9.bk]; sparks((x0 + Math.random() * (x1 - x0 + 1)) * TS, (y1 + 1) * TS, '#ffd27a', 1); } if (Math.random() < dt * 2) tone(140 + Math.random() * 60, 90, .3, 'sawtooth', .03);
         if (S9.bt <= 0) { collapse9(S9.bk); S9.phase = 'gap'; S9.bt = 1.8; } }
       else if (S9.phase === 'arrive') { S9.arrT += dt; const k = Math.min(1, S9.arrT / 1.4); S9.highOff = -700 * (1 - k * k); S9.off += dt * 110 * (1 - k); if (k >= 1) arrive9(true); }

@@ -789,6 +789,9 @@ function tileIndex(x, y) {
     default: return fl;
   }
 }
+// 重さに合わせた手加減：0 すべて毎コマ ／ 1 縁取りと陰影の計算を数コマに一度 ／ 2 さらに間をあける ／ 3 縁取りをやめる。スマホは 1 から
+const PERF = { lv: 0, n: 0, sum: 0, js: 0, note(real, js) { if (!this.on) { this.on = 1; if (window.TOUCH) this.lv = 1; } if (mode !== 'play' || real > 400) return; this.n++; this.sum += real; this.js += js; if (this.n < 90) return; const a = this.sum / this.n, j = this.js / this.n; this.n = this.sum = this.js = 0; if (this.lv < 2 && a > 24) this.lv++; else if (this.lv === 2 && (a > 45 || j > 20)) { this.lv = 3; window.NO_CRISP = true; } } };
+window.PERF = PERF;
 function buildGround() {
   if (!ground) { ground = document.createElement('canvas'); ground.width = MW * TS; ground.height = MH * TS; }
   const gg = ground.getContext('2d');
@@ -809,7 +812,8 @@ function draw() {
   const ox = Math.round(cam.x + (shake ? (Math.random() - .5) * shake : 0)), oy = Math.round(cam.y + (shake ? (Math.random() - .5) * shake : 0));
   g.fillStyle = '#05050a'; g.fillRect(0, 0, VW, VH);
   g.translate(-ox, -oy);
-  g.drawImage(ground, ox, oy, VW, VH, ox, oy, VW, VH);
+  if (HOOK.drawBack) HOOK.drawBack(ox, oy); // 地面の穴ごしに見える、いちばん奥
+  drawGround(ox, oy);
   if (STAGE === 1 && S.gearInDrain) { g.fillStyle = (time * 3 | 0) % 4 ? '#c9a14e' : '#ffe9a8'; g.fillRect(3.5 * TS - 1, 7.55 * TS, 3, 2); }
   if (HOOK.drawUnder) HOOK.drawUnder(ox, oy);
   for (const r of rings) {
@@ -1053,11 +1057,8 @@ function shade(ox, oy) {
         if (l.cone) { if ((dx * l.cone.dx + dy * l.cone.dy) / (dist || 1) < l.cone.cos || dist > rayLimit(dx, dy, l.cone.a0)) continue; v *= .9; }
         if (v > SHB[row + x]) SHB[row + x] = v; } } }
   // 城の中（第2章）は、暗い所も地下より少しだけ明るい（むらのない一様な明るさ）
-  const amb = HOOK.ambA || 255;
-  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
-    const L = SHB[y * LW + x], q = Math.max(0, Math.min(3, Math.round(L * 3.2 + BAYER[(y & 3) * 4 + (x & 3)] - .5))), i = (y * LW + x) * 4;
-    d[i] = 5; d[i + 1] = 6; d[i + 2] = 16; d[i + 3] = Math.min([200, 140, 72, 0][q], amb);
-  }
+  const amb = HOOK.ambA || 255, D32 = LI.u32 || (LI.u32 = new Uint32Array(d.buffer)), C = [200, 140, 72, 0].map(v => ((Math.min(v, amb) << 24) | (16 << 16) | (6 << 8) | 5) >>> 0), C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3];
+  for (let y = 0, i = 0; y < LH; y++) { const by = (y & 3) * 4; for (let x = 0; x < LW; x++, i++) { const v = SHB[i]; if (v === 0) { D32[i] = C0; continue; } const q = v * 3.2 + BAYER[by + (x & 3)]; D32[i] = q < 1 ? C0 : q < 2 ? C1 : q < 3 ? C2 : C3; } }
   lg.putImageData(LI, 0, 0);
 }
 
@@ -1078,6 +1079,13 @@ function drawEnd() {
 
 // ================= 起動 =================
 let last = 0;
-function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); draw(); requestAnimationFrame(frame); }
+// 次のコマの予約を先にするので、途中で失敗しても画面は止まらない。スマホは1秒60コマまで（120コマの画面で倍の仕事をしない）
+let failN = 0;
+function frame(now) {
+  requestAnimationFrame(frame); if (window.TOUCH && now - last < 13) return;
+  const real = now - last, dt = Math.min(.05, real / 1000 || 0), t0 = performance.now(); last = now;
+  try { update(dt); draw(); } catch (e) { for (let k = 0; k < 24; k++) g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); if (failN++ < 5) setTimeout(() => { throw e; }); }
+  PERF.note(real, performance.now() - t0);
+}
 // 後から読み込むファイル（装備・敵・各面）がそろってから始める
 Promise.all([atlasReady, ...NAMES.map(load)]).then(() => { const go = () => { resize(); spawnEnemies(); if (window.boot) boot(); requestAnimationFrame(frame); }; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go(); });

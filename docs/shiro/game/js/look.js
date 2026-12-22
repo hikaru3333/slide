@@ -104,10 +104,10 @@
     // 飾り：5マスに1つほど。たいまつの隣は空ける
     if (hash(x, y) < .24 && at(x - 1, y) !== 'T' && at(x + 1, y) !== 'T' && at(x - 1, y) === 'w' && at(x + 1, y) === 'w' && !(hash(x - 1, y) < .24)) gg.drawImage(decoOf(o.th.deco[hash(x + 7, y + 3) * o.th.deco.length | 0]), X, Y - TS);
   }
-  // 描く範囲 [y0,y1] だけを塗る。need(x,y) があれば、そのマスだけ（まわりは切り抜きで守る）
-  function paintGround(gg, y0, y1, need) {
+  // 描く範囲（マス）だけを塗る。まわりへのはみ出しは、切り抜きか紙の端で切れる
+  function paintGround(gg, xa, y0, xb, y1) {
     const o = theme(STAGE);
-    for (let y = y0; y <= y1; y++) for (let x = 0; x < MW; x++) { if (need && !need[y * MW + x]) continue; const c = at(x, y); if (HOOK.tile && HOOK.tile(gg, x, y, c)) continue;
+    for (let y = y0; y <= y1; y++) for (let x = xa; x <= xb; x++) { const c = at(x, y); if (HOOK.tile && HOOK.tile(gg, x, y, c)) continue;
       if (c === '#' && o) { // 壁の外：床のそばは石の上面、離れるほど闇
         let nr = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (y + b >= 0 && y + b < MH && x + a >= 0 && x + a < MW && open(at(x + a, y + b))) nr = 1; const X = x * TS, Y = y * TS; gg.fillStyle = nr ? o.th.cap : '#07080e'; gg.fillRect(X, Y, TS, TS);
         if (nr) { gg.fillStyle = 'rgba(0,0,0,.22)'; for (let k = 0; k < 4; k++) gg.fillRect(X + hash(x * 5 + k, y) * 28, Y + hash(y * 3, x + k) * 28, 4, 2); gg.fillStyle = 'rgba(255,255,255,.10)'; const L = open(at(x - 1, y)) && x > 0, R = open(at(x + 1, y)) && x < MW - 1, U = y > 0 && open(at(x, y - 1)); if (L) gg.fillRect(X, Y, 2, TS); if (R) gg.fillRect(X + TS - 2, Y, 2, TS); if (U) { gg.fillRect(X, Y, TS, 2); gg.fillStyle = 'rgba(0,0,0,.35)'; gg.fillRect(X, Y + 2, TS, 2); } }
@@ -117,23 +117,43 @@
       const i = tileIndex(x, y); gg.drawImage(IMG.tiles, (i % 8) * TS, (i / 8 | 0) * TS, TS, TS, x * TS, y * TS, TS, TS); }
     if (HOOK.groundAfter) HOOK.groundAfter(gg);
     // 壁ぎわの影（上は長く、横は短く）
-    for (let y = Math.max(1, y0); y <= y1; y++) for (let x = 0; x < MW; x++) { if (need && !need[y * MW + x]) continue; const c = at(x, y); if (c === '#' || KEEPC.includes(c) && c !== 's' && c !== 'S' && c !== 'p' && c !== 'r') continue; const X = x * TS, Y = y * TS; if ('wMnBmTLGKRE'.includes(at(x, y - 1))) { gg.fillStyle = 'rgba(4,5,12,.42)'; gg.fillRect(X, Y, TS, 4); gg.fillStyle = 'rgba(4,5,12,.24)'; gg.fillRect(X, Y + 4, TS, 5); gg.fillStyle = 'rgba(4,5,12,.12)'; gg.fillRect(X, Y + 9, TS, 6); } if (at(x - 1, y) === '#') { gg.fillStyle = 'rgba(4,5,12,.30)'; gg.fillRect(X, Y, 3, TS); gg.fillStyle = 'rgba(4,5,12,.15)'; gg.fillRect(X + 3, Y, 5, TS); } if (at(x + 1, y) === '#') { gg.fillStyle = 'rgba(4,5,12,.16)'; gg.fillRect(X + TS - 4, Y, 4, TS); } }
+    for (let y = Math.max(1, y0); y <= y1; y++) for (let x = xa; x <= xb; x++) { const c = at(x, y); if (c === '#' || KEEPC.includes(c) && c !== 's' && c !== 'S' && c !== 'p' && c !== 'r') continue; const X = x * TS, Y = y * TS; if ('wMnBmTLGKRE'.includes(at(x, y - 1))) { gg.fillStyle = 'rgba(4,5,12,.42)'; gg.fillRect(X, Y, TS, 4); gg.fillStyle = 'rgba(4,5,12,.24)'; gg.fillRect(X, Y + 4, TS, 5); gg.fillStyle = 'rgba(4,5,12,.12)'; gg.fillRect(X, Y + 9, TS, 6); } if (at(x - 1, y) === '#') { gg.fillStyle = 'rgba(4,5,12,.30)'; gg.fillRect(X, Y, 3, TS); gg.fillStyle = 'rgba(4,5,12,.15)'; gg.fillRect(X + 3, Y, 5, TS); } if (at(x + 1, y) === '#') { gg.fillStyle = 'rgba(4,5,12,.16)'; gg.fillRect(X + TS - 4, Y, 4, TS); } }
     for (const [k, n] of Object.entries(S.cracks)) { const [x, y] = k.split(',').map(Number); if (n >= 2) { gg.fillStyle = '#4a5468'; for (let i = 0; i < 9; i++) gg.fillRect(x * TS + 4 + (i * 7) % 24, y * TS + 14 + (i * 5) % 14, 5, 4); } }
   }
-  // はじめは全部。以後は、変わったマスとその周りだけをすぐ塗り、残りは数フレームに分けて塗り直す（引っかかりを防ぐ）
-  let last = null, lastMap = null, band = -1;
+  // 地面は 6×6 マスの小さな紙に分けて持つ。画面に入る紙だけを用意し、画面のすぐ外は手のあいたコマに一枚ずつ先回りして塗る。
+  // 面が変わったとき（dirty）は、変わったマスのまわりだけをその場で塗り直し、残りは見えている紙から少しずつ塗り直す。遠くは見えるときまで何もしない
+  const CT = 6, CP = CT * TS, CK = new Map(); let last = null, lastMap = null, tick = 0;
+  const clampR = (x0, y0, x1, y1) => [Math.max(0, x0), Math.max(0, y0), Math.min(MW - 1, x1), Math.min(MH - 1, y1)];
+  const PAD = 3; // 一マスより大きい絵が隣へはみ出すぶん
+  function bakeRect(gg, x0, y0, x1, y1) { const [a, b, c, d] = clampR(x0 - PAD, y0 - PAD, x1 + PAD, y1 + PAD); paintGround(gg, a, b, c, d); }
+  function bake(c, cx, cy) {
+    if (!c.cv) { c.cv = cvs(CP, CP); c.gg = c.cv.getContext('2d'); } const gg = c.gg, h = c.hard; gg.save(); gg.setTransform(1, 0, 0, 1, -cx * CP, -cy * CP);
+    if (h && !c.soft && !c.fresh) { gg.beginPath(); gg.rect(h[0] * TS, h[1] * TS, (h[2] - h[0] + 1) * TS, (h[3] - h[1] + 1) * TS); gg.clip(); bakeRect(gg, ...h); } else { gg.beginPath(); gg.rect(cx * CP, cy * CP, CP, CP); gg.clip(); bakeRect(gg, cx * CT, cy * CT, cx * CT + CT - 1, cy * CT + CT - 1); }
+    gg.restore(); if (c.fresh || c.soft || !h) c.soft = 0; c.fresh = 0; c.hard = null; }
+  const chunk = (cx, cy) => { const k = cy * 512 + cx; let c = CK.get(k); if (!c) { c = { cv: null, gg: null, hard: null, soft: 0, fresh: 1, used: tick, cx, cy }; CK.set(k, c); } return c; };
   buildGround = function () {
-    dirty = false; const cur = MAP.map(r => typeof r === 'string' ? r : r.join('')).join(''), n = MW * MH;
-    if (!ground || lastMap !== MAP || !last || last.length !== cur.length) { if (!ground || ground.width !== MW * TS || ground.height !== MH * TS) ground = cvs(MW * TS, MH * TS); paintGround(ground.getContext('2d'), 0, MH - 1); last = cur; lastMap = MAP; band = -1; return; }
-    const need = new Uint8Array(n), gg = ground.getContext('2d'); let any = 0, y0 = MH, y1 = 0;
-    for (let i = 0; i < n; i++) if (cur[i] !== last[i] || 'LGKREDdZqgxJ!'.includes(cur[i])) { const x = i % MW, y = i / MW | 0; for (let b2 = -1; b2 <= 1; b2++) for (let a2 = -1; a2 <= 1; a2++) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && X < MW && Y < MH) { need[Y * MW + X] = 1; any = 1; } } }
-    last = cur; band = 0; if (!any) return;
-    for (let i = 0; i < n - MW; i++) if (need[i] && cur[i] === '#' && WALLC.includes(cur[i + MW])) need[i + MW] = 1;
-    gg.save(); gg.beginPath(); for (let i = 0; i < n; i++) if (need[i]) { const y = i / MW | 0; gg.rect(i % MW * TS, y * TS, TS, TS); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } gg.clip(); paintGround(gg, y0, y1, need); gg.restore();
+    dirty = false; window.GROUND_V = (window.GROUND_V || 0) + 1; const cur = MAP.map(r => typeof r === 'string' ? r : r.join('')).join(''), n = MW * MH;
+    if (!ground || lastMap !== MAP || !last || last.length !== cur.length) { ground = {}; CK.clear(); last = cur; lastMap = MAP; return; }
+    for (const c of CK.values()) c.soft = 1; // いずれ塗り直す
+    for (let i = 0; i < n; i++) if (cur[i] !== last[i] || 'LGKREDdZqgxJ!'.includes(cur[i])) { const x = i % MW, y = i / MW | 0;
+      for (let cy = Math.floor((y - 1) / CT); cy <= Math.floor((y + 1) / CT); cy++) for (let cx = Math.floor((x - 1) / CT); cx <= Math.floor((x + 1) / CT); cx++) { const c = CK.get(cy * 512 + cx); if (!c || !c.cv) continue; const x0 = Math.max(cx * CT, x - 1), x1 = Math.min(cx * CT + CT - 1, x + 1), y0 = Math.max(cy * CT, y - 1), y1 = Math.min(cy * CT + CT - 1, y + 1), h = c.hard; if (!h) c.hard = [x0, y0, x1, y1]; else { h[0] = Math.min(h[0], x0); h[1] = Math.min(h[1], y0); h[2] = Math.max(h[2], x1); h[3] = Math.max(h[3], y1); } } }
+    last = cur;
   };
-  window.lookBand = function () { if (band < 0 || !ground || lastMap !== MAP) return; const gg = ground.getContext('2d'), e = Math.min(MH - 1, band + 3); gg.save(); gg.beginPath(); gg.rect(0, band * TS, MW * TS, (e - band + 1) * TS); gg.clip(); paintGround(gg, band, Math.min(MH - 1, e + 1)); gg.restore(); band = e + 1 >= MH ? -1 : e + 1; };
-
-
+  window.drawGround = function (ox, oy) {
+    tick++; const x0 = Math.max(0, Math.floor(ox / CP)), y0 = Math.max(0, Math.floor(oy / CP)), x1 = Math.min(Math.ceil(MW / CT) - 1, Math.floor((ox + VW - 1) / CP)), y1 = Math.min(Math.ceil(MH / CT) - 1, Math.floor((oy + VH - 1) / CP)); let soft = null, did = 0;
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const c = chunk(cx, cy); c.used = tick;
+      if (c.fresh) { bake(c, cx, cy); did++; } else if (c.hard) { const s0 = c.soft; c.soft = 0; bake(c, cx, cy); c.soft = s0; did++; } else if (c.soft && !soft) soft = c;
+      g.drawImage(c.cv, cx * CP, cy * CP); }
+    if (did || tick % (PERF.lv ? 3 : 1)) return;
+    if (soft) { bake(soft, soft.cx, soft.cy); return; }
+    // 先回り：画面のすぐ外の輪を一枚だけ
+    for (let cy = Math.max(0, y0 - 1); cy <= Math.min(Math.ceil(MH / CT) - 1, y1 + 1); cy++) for (let cx = Math.max(0, x0 - 1); cx <= Math.min(Math.ceil(MW / CT) - 1, x1 + 1); cx++) { const c = chunk(cx, cy); c.used = tick; if (c.fresh || c.hard || c.soft) { c.soft = 1; bake(c, cx, cy); return; } }
+    // 長く見ていない紙は捨てる（スマホの記憶の節約）
+    if (CK.size > 90) { let o = null, ok = 0; for (const [k, c] of CK) if (!o || c.used < o.used) { o = c; ok = k; } if (o.used < tick - 60) CK.delete(ok); }
+  };
+  // 面の一部を一枚の絵にする（昇降機で、置いていかれる部屋など）。step を呼ぶたびに数行ずつ塗る。map を渡すと、その時の間取りで塗る
+  window.groundSnap = function (R, map) { const [x0, y0, x1, y1] = R, c = cvs((x1 - x0 + 1) * TS, (y1 - y0 + 1) * TS), gg = c.getContext('2d'); gg.translate(-x0 * TS, -y0 * TS); let row = y0;
+    return { img: c, x: x0, y: y0, done: false, step(n) { if (this.done) return; const M = MAP, e = Math.min(y1, row + n - 1); MAP = map || MAP; try { gg.save(); gg.beginPath(); gg.rect(x0 * TS, row * TS, (x1 - x0 + 1) * TS, (e - row + 1) * TS); gg.clip(); bakeRect(gg, x0, row, x1, e); gg.restore(); } finally { MAP = M; } row = e + 1; if (row > y1) this.done = true; } }; };
 
   // ---------------- 明るさ：暗い所でも部屋の形が見えるように ----------------
   const _shade = shade; shade = function (ox, oy) {
@@ -144,6 +164,6 @@
   const M = Array.from({ length: 34 }, (_, i) => ({ s: hash(i, 3), a: hash(i, 7), b: hash(i, 11), c: hash(i, 19) })); let vig = null;
   const MO = { dust: ['rgba(255,235,200,A)', 5, -3, 1, .34, 26], drip: ['rgba(170,225,240,A)', 0, 190, 1, .4, 9], snow: ['rgba(240,250,255,A)', 14, 26, 2, .6, 34], soul: ['rgba(180,160,255,A)', 6, -9, 2, .32, 14], spark: ['rgba(255,190,100,A)', 9, -26, 1, .55, 16], steam: ['rgba(240,235,230,A)', 8, -14, 3, .12, 16], bubble: ['rgba(200,235,255,A)', 9, -20, 2, .4, 14], leaf: ['rgba(150,200,90,A)', 18, 20, 2, .5, 15], glint: ['rgba(255,235,160,A)', 1, -2, 1, .8, 20], petal: ['rgba(255,190,215,A)', 20, 22, 2, .55, 16] };
   window.lookPost = function (ox, oy) {
-    lookBand(); const th = T[STAGE]; if (!th) return; const m = MO[th.mote]; if (m) for (let i = 0; i < m[5]; i++) { const p = M[i], w = VW + 40, h = VH + 40, v = .5 + p.c; let x = (p.a * w + Math.sin(time * .5 + i) * m[1] * 2 + time * m[1] * v - ox * .999) % w, y = (p.b * h + time * m[2] * v - oy * .999) % h; if (x < 0) x += w; if (y < 0) y += h; const tw = .35 + .65 * Math.abs(Math.sin(time * (.6 + p.s) + i * 1.7)); g.fillStyle = m[0].replace('A', (m[4] * tw).toFixed(2)); const z = m[3]; g.fillRect(ox + x - 20 | 0, oy + y - 20 | 0, z, th.mote === 'drip' ? 5 : z); }
+    const th = T[STAGE]; if (!th) return; const m = MO[th.mote]; if (m) for (let i = 0; i < m[5]; i++) { const p = M[i], w = VW + 40, h = VH + 40, v = .5 + p.c; let x = (p.a * w + Math.sin(time * .5 + i) * m[1] * 2 + time * m[1] * v - ox * .999) % w, y = (p.b * h + time * m[2] * v - oy * .999) % h; if (x < 0) x += w; if (y < 0) y += h; const tw = .35 + .65 * Math.abs(Math.sin(time * (.6 + p.s) + i * 1.7)); g.fillStyle = m[0].replace('A', (m[4] * tw).toFixed(2)); const z = m[3]; g.fillRect(ox + x - 20 | 0, oy + y - 20 | 0, z, th.mote === 'drip' ? 5 : z); }
     if (!vig) { vig = cvs(VW, VH); const c = vig.getContext('2d'), gr = c.createRadialGradient(VW / 2, VH / 2, VH * .48, VW / 2, VH / 2, VW * .62); gr.addColorStop(0, 'rgba(3,4,12,0)'); gr.addColorStop(1, 'rgba(3,4,12,.5)'); c.fillStyle = gr; c.fillRect(0, 0, VW, VH); } g.drawImage(vig, ox, oy); };
 })();
