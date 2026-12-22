@@ -272,7 +272,7 @@ defineStage(12, {
     for (const f of flames) { const tx = f.x / TS | 0, ty = (f.y - 8) / TS | 0; if (at(tx, ty) === 's') tear12(tx, ty); }
     // 絞り機：回っている間、近くの者を引き寄せる。すき間に入ると挟まれる
     for (const gt of GATES12) { const st = gate12(gt); if (st !== 'run') continue; const X = TC(gt.x), Y = (gt.gy + 1) * TS + 4;
-      const ex = X - girl.x, ey = Y - girl.y, e = Math.hypot(ex, ey) || 1; if (e < 140) move(girl, ex / e * 170 * dt * (1 - e / 175), ey / e * 170 * dt * (1 - e / 175));
+      const ex = X - girl.x, ey = Y - girl.y, e = Math.hypot(ex, ey) || 1; if (e < 140) move(girl, ex / e * 125 * dt * (1 - e / 175), ey / e * 125 * dt * (1 - e / 175));
       if (Math.abs(girl.x - X) < 14 && girl.y > gt.gy * TS && girl.y < (gt.gy + 2) * TS + 8) { if (!(girl.inv > 0)) { hurtGirl(2, X, Y); girl.kx = (girl.x < X ? -1 : 1) * 320; } }
       for (const n of enemies) { if (n.hp <= 0 || isBig(n)) continue; const fx2 = X - n.x, fy2 = Y - n.y, f2 = Math.hypot(fx2, fy2) || 1; if (f2 < 120) { move(n, fx2 / f2 * 120 * dt, fy2 / f2 * 120 * dt, 6); if (f2 < 20 && !(n.envHit > time)) { n.envHit = time + .4; damage(n, n.maxHp * .5, X, Y, 'heavy'); } } } }
     // 排水の栓：近くで E（または叩く）で、まわりの床が乾く（しばらくのあいだ）

@@ -242,10 +242,10 @@ wing2(14, {
 // 部屋を南北に仕切る壁の真ん中に、巨大な丸い金庫の扉（回る二重の輪）。輪の切れ目が両側にそろったときだけ、中を通り抜けられる
 // 輪の中には宝箱。壁の金貨砲がときどき金貨を撃つ。輪に挟まれると外へはじき出される
 // 金庫の回転扉：作業台の部屋へ出る扉そのものが、回る二重の鋼の輪になっている。切れ目が東西にそろったときだけ抜けられる
-const VAULT15 = { cx: 58, cy: 38, r0: 2, r1: 4 };
+const VAULT15 = { cx: 57, cy: 38, r0: 2, r1: 4.75 }; // 輪と輪のあいだ（2.5〜4.2）は2マス幅の通路
 const ringA15 = () => (W2.t15 || 0) * .32;
-function ringSolid15(x, y) { const dx = x - VAULT15.cx, dy = y - VAULT15.cy, r = Math.hypot(dx, dy); if (r < 1.5 || r > 4.5 || (r >= 2.5 && r < 3.5)) return false; /* 中の穴と、輪と輪のあいだの通路は床 */
-  const a = Math.atan2(dy, dx), outer = r >= 3.5, rot = outer ? ringA15() : -ringA15() * 1.4; for (const g0 of [0, Math.PI]) { let d = a - (g0 + rot); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < (outer ? .42 : .55)) return false; } return true; }
+function ringSolid15(x, y) { const dx = x - VAULT15.cx, dy = y - VAULT15.cy, r = Math.hypot(dx, dy); if (r < 1.5 || r > 5.3 || (r >= 2.5 && r < 4.2)) return false; /* 中の穴と、輪と輪のあいだの通路は床 */
+  const a = Math.atan2(dy, dx), outer = r >= 4.2, rot = outer ? ringA15() : -ringA15() * 1.4; for (const g0 of [0, Math.PI]) { let d = a - (g0 + rot); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < (outer ? .42 : .55)) return false; } return true; }
 wing2(15, {
   dx: 42, size: [106, 46],
   carve(m) {
@@ -253,18 +253,21 @@ wing2(15, {
     // 仕切りの壁（真ん中の金庫の扉の所だけ空ける）と、金庫の輪
     fillM(m, 62, 37, 62, 39, '.'); room(m, 63, 34, 66, 40); m[35][64] = 'W'; fillM(m, 67, 37, 67, 39, '.');
     // 東の厚い壁（56〜61列）。通れるのは輪の所だけ
-    for (let y = 32; y <= 44; y++) for (let x = 56; x <= 61; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r > VAULT15.r1 + .5) m[y][x] = '#'; }
-    for (let y = 32; y <= 44; y++) for (let x = 52; x <= 62; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r >= VAULT15.r0 - .5 && r <= VAULT15.r1 + .5) m[y][x] = '@'; else if (r < VAULT15.r0 - .5) m[y][x] = '.'; }
+    for (let y = 32; y <= 44; y++) for (let x = 56; x <= 61; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r > 5.3) m[y][x] = '#'; }
+    for (let y = 32; y <= 44; y++) for (let x = 52; x <= 62; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r >= 1.5 && r <= 5.3) m[y][x] = '@'; else if (r < VAULT15.r0 - .5) m[y][x] = '.'; }
     m[VAULT15.cy][VAULT15.cx] = 'c'; m[38][44] = 'k'; for (const [x, y] of [[29, 34], [40, 42], [33, 43]]) m[y][x] = '$';
   },
-  bench: [64, 35, 65.5, 36.6], loot: { '58,38': 'goldgear' },
+  bench: [64, 35, 65.5, 36.6], loot: { '57,38': 'goldgear' },
   spawn(E) { E(makeMimic, [[30, 40], [48, 34]]); E(makeCoinroll, [[34, 36], [46, 41], [50, 38]]); E(makeSentry, [[28, 33], [50, 43]]); },
   solid: (c, x, y) => c === '@' ? ringSolid15(x, y) : undefined, sight: c => c === '@' ? false : undefined,
   tile(gg, x, y, c) { if (c !== '@') return false; const X = x * TS, Y = y * TS; gg.fillStyle = (x + y) % 2 ? '#2a2026' : '#30242a'; gg.fillRect(X, Y, TS, TS); return true; },
   update(dt) {
     W2.t15 = (W2.t15 || 0) + dt;
     // 輪に挟まれたら外へはじき出す
-    const kick = e => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; if (MAP[ty] && MAP[ty][tx] === '@' && ringSolid15(tx, ty)) { const dx = e.x - TC(VAULT15.cx), dy = e.y - TC(VAULT15.cy), d = Math.hypot(dx, dy) || 1, out = d > 3 * TS; e.x += dx / d * (out ? 40 : -40); e.y += dy / d * (out ? 40 : -40); return true; } };
+    // はじく先は、いちばん近い「輪でも壁でもない床」（壁の中へは決して飛ばさない）
+    const kick = e => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; if (!(MAP[ty] && MAP[ty][tx] === '@' && ringSolid15(tx, ty))) return false; let b = null, bd = 1e9;
+      for (let y = ty - 3; y <= ty + 3; y++) for (let x = tx - 3; x <= tx + 3; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy), ring = (r >= 1.5 && r < 2.5) || (r >= 4.2 && r <= 5.3); if (ring || solidAt(x, y)) continue; const d = Math.hypot(TC(x) - e.x, TC(y) - e.y); if (d < bd) { bd = d; b = [x, y]; } }
+      if (b) { e.x = TC(b[0]); e.y = TC(b[1]) + 6; } return true; };
     if (mode === 'play' && kick(girl)) hurtGirl(1, TC(VAULT15.cx), TC(VAULT15.cy)); for (const e of enemies) if (e.hp > 0 && !isBig(e)) kick(e);
     // 壁の金貨砲
     W2.can15 = (W2.can15 || 0) - dt; if (W2.can15 <= 0 && mode === 'play' && girl.x > 26 * TS && girl.x < 62 * TS && girl.y > 31 * TS) { W2.can15 = 2.6; for (const [x, y] of [[26, 33], [54, 43]]) { const X = TC(x), Y = TC(y), a = Math.atan2(girl.y - 16 - Y, girl.x - X); for (const o of [-.15, .15]) fshot(X, Y, Math.cos(a + o) * 150, Math.sin(a + o) * 150, { col: '#ffd27a', r: 4 }); } tone(1200, 800, .1, 'triangle', .03); }
@@ -396,7 +399,7 @@ wing2(18, {
 });
 
 // =============== 19面「兄弟子の研究室」後半：暴走実験室 ===============
-// 発電機が3台。叩くと回り出し、22秒動く。3台が同時に動くと、奥の扉が開く（一度開けば開いたまま）
+// 発電機が3台。叩くと回り出し、40秒動く。3台が同時に動くと、奥の扉が開く（一度開けば開いたまま）
 // 発電機が動き出すと、床の配線に電気の線が走り（踏むと痛い）、近くの水槽が次々に割れて試作品が出てくる
 const GENS19 = [[31, 5], [48, 19], [57, 6]], DOOR19 = [[62, 11], [62, 12], [62, 13]];
 wing2(19, {
@@ -429,7 +432,7 @@ wing2(19, {
   },
   lights(L) { if (W2.gen19) GENS19.forEach(([x, y], i) => { if (W2.gen19[i] > 0) L.push({ x: TC(x), y: TC(y), r: 70 }); }); },
 });
-function startGen19(i) { W2.gen19[i] = 22; SFX.clank(); tone(200, 800, .8, 'sawtooth', .05); const [gx, gy] = GENS19[i];
+function startGen19(i) { W2.gen19[i] = 40; SFX.clank(); tone(200, 800, .8, 'sawtooth', .05); const [gx, gy] = GENS19[i];
   // 近くの水槽が次々に割れる
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === 'V' && Math.hypot(x - gx, y - gy) < 10 && x > 25 && x < 62) { const X = x, Y = y; later(.6 + Math.random() * 2.5, () => { if (MAP[Y][X] === 'V') { S19.vats[X + ',' + Y] = 2; hitVat19(X, Y); } }); } }
 
@@ -589,7 +592,7 @@ function drawGen19(X, Y, t) {
   g.save(); g.translate(wx, wy); g.rotate(on ? time * 14 : 0); g.strokeStyle = '#8a8e98'; g.lineWidth = 1.5; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -8); g.stroke(); } g.fillStyle = '#c83a2a'; g.fillRect(-1.5, -11, 3, 4); g.restore();
   // 計器（針は残り時間）
   const gx = X - 6, gy = Y - 24; g.fillStyle = '#2a2a30'; g.fillRect(gx - 1, gy + 4, 2, 6); g.fillStyle = '#e8e0c8'; g.beginPath(); g.arc(gx, gy, 6, Math.PI, 0); g.fill(); g.fillStyle = '#2a2a30'; g.fillRect(gx - 6, gy, 12, 2);
-  const a = Math.PI + Math.PI * Math.min(1, t / 22); g.strokeStyle = '#c83a2a'; g.lineWidth = 1; g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + Math.cos(a) * 5, gy + Math.sin(a) * 5); g.stroke();
+  const a = Math.PI + Math.PI * Math.min(1, t / 40); g.strokeStyle = '#c83a2a'; g.lineWidth = 1; g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + Math.cos(a) * 5, gy + Math.sin(a) * 5); g.stroke();
   // 表示灯
   g.fillStyle = on ? '#fff06a' : '#3a3a2a'; g.beginPath(); g.arc(X + 4, Y - 20, 3, 0, 7); g.fill();
   if (on) { g.fillStyle = 'rgba(255,240,110,.25)'; g.beginPath(); g.arc(X + 4, Y - 20, 8, 0, 7); g.fill(); if (Math.random() < .35) sparks(X - 4 + (Math.random() - .5) * 20, Y - 14, '#fff06a', 1); }
@@ -599,8 +602,8 @@ function drawGen19(X, Y, t) {
 function drawVault15() {
   const X = TC(VAULT15.cx), Y = TC(VAULT15.cy);
   // 通路と穴の床：磨いた石
-  g.fillStyle = '#3a3036'; g.beginPath(); g.arc(X, Y, 4.6 * TS, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,220,140,.08)'; g.lineWidth = 1; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.28; g.beginPath(); g.moveTo(X + Math.cos(a) * 2.6 * TS, Y + Math.sin(a) * 2.6 * TS); g.lineTo(X + Math.cos(a) * 3.4 * TS, Y + Math.sin(a) * 3.4 * TS); g.stroke(); }
+  g.fillStyle = '#3a3036'; g.beginPath(); g.arc(X, Y, 5.3 * TS, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,220,140,.08)'; g.lineWidth = 1; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.28; g.beginPath(); g.moveTo(X + Math.cos(a) * 2.6 * TS, Y + Math.sin(a) * 2.6 * TS); g.lineTo(X + Math.cos(a) * 4.1 * TS, Y + Math.sin(a) * 4.1 * TS); g.stroke(); }
   for (const [r, rot, gap, base, hi] of [[VAULT15.r1 * TS, ringA15(), .42, '#6a6a7a', '#a8a8b8'], [VAULT15.r0 * TS, -ringA15() * 1.4, .55, '#8a6a2a', '#d8b060']]) {
     // 溝（切れ目の下の暗い穴）
     g.lineWidth = 32; g.strokeStyle = '#141018'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke();
@@ -612,6 +615,6 @@ function drawVault15() {
       // 鋲
       g.fillStyle = '#1e1e24'; for (let k = 1; k < 9; k++) { const a = a0 + (a1 - a0) * k / 9; g.beginPath(); g.arc(X + Math.cos(a) * r, Y + Math.sin(a) * r, 2.6, 0, 7); g.fill(); g.fillStyle = hi; g.fillRect(X + Math.cos(a) * r - 1, Y + Math.sin(a) * r - 1, 1, 1); g.fillStyle = '#1e1e24'; } } }
   // 切れ目が東西にそろうと、扉の上の灯が緑
-  const ok = !ringSolid15(VAULT15.cx + 4, VAULT15.cy) && !ringSolid15(VAULT15.cx - 4, VAULT15.cy);
+  const ok = !ringSolid15(VAULT15.cx + 5, VAULT15.cy) && !ringSolid15(VAULT15.cx - 5, VAULT15.cy);
   g.fillStyle = ok ? '#4ad06a' : '#a83a2a'; g.beginPath(); g.arc(TC(62), TC(36) - 10, 4, 0, 7); g.fill();
 }

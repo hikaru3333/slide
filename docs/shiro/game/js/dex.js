@@ -84,7 +84,7 @@ const ENEMY_ST = {
 // 第2章後半（14〜20面）
 Object.assign(ENEMY_ST, { vineflower: [14, 20], beebot: [14, 20], flytrap: [14], gardener: [14], mimic: [15, 20], coinroll: [15], goldgolem: [15], vaultlord: [15],
   mirrorling: [16], lampbot: [16], prismknight: [16], mirrorwitch: [16], dancer: [17, 20], drummer: [17], conductor: [17], ballerina: [17],
-  pikeman: [18, 20], cannoncart: [18, 20], captain: [18], warmachine: [18], chimera: [19, 20], protodrone: [19, 20], homunculus: [19], protoking: [19], tinkerer: [20] });
+  pikeman: [18, 20], cannoncart: [18, 20], captain: [18], warmachine: [18], chimera: [19, 20], protodrone: [19, 20], homunculus: [19], protoking: [19], tinkerer: [20], weldspider: [20] });
 for (const [k, st] of [['spider', [14, 15, 17, 19]], ['bat', [14, 15, 16, 17, 18, 19]], ['sentry', [15, 16, 18, 19]]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), ...st])];
 // 中ボスが初めて倒れたときに必ず落とす武器
 const MID_W = { flytrap: 'scatter_9', goldgolem: 'rocket_9', prismknight: 'prism_10', conductor: 'repeater_10', captain: 'rifle_11', homunculus: 'icespear_11', cauldron: 'flameaxe_7', tub: 'thunderblade_7', tome: 'shadowdagger_7', hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
