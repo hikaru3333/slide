@@ -60,8 +60,11 @@ function s14tile(gg, x, y, c) {
   if (c === '=') { // つるの橋（下は水路）
     gg.fillStyle = '#24465a'; gg.fillRect(X, Y, TS, TS); return true; }
   if (c === 'F') { floor(); // 植木鉢：素焼きの大きな鉢と、カラクリの葉
-    gg.fillStyle = '#8a4a2a'; gg.fillRect(X + 2, Y + 8, TS - 4, TS - 8); gg.fillStyle = '#a85a32'; gg.fillRect(X, Y + 6, TS, 5); gg.fillStyle = '#3a2418'; gg.fillRect(X + 3, Y + 11, TS - 6, 3);
-    gg.fillStyle = '#4a8a3a'; for (let k = 0; k < 3; k++) { gg.beginPath(); gg.ellipse(X + 8 + k * 8, Y + 4 - (k % 2) * 4, 6, 3, -.6 + k * .6, 0, 7); gg.fill(); } gg.fillStyle = '#c8a050'; gg.fillRect(X + 15, Y - 2, 2, 8); return true; }
+    { const q = (x * 7 + y * 13) % 3, PT = (col, ...p) => { gg.fillStyle = col; gg.beginPath(); gg.moveTo(X + p[0], Y + p[1]); for (let i = 2; i < p.length; i += 2) gg.lineTo(X + p[i], Y + p[i + 1]); gg.closePath(); gg.fill(); };
+      gg.fillStyle = 'rgba(0,0,0,.35)'; gg.beginPath(); gg.ellipse(X + 16, Y + 30, 14, 4, 0, 0, 7); gg.fill(); PT('#1e0e0a', 3, 12, 29, 12, 25, 32, 7, 32); PT('#a8552e', 5, 14, 27, 14, 24, 31, 8, 31); PT('#d07a48', 6, 15, 12, 15, 12, 31, 9, 31); PT('#7a3a20', 22, 15, 27, 15, 24, 31, 20, 31); gg.fillStyle = '#e8b070'; for (let k = 0; k < 5; k++) gg.fillRect(X + 9 + k * 3, Y + 21 + (k % 2) * 2, 2, 1);
+      gg.fillStyle = '#1e0e0a'; gg.fillRect(X + 1, Y + 8, 30, 7); gg.fillStyle = '#b8603a'; gg.fillRect(X + 2, Y + 9, 28, 5); gg.fillStyle = '#e09a68'; gg.fillRect(X + 2, Y + 9, 28, 1); gg.fillStyle = '#2a180e'; gg.fillRect(X + 5, Y + 7, 22, 3);
+      const lf = [[-.2, 11, 6], [.5, 13, 9], [1.1, 14, 14], [1.57, 15, 16], [2, 14, 20], [2.6, 13, 24], [3.3, 11, 27]]; for (const [dk, gr] of [[1, '#142c14'], [0, q === 1 ? '#5aa04a' : '#3f8a3c']]) for (const [a0, l, bx] of lf) { const ex = X + bx + Math.cos(a0) * -l * .8, ey = Y + 9 - Math.sin(a0) * l * .8; gg.strokeStyle = gr; gg.lineWidth = dk ? 5 : 3; gg.lineCap = 'round'; gg.beginPath(); gg.moveTo(X + 16, Y + 8); gg.quadraticCurveTo(X + 16, Y + 1, X + 32 - (ex - X), Math.max(Y - 7, ey)); gg.stroke(); }
+      gg.strokeStyle = '#a8e080'; gg.lineWidth = 1; gg.beginPath(); gg.moveTo(X + 16, Y + 6); gg.lineTo(X + 12, Y - 3); gg.moveTo(X + 17, Y + 6); gg.lineTo(X + 22, Y - 1); gg.stroke(); gg.fillStyle = ['#ff8ab0', '#ffd166', '#c8a050'][q]; for (const [fx, fy] of [[9, 1], [22, -2]]) { gg.beginPath(); gg.arc(X + fx, Y + fy, 2.4, 0, 7); gg.fill(); } gg.fillStyle = '#fff8d8'; gg.fillRect(X + 8, Y, 1, 1); gg.fillRect(X + 21, Y - 3, 1, 1); } return true; }
   if (c === 'Q') { floor(); return true; } // 栓は objs で描く
   return false;
 }

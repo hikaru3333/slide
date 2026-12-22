@@ -304,7 +304,8 @@ function wIcon(id) {
 function drawCard(c, card, x, y, s = 1) {
   const t = card.t, lv = card.lv || 1, col = CARD_COL[t];
   c.save(); c.translate(x, y); c.scale(s, s);
-  c.fillStyle = RARE_CARDS.includes(t) ? '#ffd27a' : '#efe6d2'; c.fillRect(0, 0, 24, 32); c.fillStyle = col; c.fillRect(2, 2, 20, 28); c.fillStyle = '#1a1520'; c.fillRect(3, 3, 18, 26);
+  c.fillStyle = RARE_CARDS.includes(t) ? '#ffd27a' : '#efe6d2'; c.fillRect(0, 0, 24, 32); c.fillStyle = col; c.fillRect(2, 2, 20, 28); { /* 地：属性の色がにじむ札。四隅に金具 */ const gr = c.createRadialGradient(12, 17, 1, 12, 17, 17); gr.addColorStop(0, col + '66'); gr.addColorStop(1, col + '0c'); c.fillStyle = '#15111c'; c.fillRect(3, 3, 18, 26); c.fillStyle = gr; c.fillRect(3, 3, 18, 26); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, 24, 1); c.fillRect(0, 0, 1, 32); c.fillStyle = 'rgba(60,40,30,.55)'; c.fillRect(0, 31, 24, 1); c.fillRect(23, 0, 1, 32); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(3, 3, 18, 1); c.fillRect(3, 3, 1, 26); c.fillStyle = '#8a6a34'; for (const [qx, qy] of [[0, 0], [0, 29], [21, 29]]) c.fillRect(qx, qy, 3, 3); }
+  c.save(); c.beginPath(); c.rect(3, 3, 18, 26); c.clip(); c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowOffsetX = s; c.shadowOffsetY = s;
   const arrow = (ax, ay, a, cl = '#efe6d2', len = 8) => { c.save(); c.translate(ax, ay); c.rotate(a); c.fillStyle = cl; c.fillRect(-len / 2, -1, len, 2); c.beginPath(); c.moveTo(len / 2 + 3, 0); c.lineTo(len / 2 - 1, -3); c.lineTo(len / 2 - 1, 3); c.closePath(); c.fill(); c.restore(); };
   if (t === 'multi') { const n = Math.min(4, lv + 1); for (let k = 0; k < n; k++) arrow(5 + k * 4, 17, 0, col, 4); }
   if (t === 'para') { const n = Math.min(4, lv + 1); for (let k = 0; k < n; k++) arrow(12, 8 + k * (16 / Math.max(1, n - 1 || 1)) + (n === 1 ? 8 : 0), 0, col, 10); }
@@ -323,6 +324,7 @@ function drawCard(c, card, x, y, s = 1) {
     c.fillStyle = col; c.beginPath(); c.moveTo(16, 21); c.quadraticCurveTo(19, 25, 16, 27); c.quadraticCurveTo(13, 25, 16, 21); c.fill(); c.fillStyle = '#d8ffb0'; c.fillRect(9, 11, 1, 4); }
   if (t === 'split') { arrow(8, 16, 0, '#efe6d2', 8); for (const a of [-.6, 0, .6]) arrow(17, 16, a, col, 6); c.fillStyle = '#ffffff'; c.fillRect(12, 15, 2, 2); }
   if (t === 'inf') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(8, 16, 4, 3, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(16, 16, 4, 3, 0, 0, 7); c.stroke(); }
+  c.restore();
   // レベル：右上の小さな札
   if (t !== 'inf') { c.fillStyle = t === 'vamp' ? '#ffd27a' : '#efe6d2'; c.fillRect(15, 0, 9, 8); const xm = t === 'multi' || t === 'para' || t === 'fan', sym = xm ? 'x' : ''; c.fillStyle = '#2a2230'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText(sym + (xm ? lv + 1 : lv), 19.5, 7); c.textAlign = 'start'; }
   c.restore();
@@ -344,15 +346,28 @@ const RESIST = {}; for (const k of ELEM_T.fire) RESIST[k] = { fire: 0, ice: 0 };
 // ダメージの種類 kind（fire / shock / ice）に対する倍率。0 は無効
 window.elemMul = (n, kind) => { const R = RESIST[n.kind]; return R && R[kind] !== undefined ? R[kind] : 1; };
 // ボス・中ボス・ボスの部品は、凍る・痺れる時間が短く（6面から半分、11面から約3分の1）、止まったあとしばらくは止まらない（6面から7秒、11面から10秒）
+// ---- 妨害への耐性 ----
+// 敵は面が進むほど、氷結・痺れ・糸・混乱が短くしか効かなくなる。こちらの「貫き」（カードのLv・使い魔の格と強化）が高いほど押し切れる
+//   効く時間の倍率 = 1 ÷ (1 + 耐性 ÷ 貫き)　　雑魚の耐性：5面まで0 → 10面1 → 20面3　　ボス：0.33 → 1 → 20面4.5
+// 効いたあと少しのあいだは、次が入らない（耐性が高く、貫きが低いほど長い）。ボスの仕掛けで止まるぶんには関わらない
+const ccRes = big => big ? (STAGE <= 5 ? .33 : STAGE <= 10 ? 1 : 1.86 + .3 * (STAGE - 11)) : Math.max(0, (STAGE - 5) * .2);
+const ccRate = (n, P) => 1 / (1 + ccRes(isBig(n) || n.bossPart) / Math.max(.1, P));
+const ccMark = (n, P) => { n._ccp = Math.max(n._ccp || 0, P); };
+const cardPrc = lv => 1 + .45 * (Math.min(12, lv) - 1);
 const ccK = () => STAGE >= 11 ? .35 : STAGE >= 6 ? .5 : .75, ccGap = () => STAGE >= 11 ? 10 : STAGE >= 6 ? 7 : 4;
 function ccCheck(n) {
-  const big = isBig(n) || n.bossPart, R = RESIST[n.kind] || {};
-  const fz = n.frozen || 0, pf = n._pfz || 0, st = n.stun || 0, ps = n._pst || 0, ch = n.chill || 0, pc = n._pch || 0;
-  if (fz > pf + .01) { if (R.ice === 0) n.frozen = pf; else if (big) { if (n.ccImm > time) n.frozen = pf; else { const add = (fz - pf) * ccK(); n.frozen = pf + add; n.ccImm = time + add + ccGap(); } } }
-  if (R.ice === 0 && ch > pc + .01) n.chill = pc;
+  const big = isBig(n) || n.bossPart, R = RESIST[n.kind] || {}, P = n._ccp || 0; n._ccp = 0;
+  const fz = n.frozen || 0, pf = n._pfz || 0, st = n.stun || 0, ps = n._pst || 0, ch = n.chill || 0, pc = n._pch || 0, cf = n.conf || 0, pcf = n._pcf || 0;
+  const res = ccRes(big), k = P ? 1 / (1 + res / P) : big ? ccK() : 1, wait = big ? ccGap() / (1 + .06 * Math.max(0, P - 1)) : P ? .5 * res / P : 0, imm = n.ccImm > time; let used = 0, cut = 0;
+  // 効く長さを耐性ぶん縮める。前の残りより短ければ、そのまま
+  const put = (now, was) => { if (imm) { cut = 1; return was; } const v = big && !P ? was + (now - was) * k : Math.max(was, now * k); used = Math.max(used, v); if (k < .6) cut = 1; return v; };
+  if (fz > pf + .01) n.frozen = R.ice === 0 ? pf : put(fz, pf);
+  if (ch > pc + .01) n.chill = R.ice === 0 && !(n.web > 0) ? pc : P ? Math.max(pc, ch * k) : ch;
+  if (n.web > n.chill) n.web = n.chill;
   // 痺れ：ボスの仕掛けで止まった時（vuln が付く。1面・2面のボスの壁や柱）は、そのまま
-  if (st > ps + .01 && !(n.vuln > 0)) { if (R.shock === 0 && !big) n.stun = ps; else if (big && n.kind !== 'boss') { if (n.ccImm > time) n.stun = ps; else { const add = (st - ps) * ccK(); n.stun = ps + add; n.ccImm = time + add + ccGap(); } } }
-  if (big && (n.conf || 0) > (n._pcf || 0) + .01 && n.ccImm > time) n.conf = n._pcf || 0;
+  if (st > ps + .01 && !(n.vuln > 0)) { if (R.shock === 0 && !big) n.stun = ps; else if (n.kind !== 'boss' && (big || P)) n.stun = put(st, ps); }
+  if (cf > pcf + .01 && (big || P)) n.conf = put(cf, pcf);
+  if (big ? used > 0 : used > .3) n.ccImm = time + used + wait; if (cut && P && !(n.resT > time - 2.5)) n.resT = time;
   n._pfz = n.frozen || 0; n._pst = n.stun || 0; n._pch = n.chill || 0; n._pcf = n.conf || 0;
 }
 
@@ -367,7 +382,7 @@ function onHit(n, h, f, dmg) {
   if (f.knock && n.hp > 0 && !n.frozen) { // ノックバック：少女から遠ざかる向きに弾く
     const ux = n.x - girl.x, uy = n.y - girl.y, d = Math.hypot(ux, uy) || 1, big = isBig(n), p = (big ? 18 : 150) * f.knock;
     n.vx = (n.vx || 0) + ux / d * p; n.vy = (n.vy || 0) + uy / d * p; const sp = Math.hypot(n.vx, n.vy), mx = big ? 60 : 520; if (sp > mx) { n.vx *= mx / sp; n.vy *= mx / sp; }
-    if (!big) n.stun = Math.max(n.stun || 0, .1 * f.knock);
+    if (!big) { ccMark(n, cardPrc(f.knock)); n.stun = Math.max(n.stun || 0, .1 * f.knock); }
   }
   if (n.hp <= 0) return;
   // 炎：燃えて、しばらく続けてダメージを受ける（当てた分だけ燃え残りがたまり、2.5秒ほどかけて燃え尽きる）。床の炎はいままでどおり
@@ -378,13 +393,13 @@ function onHit(n, h, f, dmg) {
     const roll = Math.random(), crit = roll > .85, mul = crit ? 1.4 + Math.random() * 1.2 : .05 + Math.random() * .75, add = dmg * mul * .55 * f.shock;
     _damage(n, add, h.x, h.y, 'shock'); popAdd(n, add, crit ? '#ffffff' : '#fff06a'); if (window.onShockHit) onShockHit(n, h, add);
     if (crit) { for (let k = 0; k < 10; k++) sparks(h.x, h.y, k % 2 ? '#ffffff' : '#fff06a', 1); tone(1600, 400, .12, 'square', .03); }
-    if (n.hp > 0 && Math.random() < Math.min(.45, .06 * f.shock)) n.stun = Math.max(n.stun || 0, isBig(n) ? .25 : .6 + .08 * f.shock);
+    if (n.hp > 0 && Math.random() < Math.min(.45, .06 * f.shock)) ccMark(n, cardPrc(f.shock)), n.stun = Math.max(n.stun || 0, isBig(n) ? .25 : .6 + .08 * f.shock);
     let best = null, bd = 70; for (const m of enemies) { if (m === n || m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m), d = Math.hypot(q.x - h.x, q.y - h.y); if (d < bd) { bd = d; best = m; } }
     if (best) { const q = enemyHitbox(best); zaps.push({ x0: h.x, y0: h.y, x1: q.x, y1: q.y, t: 0 }); damage(best, dmg * .2 * f.shock, h.x, h.y, 'shock'); }
     zaps.push({ x0: h.x - 6, y0: h.y - 8, x1: h.x + 6, y1: h.y + 8, t: 0 });
   }
   if (f.ice && n.hp > 0 && elemMul(n, 'ice') > 0) { // 氷結：いつも同じだけの追加ダメージ・鈍る・当て続けると凍る（ボスも、ためれば少しだけ凍る）
-    const add = dmg * .32 * f.ice; _damage(n, add, h.x, h.y, 'ice'); popAdd(n, add, '#a8e8ff');
+    const add = dmg * .32 * f.ice; ccMark(n, cardPrc(f.ice)); _damage(n, add, h.x, h.y, 'ice'); popAdd(n, add, '#a8e8ff');
     n.chill = Math.max(n.chill || 0, 1.2 + .3 * f.ice); n.frost = (n.frost || 0) + 1;
     const need = Math.max(2, 6 - f.ice) * (isBig(n) ? 4 : 1);
     if (n.hp > 0 && n.frost >= need) { n.frozen = isBig(n) ? .5 + .05 * f.ice : .9 + .3 * f.ice; n.frost = 0; sparks(h.x, h.y, '#e8fbff', 12); tone(2800, 1600, .2, 'triangle', .04); }
@@ -414,7 +429,7 @@ function bladeBolt(w) {
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), ex = h.x - girl.x, ey = h.y - (girl.y - 16), d = Math.hypot(ex, ey); if (d < bd && (ex * dx + ey * dy) / (d || 1) > .3) { bd = d; best = n; } }
   if (!best) return; const h = enemyHitbox(best), dmg = wDmg(w) * .45, x0 = girl.x + dx * 20, y0 = girl.y - 18 + dy * 10;
   zaps.push({ x0, y0, x1: h.x, y1: h.y, t: 0 }); zaps.push({ x0: (x0 + h.x) / 2 + (Math.random() - .5) * 20, y0: (y0 + h.y) / 2 + (Math.random() - .5) * 20, x1: h.x, y1: h.y, t: 0 });
-  _damage(best, dmg, x0, y0, 'shock'); popAdd(best, dmg, '#fff06a'); if (window.onShockHit) onShockHit(best, h, dmg); if (!isBig(best) && Math.random() < .25) best.stun = Math.max(best.stun || 0, .5); tone(2200, 500, .12, 'square', .03);
+  _damage(best, dmg, x0, y0, 'shock'); popAdd(best, dmg, '#fff06a'); if (window.onShockHit) onShockHit(best, h, dmg); if (!isBig(best) && Math.random() < .25) ccMark(best, 2), best.stun = Math.max(best.stun || 0, .5); tone(2200, 500, .12, 'square', .03);
 }
 function slashWave(w, f) { // すり抜け・追尾のカード：振るたびに斬撃が飛ぶ
   const [dx, dy] = DV[girl.dir], n = Math.max(1, Math.round(f.para * f.fan));
@@ -560,7 +575,7 @@ function explodeAt(x, y, Rr, dmg, o = {}) {
 }
 explode = (x, y) => explodeAt(x, y, 40, 6);
 const flames = [];
-function flame(x, y, lv = 1) { if (flames.length > 70) flames.shift(); flames.push({ x, y, t: 0, life: 1.6 + .4 * lv, tick: .1, dmg: lv * (1 + .6 * (STAGE - 1)), r: 12 + 2 * lv }); }
+function flame(x, y, lv = 1, dm = 0) { if (flames.length > 70) flames.shift(); flames.push({ x, y, t: 0, life: 1.6 + .4 * lv, tick: .1, dmg: dm || lv * (1 + .6 * (STAGE - 1)), r: 12 + 2 * lv }); }
 
 updateBolts = function (dt) {
   for (let i = bolts.length - 1; i >= 0; i--) {
@@ -639,7 +654,11 @@ updateEnemy = function (n, dt) {
 };
 
 // ================= 使い魔（Q） =================
-const famPow = () => 1 + .7 * (STAGE - 1);
+// 敵の硬さ（体力の倍率）に合わせて強くなる。種類ごとの限界の面（cap）から先は、一面ごとに1.35倍しか伸びない。強化4段で限界が1面のびる
+const foeHard = st => (HPMUL[st] || 1) * (EHP[st] || 1);
+const famCap = t => ((FAMDEF[t] || {}).cap || 10) + Math.floor(famLv(t) / 4);
+const famPow = (t = S.eq.fam || 'bird') => { const c = Math.min(STAGE, famCap(t)); return Math.min(foeHard(STAGE), foeHard(c) * Math.pow(1.35, STAGE - c)); };
+const famPrc = t => ((FAMDEF[t] || {}).prc || 1) * (1 + .08 * famLv(t));
 // 使い魔の強化（作業台）。系統ごとに伸びるものがちがう（FAMDEF の説明を参照）
 S.famLv = S.famLv || {};
 const famLv = t => (S.famLv && S.famLv[t]) || 0, famMul = t => 1 + .25 * famLv(t);
@@ -651,10 +670,12 @@ const famDur = t => (FAMDEF[t].dur || 0) * (1 + .08 * famLv(t));
 // 防御：基本の値から、100段で90%まで一直線に伸びる
 const famDef = t => { const D = FAMDEF[t]; return D && D.cat === 'guard' ? Math.min(.9, D.base + (.9 - D.base) * Math.min(1, famLv(t) / 100)) : 0; };
 window.famFlySpeed = () => famFly(S.eq.fam || 'bird');
-const hpMulNow = () => HPMUL[STAGE] || 7.5 * Math.pow(1.3, STAGE - 5);
+const hpMulNow = () => famPow() * .75;
 const famTargets = (x, y, R, one) => one ? [one] : enemies.filter(m => m.hp > 0 && m.st !== 'sleep' && (() => { const q = enemyHitbox(m); return Math.hypot(q.x - x, q.y - y) < R; })());
 // 妨害：大きな敵（中ボス・ボス）には効く時間が短く、氷結は凍らずに鈍るだけ
 function hinder(m, eff, dur) {
+  if (!isBig(m)) m.ccImm = 0;
+  if (!m._ccp) ccMark(m, famPrc(S.eq.fam || 'bird'));
   const big = isBig(m), d = big ? dur * .4 : dur, h = enemyHitbox(m);
   if (eff === 'shock') { m.stun = Math.max(m.stun || 0, d); if (m.kind === 'war' || m.kind === 'boss') m.st = m.st === 'sleep' ? m.st : 'stun'; for (let k = 0; k < 6; k++) sparks(h.x, h.y, '#fff07a', 1); }
   else if (eff === 'web') { m.chill = Math.max(m.chill || 0, d * 1.5); m.web = Math.max(m.web || 0, d * 1.5); for (let k = 0; k < 8; k++) parts.push({ x: h.x + (Math.random() - .5) * 30, y: h.y + (Math.random() - .5) * 30, vx: 0, vy: 0, life: .8, col: 'rgba(240,240,255,.8)', g: 0 }); }
@@ -663,14 +684,14 @@ function hinder(m, eff, dur) {
 }
 function chainZap(x0, y0, first, N, dmg, R) {
   const hit = new Set(); let cur = first, px = x0, py = y0;
-  for (let k = 0; k < N && cur; k++) { hit.add(cur); const h = enemyHitbox(cur); damage(cur, dmg, px, py, 'shock'); if (window.onShockHit && k === 0) onShockHit(cur, h, dmg); cur.stun = Math.max(cur.stun || 0, isBig(cur) ? .05 : .25);
+  for (let k = 0; k < N && cur; k++) { hit.add(cur); const h = enemyHitbox(cur); damage(cur, dmg, px, py, 'shock'); if (window.onShockHit && k === 0) onShockHit(cur, h, dmg); ccMark(cur, famPrc(S.eq.fam || 'bird')); cur.stun = Math.max(cur.stun || 0, isBig(cur) ? .05 : .25);
     let lx = px, ly = py; for (let q = 1; q <= 6; q++) { const f = q / 6, nx = px + (h.x - px) * f + (q < 6 ? (Math.random() - .5) * 14 : 0), ny = py + (h.y - py) * f + (q < 6 ? (Math.random() - .5) * 14 : 0); parts.push({ x: nx, y: ny, vx: 0, vy: 0, life: .18, col: q % 2 ? '#fff07a' : '#e8fbff', g: 0 }); lx = nx; ly = ny; }
     px = h.x; py = h.y; let nb = null, bd = R; for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep' || hit.has(m)) continue; const q = enemyHitbox(m), d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; nb = m; } } cur = nb; }
   tone(1800, 600, .15, 'square', .03);
 }
 function iceBurst(x, y, R, dmg) {
   rings.push({ x, y: y + 10, r: R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28; parts.push({ x, y, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, life: .4, col: k % 2 ? '#e8fbff' : '#9fd8ec', g: 0 }); }
-  for (const m of famTargets(x, y, R)) { damage(m, dmg, x, y, 'ice'); m.chill = Math.max(m.chill || 0, 3); m.frost = (m.frost || 0) + 2; if (!isBig(m) && m.frost >= 4) { m.frozen = 1.2; m.frost = 0; } }
+  for (const m of famTargets(x, y, R)) { damage(m, dmg, x, y, 'ice'); m.chill = Math.max(m.chill || 0, 3); m.frost = (m.frost || 0) + 2; ccMark(m, famPrc(S.eq.fam || 'bird')); if (!isBig(m) && m.frost >= 4) { m.frozen = 1.2; m.frost = 0; } }
   tone(2600, 1400, .25, 'triangle', .04);
 }
 function famHit(n) {
@@ -685,16 +706,16 @@ function famHit(n) {
     if (D.eff === 'conf') tone(500, 900, .4, 'sine', .04); else if (D.eff === 'web') tone(2400, 1800, .2, 'sine', .03); else if (D.eff === 'ice') tone(2600, 1600, .2, 'triangle', .04); else tone(1600, 900, .15, 'square', .03);
   } else if (D.cat === 'guard') { // 体当たり
     damage(n, D.pow * P, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, t === 'stag' ? 8 : 5); hitStop = .05; SFX.slam(); for (let k = 0; k < 18; k++) sparks(h.x, h.y, k % 2 ? '#8ab06a' : '#e8eef8', 1);
-    if (!big) n.stun = Math.max(n.stun || 0, t === 'stag' ? 1 : .6);
+    if (!big) { ccMark(n, 1.5); n.stun = Math.max(n.stun || 0, t === 'stag' ? 1 : .6); }
   } else if (t === 'bat') sonic(h.x, h.y, D.R, D.pow * P, .3);
-  else if (t === 'wyvern') { damage(n, D.pow * P, bird.x, bird.y, 'fire'); for (let k = 0; k < 10; k++) flame(h.x + (Math.random() - .5) * D.R, h.y + 12 + (Math.random() - .5) * 32, 2 + (STAGE >> 1)); noise(.5, .06, 900); tone(200, 90, .4, 'sawtooth', .05); }
+  else if (t === 'wyvern') { damage(n, D.pow * P, bird.x, bird.y, 'fire'); for (let k = 0; k < 6; k++) flame(h.x + (Math.random() - .5) * D.R, h.y + 12 + (Math.random() - .5) * 32, 2, D.pow * P * .07); noise(.5, .06, 900); tone(200, 90, .4, 'sawtooth', .05); }
   else if (t === 'thunderbird') chainZap(bird.x, bird.y, n, 5, D.pow * P, D.R);
   else if (t === 'icedrake') iceBurst(h.x, h.y, D.R, D.pow * P);
 }
 function sonic(x, y, R, dmg, stun) {
   for (let k = 0; k < 3; k++) rings.push({ x, y: y + 10, r: R * (.4 + k * .3), t: -k * .06, dur: .3, wave: true });
   tone(3200, 2400, .2, 'sine', .035);
-  for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - x, q.y - y) < R) { damage(m, dmg, x, y, 'melee'); if (!isBig(m)) m.stun = Math.max(m.stun || 0, stun); } }
+  for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - x, q.y - y) < R) { damage(m, dmg, x, y, 'melee'); if (!isBig(m)) { ccMark(m, famPrc(S.eq.fam || 'bird')); m.stun = Math.max(m.stun || 0, stun); } } }
 }
 // 肩にとまっている間の働き：攻撃系は近づいた敵を自動で攻撃する（防御系は hurtGirl で守る）
 function famPassive(dt) {
@@ -706,7 +727,7 @@ function famPassive(dt) {
   if (!near) { S.famT = .2; return; }
   const P = famPow() * famMul(t), h = enemyHitbox(near), sp = famSpd(t);
   if (t === 'bat') sonic(girl.x, girl.y - 16, D.pR, D.pPow * P, .2);
-  else if (t === 'wyvern') { damage(near, D.pPow * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); }
+  else if (t === 'wyvern') { damage(near, D.pPow * hpMulNow() * famMul(t), bird.x, bird.y, 'fire'); flame(h.x, h.y + 12, 1, D.pPow * P * .06); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2 + (Math.random() - .5) * 30, vy: (h.y - bird.y) * 2, life: .25, col: k % 2 ? '#ffd166' : '#ff8a3d', g: 0 }); }
   else if (t === 'thunderbird') chainZap(bird.x, bird.y, near, 2, D.pPow * P, 90);
   else if (t === 'icedrake') { damage(near, D.pPow * P, bird.x, bird.y, 'ice'); near.chill = Math.max(near.chill || 0, 1.5); for (let k = 0; k < 6; k++) parts.push({ x: bird.x, y: bird.y - 10, vx: (h.x - bird.x) * 2.5, vy: (h.y - bird.y) * 2.5, life: .25, col: '#e8fbff', g: 0 }); tone(2400, 1800, .1, 'triangle', .03); }
   S.famT = D.pCd / sp;
@@ -847,6 +868,7 @@ function extraGlowDraw() {
   g.save(); g.globalCompositeOperation = 'source-over';
   for (const n of enemies) { if (n.hp <= 0) continue; const h = enemyHitbox(n); if (n.frozen > 0) { g.fillStyle = 'rgba(180,230,255,.45)'; g.fillRect(h.x - h.r - 2, h.y - h.r - 2, h.r * 2 + 4, h.r * 2 + 4); g.strokeStyle = '#e8fbff'; g.lineWidth = 1; g.strokeRect(h.x - h.r - 1.5, h.y - h.r - 1.5, h.r * 2 + 3, h.r * 2 + 3); } else if (n.chill > 0 && !(n.web > 0)) { g.fillStyle = 'rgba(168,232,255,.5)'; for (let k = 0; k < 3; k++) g.fillRect(h.x + Math.cos(time * 3 + k * 2) * h.r, h.y + Math.sin(time * 3 + k * 2) * h.r * .6, 2, 2); }
     if (n.web > 0) { g.strokeStyle = 'rgba(240,240,255,.55)'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * .785; g.moveTo(h.x - Math.cos(a) * h.r, h.y - Math.sin(a) * h.r); g.lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r); } g.stroke(); g.beginPath(); g.arc(h.x, h.y, h.r * .6, 0, 7); g.stroke(); }
+    if (n.resT > time - .5) { const sx = h.x - 4, sy = h.y - h.r - 16; g.globalAlpha = Math.min(1, (n.resT + .5 - time) * 4); g.fillStyle = '#1a1420'; g.beginPath(); g.moveTo(sx - 1, sy - 1); g.lineTo(sx + 9, sy - 1); g.lineTo(sx + 9, sy + 5); g.lineTo(sx + 4, sy + 11); g.lineTo(sx - 1, sy + 5); g.fill(); g.fillStyle = '#b0a8c8'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 8, sy); g.lineTo(sx + 8, sy + 5); g.lineTo(sx + 4, sy + 9.5); g.lineTo(sx, sy + 5); g.fill(); g.fillStyle = '#6a6284'; g.fillRect(sx + 4, sy, 4, 5); g.globalAlpha = 1; }
     if (n.conf > 0) { for (let k = 0; k < 3; k++) { const a = time * 4 + k * 2.09; g.fillStyle = k % 2 ? '#c8a0ff' : '#ffd27a'; g.beginPath(); g.arc(h.x + Math.cos(a) * 12, h.y - h.r - 8 + Math.sin(a) * 4, 2.5, 0, 7); g.fill(); } } }
   for (const p of pops) { g.globalAlpha = Math.min(1, (0.7 - p.t) * 4); const s = String(p.v), w = s.length * 5 + 2; g.fillStyle = 'rgba(10,10,18,.7)'; g.fillRect(p.x - w / 2, p.y - 6, w, 8); digitsC(p.v, p.x - w / 2 + 1, p.y, p.col); }
   g.restore();
@@ -998,7 +1020,7 @@ drawCraft = function () {
   if (etab === 2) ['hinder', 'attack', 'guard'].forEach((cat, r) => {
     const yy = TY + 2 + r * 44; g.fillStyle = FAM_CAT_COL[cat]; g.fillRect(RX - 4, yy + 2, 3, 32); catIcon(cat, RX + 2, yy + 12);
     S.inv.fams.filter(t => famCat(t) === cat).forEach((t, i) => {
-      const x = RX + 20 + i * 40, y = yy, ci = cells.length;
+      const nF = S.inv.fams.filter(q => famCat(q) === cat).length, x = RX + 20 + i * Math.min(40, (X0 + W - 48 - RX) / Math.max(1, nF - 1)), y = yy, ci = cells.length;
       cells.push({ x, y, w: 32, h: 32, info: { fam: t }, act: () => { setFam(t); SFX.flap(); } });
       box(x, y, 32, 32, sel(ci), S.eq.fam === t ? 'rgba(255,210,122,.15)' : null); glyph(g, 'f:' + t, x, y, 2);
       if (famLv(t)) digitsC(famLv(t), x + 26, y + 31, '#ffe29a');
@@ -1093,6 +1115,11 @@ function effIcon(eff, x, y) {
   else if (eff === 'web') { g.strokeStyle = '#e8e8f8'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * .785; g.moveTo(x + 6 - Math.cos(a) * 6, y + 6 - Math.sin(a) * 6); g.lineTo(x + 6 + Math.cos(a) * 6, y + 6 + Math.sin(a) * 6); } g.stroke(); g.beginPath(); g.arc(x + 6, y + 6, 3.5, 0, 7); g.stroke(); }
   else if (eff === 'conf') { for (let k = 0; k < 3; k++) { g.fillStyle = k % 2 ? '#c8a0ff' : '#ffd27a'; g.beginPath(); g.arc(x + 6 + Math.cos(k * 2.1) * 4, y + 6 + Math.sin(k * 2.1) * 4, 2.2, 0, 7); g.fill(); } }
   else if (eff === 'ice') { g.strokeStyle = '#bfe8ff'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 3; k++) { const a = k * 1.047; g.moveTo(x + 6 - Math.cos(a) * 6, y + 6 - Math.sin(a) * 6); g.lineTo(x + 6 + Math.cos(a) * 6, y + 6 + Math.sin(a) * 6); } g.stroke(); }
+  else if (eff === 'feather') { g.fillStyle = '#e8d0a0'; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x + 11, y + 2 + k * 4); g.lineTo(x + 3, y + 1 + k * 4); g.lineTo(x + 3, y + 4 + k * 4); g.closePath(); g.fill(); } }
+  else if (eff === 'bomb') { g.fillStyle = '#5a5a6a'; g.beginPath(); g.arc(x + 5, y + 8, 4, 0, 7); g.fill(); g.fillStyle = '#ffd166'; g.fillRect(x + 8, y + 1, 3, 3); }
+  else if (eff === 'duo') { effIcon('fire', x - 2, y); g.save(); g.translate(x + 5, y + 3); g.scale(.7, .7); effIcon('ice', 0, 0); g.restore(); }
+  else if (eff === 'dawn') { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(x + 6, y + 9, 4, Math.PI, 0); g.fill(); for (let k = 0; k < 5; k++) { const a = Math.PI + k * .785; g.fillRect(x + 5.3 + Math.cos(a) * 6, y + 8 + Math.sin(a) * 6, 1.6, 1.6); } }
+  else if (eff === 'time') { timeIcon(x, y, '#ffe29a'); }
   else if (eff === 'sonic') { g.strokeStyle = '#c8a0ff'; g.lineWidth = 1.5; for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(x + 2, y + 6, k * 3, -.8, .8); g.stroke(); } }
   else if (eff === 'fire') { g.fillStyle = '#ff8a3d'; g.beginPath(); g.moveTo(x + 6, y); g.quadraticCurveTo(x + 12, y + 7, x + 6, y + 12); g.quadraticCurveTo(x, y + 7, x + 6, y); g.fill(); g.fillStyle = '#ffd166'; g.fillRect(x + 5, y + 6, 2, 4); }
   else if (eff === 'block') { g.strokeStyle = '#9fe08a'; g.lineWidth = 2; g.beginPath(); g.arc(x + 6, y + 6, 5, 0, 7); g.moveTo(x + 2.5, y + 9.5); g.lineTo(x + 9.5, y + 2.5); g.stroke(); }
@@ -1102,22 +1129,27 @@ function effIcon(eff, x, y) {
 function rangeIcon(R, x, y) { g.strokeStyle = '#9fd8ec'; g.fillStyle = '#9fd8ec'; g.lineWidth = 1.5; if (!R) { g.beginPath(); g.arc(x + 6, y + 6, 2.5, 0, 7); g.fill(); g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 3, y + 6); g.moveTo(x + 9, y + 6); g.lineTo(x + 12, y + 6); g.stroke(); } else { const k = Math.min(6, 2 + R / 25); g.beginPath(); g.arc(x + 6, y + 6, k, 0, 7); g.stroke(); for (let q = 0; q < 3; q++) g.fillRect(x + 6 + Math.cos(q * 2.1) * (k - 2.5) - 1, y + 6 + Math.sin(q * 2.1) * (k - 2.5) - 1, 2, 2); } }
 function timeIcon(x, y, col) { g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.arc(x + 6, y + 6, 5, 0, 7); g.moveTo(x + 6, y + 6); g.lineTo(x + 6, y + 3); g.moveTo(x + 6, y + 6); g.lineTo(x + 9, y + 7); g.stroke(); }
 // 使い魔の性能：系統の絵と、伸び方の棒（強化で伸びるものは右に小さな上向き矢印）
+// いまの面の雑魚に、元の時間の何割が効くか
+const ccEff = t => 1 / (1 + ccRes(false) / famPrc(t));
+// 貫き：盾を突き抜ける矢
+function prcIcon(x, y) { g.strokeStyle = '#8a7a90'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 6, y + 1); g.lineTo(x + 11, y + 1); g.lineTo(x + 11, y + 7); g.lineTo(x + 8, y + 11); g.lineTo(x + 5, y + 7); g.lineTo(x + 5, y + 1); g.closePath(); g.stroke(); g.fillStyle = '#ff9ad8'; g.fillRect(x, y + 5, 9, 2); g.beginPath(); g.moveTo(x + 13, y + 6); g.lineTo(x + 8, y + 3); g.lineTo(x + 8, y + 9); g.closePath(); g.fill(); }
 function famStats(t, x, y, w) {
   const D = FAMDEF[t]; if (!D) return; catIcon(D.cat, x, y + 1); effIcon(D.def || D.eff, x + 16, y + 1);
   const items = [];
   const up = (on) => on;
-  if (D.cat === 'hinder') items.push(['rng', D.R, 0, 0], ['dur', famDur(t) / 8, 1, '#c8a0ff'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', 1 / D.cd / (1 / 1.2), 0, '#ffd27a']);
+  if (D.cat === 'hinder') { rangeIcon(D.R, x, y + 17); if (D.R) numTxt(String(D.R), x + 14, y + 25, '#cfeaf4'); items.push(['dur', famDur(t) / 8, 1, '#c8a0ff'], ['prc', famPrc(t) / 12, 1, '#ff9ad8'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', 1 / D.cd / (1 / 1.2), 0, '#ffd27a']); }
   else if (D.cat === 'attack') items.push(['rng', D.R, 0, 0], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', famSpd(t) / D.cd / (1 / 1.2), 1, '#ffd27a']);
-  else items.push(['def', famDef(t), 1, '#9fe08a'], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a']);
+  else items.push(['def', famDef(t), 1, '#9fe08a'], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ...(D.heal ? [['heal', 6 / (D.heal / (1 + .04 * famLv(t))), 1, '#ff8aa0']] : []));
   const cw = (w - 34) / 2;
   items.forEach(([k, v, grows, col], i) => {
     const bx = x + 34 + (i % 2) * cw, by = y + (i / 2 | 0) * 16;
     if (k === 'rng') { rangeIcon(v, bx, by); if (v) numTxt(String(v), bx + 15, by + 8, '#cfeaf4'); return; }
-    if (k === 'dur') timeIcon(bx, by, '#c8a0ff'); else if (k === 'frq') { g.fillStyle = '#ffd27a'; for (let q = 0; q < 3; q++) g.fillRect(bx + q * 4, by + 3, 2, 7); } else if (k === 'def') effIcon(D.def, bx, by); else statIcon(k, bx, by);
+    if (k === 'prc') prcIcon(bx, by); else if (k === 'heal') { g.fillStyle = '#ff6a8a'; g.fillRect(bx + 1, by + 3, 4, 4); g.fillRect(bx + 7, by + 3, 4, 4); g.fillRect(bx + 2, by + 5, 8, 4); g.fillRect(bx + 4, by + 9, 4, 2); } else if (k === 'dur') timeIcon(bx, by, '#c8a0ff'); else if (k === 'frq') { g.fillStyle = '#ffd27a'; for (let q = 0; q < 3; q++) g.fillRect(bx + q * 4, by + 3, 2, 7); } else if (k === 'def') effIcon(D.def, bx, by); else statIcon(k, bx, by);
     const bw = cw - 70; g.fillStyle = '#2a2436'; g.fillRect(bx + 15, by + 3, bw, 6); g.fillStyle = col; g.fillRect(bx + 15, by + 3, Math.max(2, bw * Math.min(1, v)), 6);
+    if (k === 'dur') { g.fillStyle = 'rgba(20,14,30,.72)'; const f0 = Math.max(2, bw * Math.min(1, v)); g.fillRect(bx + 15 + f0 * ccEff(t), by + 3, f0 * (1 - ccEff(t)), 6); }
     if (k === 'def') { g.fillStyle = '#ffffff'; g.fillRect(bx + 15 + bw * .9, by + 1, 1, 10); }
     // 数字：効く時間（秒）・飛ぶ速さ（点/秒）・間隔（秒）・威力・守り（%）
-    const num = k === 'def' ? Math.round(v * 100) + '%' : k === 'dur' ? famDur(t).toFixed(1) + 's' : k === 'spd' ? String(Math.round(famFly(t))) : k === 'frq' ? (D.cd / famSpd(t)).toFixed(1) + 's' : fmtN(D.pow * famPow() * famMul(t));
+    const num = k === 'heal' ? (D.heal / (1 + .04 * famLv(t))).toFixed(1) + 's' : k === 'def' ? Math.round(v * 100) + '%' : k === 'prc' ? famPrc(t).toFixed(1) : k === 'dur' ? (famDur(t) * ccEff(t)).toFixed(1) + 's' : k === 'spd' ? String(Math.round(famFly(t))) : k === 'frq' ? (D.cd / famSpd(t)).toFixed(1) + 's' : fmtN(D.pow * famPow(t) * famMul(t));
     const nw = numTxt(num, bx + bw + 19, by + 8, '#ffe29a');
     if (grows) { const ax = bx + bw + 22 + nw; g.fillStyle = '#9fe08a'; g.beginPath(); g.moveTo(ax + 3, by + 2); g.lineTo(ax, by + 7); g.lineTo(ax + 6, by + 7); g.closePath(); g.fill(); }
   });
@@ -1159,7 +1191,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v18.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v18.4', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

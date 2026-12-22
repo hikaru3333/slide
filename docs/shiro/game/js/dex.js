@@ -36,9 +36,11 @@ const FAVOR = {
   pikeman: [['w:rifle', .03], ['c:gravity', .03], ['nail', .15]], cannoncart: [['c:gravity', .05], ['powder', .2]], captain: [['c:gravity', .3], ['c:blast', .25]],
   chimera: [['w:icespear', .03], ['w:blueflamer', .03], ['c:ice', .04]], protodrone: [['c:gravity', .03], ['spring2', .08]], homunculus: [['c:ice', .3], ['c:fire', .25]],
   // 中ボス
+  // 第2章の使い魔：その面の強敵が必ず落とす（まだ仲間でないときだけ）
   hound: [['w:blunder', .25]], crab: [['c:shock', .25]], knight: [['w:twinbow', .25]], sawbot: [['w:whip', .25]],
   drillmole: [['w:bomb', .25]], yeti: [['f:icedrake', .35], ['w:spear', .2]], graveknight: [['c:vamp', .08]], barrelgolem: [['w:flamer', .25]],
 };
+for (const [k, t] of [['chef', 'salamander'], ['washer', 'jelly'], ['owl', 'owlet'], ['gardener', 'mandrake'], ['vaultlord', 'griffin'], ['mirrorwitch', 'mirrorfox'], ['ballerina', 'swan'], ['warmachine', 'hawk'], ['protoking', 'hydra'], ['weldspider', 'timemoth'], ['tinkerer', 'dawndragon']]) (FAVOR[k] = FAVOR[k] || []).push(['f:' + t, 1]);
 // 図鑑に並べる素材
 const DEX_MATS = ['gear', 'nail', 'wood', 'powder', 'goldgear', 'core', 'oldlamp', 'spring2', 'tin', 'ratchet', 'magnet', 'can'];
 const DEX_FAMS = FAM_T.slice();

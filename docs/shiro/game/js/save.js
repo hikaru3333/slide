@@ -46,6 +46,7 @@ function applySave(d) {
   girl.maxHp = maxHp(); girl.hp = girl.maxHp;
   if (d.bird || (d.cleared && d.cleared[1])) { S.gearInDrain = false; girl.hasGear = false; bird.st = 'shoulder'; }
 }
+window.moveKnown = () => !!(SAVE && SAVE.cleared && SAVE.cleared[1]);
 const cleared = n => !!(SAVE && SAVE.cleared && SAVE.cleared[n]);
 // 開いている部屋：1面と、クリアした面のすぐ次まで。先の面をクリアしていれば、途中の面（とばした面）も開いている
 const unlocked = n => { if (n === 1) return true; for (let k = n - 1; k <= STAGES_NOW; k++) if (cleared(k)) return true; return false; };
@@ -141,8 +142,9 @@ function mapHUD() {
   // 下：操作
   const y = VH - 24, T = window.TOUCH;
   g.fillStyle = 'rgba(8,8,14,.6)'; g.fillRect(0, y - 6, VW, 30); g.font = '11px sans-serif'; g.fillStyle = '#d8d0e6';
-  if (T) { g.fillText('指を滑らせた向きの部屋へ・タップで選ぶ・もう一度タップで入る', 14, y + 10); keycap(VW - 84, y, '⌂'); g.fillText('タイトル', VW - 64, y + 11); }
-  else { keycap(14, y, '↕'); keycap(32, y, '↔'); g.fillText('えらぶ', 52, y + 11); keycap(104, y, 'E'); g.fillText('入る', 124, y + 11); keycap(164, y, 'I'); g.fillText('装備・強化', 184, y + 11); keycap(260, y, 'Q'); g.fillText('タイトル', 280, y + 11); }
+  const TXT = (t, x, y2) => { g.font = '11px sans-serif'; g.textAlign = 'start'; g.fillStyle = '#e4dcf0'; g.fillText(t, x, y2); };
+  if (T) { TXT('指を滑らせた向きの部屋へ・タップで選ぶ・もう一度タップで入る', 14, y + 10); keycap(VW - 84, y, '⌂'); TXT('タイトル', VW - 64, y + 11); }
+  else { keycap(14, y, '↕'); keycap(32, y, '↔'); TXT('えらぶ', 52, y + 11); keycap(104, y, 'E'); TXT('入る', 124, y + 11); keycap(164, y, 'I'); TXT('装備・強化', 184, y + 11); keycap(260, y, 'Q'); TXT('タイトル', 280, y + 11); }
 }
 // 押した向き（スマホは指を滑らせた向き）に道が伸びている、となりの部屋（一つ前か一つ先）へだけ進む
 function mapDir(dx, dy) {
@@ -215,6 +217,7 @@ addEventListener('keydown', e => {
     if (k.startsWith('arrow') || k === ' ' || k === 'tab') e.preventDefault();
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) mapMove(k);
     else if (['e', 'enter', ' ', 'z'].includes(k)) enterStage(mapSel);
+    else if (k === 'p' && window.openAlbum) openAlbum();
     else if (k === 'i' || k === 'tab') setTimeout(mapEquip, 0);
     else if (k === 'q' || k === 'escape') { saveNow(); toTitle(); }
   }

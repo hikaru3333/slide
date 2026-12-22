@@ -67,7 +67,7 @@ const load = n => new Promise(res => { const i = new Image(); i.onload = () => {
 const atlasReady = typeof ATLAS !== 'undefined' ? Promise.resolve() : new Promise(r => { const sc = document.createElement('script'); sc.src = 'js/atlas.js'; sc.onload = r; document.head.appendChild(sc); });
 
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-const buf = document.createElement('canvas'); buf.width = VW; buf.height = VH; const g = buf.getContext('2d');
+const buf = document.createElement('canvas'); buf.width = VW; buf.height = VH; let g = buf.getContext('2d');
 let SCALE = 2;
 function resize() {
   const s = Math.min(innerWidth / VW, innerHeight / VH);
@@ -830,7 +830,7 @@ function draw() {
   }
   objs.push({ y: girl.y, d: drawGirl });
   if (STAGE === 1) { objs.push({ y: guard.y, d: drawGuard }); objs.push({ y: sleeper.y, d: () => spr(IMG.guard, 3, 0, 32, 56, sleeper.x - 16, sleeper.y - 54) }); }
-  if (HOOK.objs) HOOK.objs(objs, ox, oy);
+  { const n0 = objs.length; if (HOOK.objs) HOOK.objs(objs, ox, oy); if (window.crispProp) for (let i = n0; i < objs.length; i++) objs[i] = crispProp(objs[i], ox, oy); }
   if (window.secretObjs) secretObjs(objs);
   if (window.extraObjs) extraObjs(objs);
   for (const b of bombs) objs.push({ y: b.y, d: () => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(b.x, b.y, 6, 3, 0, 0, 7); g.fill(); icon((b.R || 40) > 44 ? 'bigbomb' : 'bomb', b.x - 8, b.y - 14 - b.h); if (b.landed && (time * 16 | 0) % 2) { g.fillStyle = '#fff0a0'; g.fillRect(b.x + 1, b.y - 16, 2, 2); } } });
@@ -856,7 +856,7 @@ function draw() {
   g.fillStyle = 'rgba(120,150,255,.10)'; g.beginPath(); g.moveTo(2 * TS + 10, TS + 6); g.lineTo(2 * TS + 22, TS + 6); g.lineTo(3 * TS + 10, 3.6 * TS); g.lineTo(1.6 * TS, 3.6 * TS); g.closePath(); g.fill(); }
   if (window.extraGlowDraw) extraGlowDraw();
   if (HOOK.drawGlow) HOOK.drawGlow(ox, oy);
-  g.globalCompositeOperation = 'source-over';
+  g.globalCompositeOperation = 'source-over'; if (window.lookPost) lookPost(ox, oy);
   // ---- ことばの代わりの合図 ----
   if (mode === 'play') {
     const IL = interactables(), nearest = IL.filter(o => near(o.p[0], o.p[1])).sort((a, b) => Math.hypot(girl.x - a.p[0], girl.y - a.p[1]) - Math.hypot(girl.x - b.p[0], girl.y - b.p[1]))[0];
@@ -864,7 +864,7 @@ function draw() {
     if (nearest) { const ex = nearest.p[0] - 8, ey = nearest.p[1] - 52 + Math.sin(time * 5) * 2; g.fillStyle = 'rgba(255,226,154,.25)'; g.fillRect(ex - 3, ey - 3, 22, 22); keycap(ex, ey, 'E'); }
     if (bird.st === 'shoulder' && bird.cd <= 0) leverTargets().forEach(t => { if (Math.hypot(girl.x - t.x, girl.y - t.y) < 8 * TS) { const a = .5 + .5 * Math.sin(time * 5); g.strokeStyle = `rgba(255,210,122,${.4 + a * .5})`; g.strokeRect(t.x - 13.5, t.y - 15.5, 27, 27); keycap(t.x - 8, t.y - 38 + Math.sin(time * 5) * 2, 'Q'); } });
     if (STAGE === 1 && S.crankHint > 0) { const bx = 2.5 * TS, by = 19.2 * TS - 8, a = Math.min(1, S.crankHint); g.globalAlpha = a; g.fillStyle = '#efe6d2'; g.beginPath(); g.ellipse(bx, by, 16, 13, 0, 0, 7); g.fill(); g.fillRect(bx - 2, by + 10, 4, 6); drawCrank(bx, by + 1, .8); g.strokeStyle = '#c0392b'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx - 10, by + 9); g.lineTo(bx + 10, by - 9); g.stroke(); g.globalAlpha = 1; }
-    if (girl.idleT > 1.2 && !nearest && !(HOOK.frozen && HOOK.frozen())) idleHint(Math.min(1, (girl.idleT - 1.2) * 2));
+    /* 移動キーの案内は、はじめての1面で、敵が近くにいないときだけ */ if (STAGE === 1 && !(window.moveKnown && moveKnown()) && girl.idleT > 1.2 && !nearest && !enemies.some(n => n.hp > 0 && Math.hypot(n.x - girl.x, n.y - girl.y) < 220) && !(HOOK.frozen && HOOK.frozen())) idleHint(Math.min(1, (girl.idleT - 1.2) * 2));
   }
   g.restore();
   drawHUD();

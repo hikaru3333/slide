@@ -107,7 +107,8 @@ FOES.tapster = {
       if (dead) { g.fillStyle = '#5a4430'; g.fillRect(x - 12, y - 6, 24, 6); return; }
       const st = Math.sin(n.t * 8) * 2; g.fillStyle = '#3a2a1e'; g.fillRect(x - 6 + st, y - 12, 5, 12); g.fillRect(x + 1 - st, y - 12, 5, 12);
       g.fillStyle = '#6a5a4a'; g.fillRect(x - 9, y - 32, 18, 21); g.fillStyle = '#8a3a2a'; g.fillRect(x - 9, y - 24, 18, 4);
-      g.fillStyle = '#c8a878'; g.fillRect(x - 6, y - 42, 12, 10); g.fillStyle = '#2a1a10'; g.fillRect(x + f * 2, y - 38, 2, 2);
+      /* 酒蔵の職人：革の前掛け・ひげ・帽子・腰の木槌 */ g.fillStyle = '#a8703c'; g.fillRect(x - 6 + f, y - 29, 12, 17); g.fillStyle = '#7a4a24'; g.fillRect(x - 6 + f, y - 21, 12, 2); g.fillStyle = '#e8e0d0'; g.fillRect(x - 11, y - 31, 4, 12); g.fillRect(x + 7, y - 31, 4, 12); g.fillStyle = '#d8b088'; g.fillRect(x - 11, y - 20, 4, 4); g.fillRect(x + 7, y - 20, 4, 4);
+      g.fillStyle = '#d8b088'; g.beginPath(); g.ellipse(x, y - 38, 7, 7, 0, 0, 7); g.fill(); g.fillStyle = '#8a3a1c'; g.beginPath(); g.ellipse(x + f, y - 33, 6.5, 4.5, 0, 0, 7); g.fill(); g.fillStyle = '#d8b088'; g.fillRect(x + f * 5 - 1, y - 38, 3, 3); g.fillStyle = '#2a1a10'; g.fillRect(x + f * 2, y - 40, 2, 2); g.fillStyle = '#4a5a3a'; g.fillRect(x - 8, y - 45, 16, 4); g.fillRect(x - 6, y - 48, 12, 4); g.fillStyle = '#c8a050'; g.fillRect(x - 6, y - 45, 12, 1);
       if (n.st === 'lift' || n.thr < .6) { const up = n.st === 'lift' ? Math.min(1, n.t / .6) : 0; g.fillStyle = '#6a4428'; g.fillRect(x - 9, y - 58 - up * 4, 18, 16); g.fillStyle = '#3a2a1a'; g.fillRect(x - 9, y - 52 - up * 4, 18, 2); }
     }, n.flash > 0);
   },

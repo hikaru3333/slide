@@ -77,7 +77,7 @@ function drawInk13(ox, oy) {
   for (let pass = 0; pass < 2; pass++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!on(x, y)) continue; const v = S13.ink[y][x], a = Math.min(1, v / 2), X = x * TS, Y = y * TS;
     g.fillStyle = pass ? `rgba(8,6,18,${.9 * a})` : `rgba(70,56,120,${.45 * a})`; const grow = pass ? 0 : 3;
     g.beginPath(); for (let k = 0; k < 5; k++) { const cx = X + 6 + hsh(x, y, k) * 20, cy = Y + 8 + hsh(x, y, k + 9) * 18, r = 6 + hsh(x, y, k + 20) * 6 + grow; g.moveTo(cx + r, cy); g.ellipse(cx, cy, r, r * .78, 0, 0, 7); }
-    g.fill(); g.beginPath(); if (on(x + 1, y)) g.ellipse(X + TS, Y + 17, 15 + grow, 9 + grow, 0, 0, 7); if (on(x, y + 1)) { g.moveTo(X + 27 + grow, Y + TS + 1); g.ellipse(X + 16, Y + TS + 1, 11 + grow, 14 + grow, 0, 0, 7); } g.fill();
+    g.fill(); g.beginPath(); if (on(x + 1, y)) g.ellipse(X + TS, Y + 17, 15 + grow, 9 + grow, 0, 0, 7); if (on(x + 1, y) && on(x, y + 1) && on(x + 1, y + 1)) { /* 四マスの角の穴をふさぐ */ g.moveTo(X + TS + 17, Y + TS); g.ellipse(X + TS, Y + TS, 17, 17, 0, 0, 7); } if (on(x, y + 1)) { g.moveTo(X + 27 + grow, Y + TS + 1); g.ellipse(X + 16, Y + TS + 1, 11 + grow, 14 + grow, 0, 0, 7); } g.fill();
     if (pass && !on(x + 1, y) && !on(x - 1, y) && !on(x, y + 1)) { // ふちのしずく
       for (let k = 0; k < 4; k++) { const ang = hsh(x, y, k + 40) * 6.28, rr = 17 + hsh(x, y, k + 50) * 6; g.beginPath(); g.arc(X + 16 + Math.cos(ang) * rr, Y + 18 + Math.sin(ang) * rr * .7, 1 + hsh(x, y, k + 60) * 2, 0, 7); g.fill(); } } }
   // 2) 照り：上からの光の筋と、ゆらぐ小さなつや

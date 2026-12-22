@@ -123,7 +123,7 @@ FOES.snuffer = {
     flashDraw(() => {
       if (dead) { g.fillStyle = '#4a3a4a'; g.fillRect(x - 8, y - 4, 16, 4); return; }
       const st = Math.sin(n.t * 10) * 1.5; g.fillStyle = '#3a2a3a'; g.fillRect(x - 5, y - 8, 4, 8 + st); g.fillRect(x + 1, y - 8, 4, 8 - st);
-      g.fillStyle = '#5a4060'; g.beginPath(); g.ellipse(x, y - 16, 9, 9, 0, 0, 7); g.fill(); g.fillStyle = '#ffd27a'; g.fillRect(x + n.face * 3 - 1, y - 19, 2, 2);
+      /* 火消しの小鬼：ずきんの外套・とがった耳・光る目 */ g.fillStyle = '#4a3458'; g.beginPath(); g.moveTo(x - 10, y - 5); g.lineTo(x - 7, y - 20); g.lineTo(x + 7, y - 20); g.lineTo(x + 10, y - 5); g.closePath(); g.fill(); g.fillStyle = '#7a5a8a'; g.beginPath(); g.moveTo(x - 9, y - 17); g.quadraticCurveTo(x - 9, y - 30, x - n.face * 5, y - 36); g.quadraticCurveTo(x + 9, y - 30, x + 9, y - 17); g.closePath(); g.fill(); g.fillStyle = '#1c1024'; g.beginPath(); g.ellipse(x + n.face * 2, y - 20, 6, 5, 0, 0, 7); g.fill(); g.fillStyle = '#ffd27a'; g.fillRect(x + n.face * 2 - 3, y - 22, 2, 3); g.fillRect(x + n.face * 2 + 2, y - 22, 2, 3); g.fillStyle = '#c8a050'; g.fillRect(x - 8, y - 12, 16, 2); g.fillRect(x - 2, y - 13, 4, 4);
       g.strokeStyle = '#8a8070'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + n.face * 6, y - 16); g.lineTo(x + n.face * 14, y - 32); g.stroke(); g.fillStyle = '#a89878'; g.beginPath(); g.moveTo(x + n.face * 14 - 5, y - 30); g.lineTo(x + n.face * 14 + 5, y - 30); g.lineTo(x + n.face * 14, y - 38); g.closePath(); g.fill();
       if (n.sn > 0) { g.fillStyle = '#ff6a6a'; g.fillRect(x - 8, y - 34, 16 * Math.min(1, n.sn / 2), 2); }
     }, n.flash > 0);
