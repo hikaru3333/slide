@@ -600,6 +600,7 @@ function updateGirl(dt) {
   } else girl.t = 0;
   meleeTick(dt);
   if (STAGE === 1 && S.exit && girl.y < 25.3 * TS && girl.y > 24 * TS && Math.abs(girl.x - 30.5 * TS) < 14) { mode = 'next'; fade = 0; }
+  /* 1面：ボス戦の最中に門の外へ出てしまったら、門を開け直してボスを眠らせる（閉じ込められ防止） */ if (STAGE === 1 && !S.bossDead && S.bossLock && mode === 'play' && (girl.y < 24.5 * TS || girl.x > 39 * TS)) { S.bossLock = false; dirty = true; const b = enemies.find(n => n.kind === 'boss'); if (b && b.st !== 'dying') { b.st = 'sleep'; b.t = 0; } }
   if (STAGE === 1 && !S.bossDead && !S.bossLock && girl.y > 26 * TS && girl.x < 39 * TS) { S.bossLock = true; dirty = true; SFX.gate(); shake = 4; const b = enemies.find(n => n.kind === 'boss'); if (b) { b.st = 'wake'; b.t = 0; } }
 }
 function updateBird(dt) {
@@ -1649,7 +1650,7 @@ function emit(w, dir, mul = 1) {
 const beams = [];
 function laserShot(x, y, ux, uy, dmg, f) {
   const ghost = f.ghost > 0; let L = 0;
-  for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)) break;
+  for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)))) break;
   const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { damage(n, dmg, x, y, 'laser'); onHit(n, h, f, dmg); } }
   if (f.fire) for (let t = 20; t < L; t += 34) flame(x + ux * t, y + uy * t + 14, f.fire);
@@ -2283,7 +2284,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v17.7', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v18.1', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -6476,8 +6477,13 @@ FOES.pincrab = {
     if (n.st === 'idle') { if (seesGirl(n, 220)) n.st = 'walk'; return; }
     n.face = dx >= 0 ? 1 : -1; n.cd -= dt;
     if (n.st === 'walk') { const px = -dy / d, py = dx / d, sw = Math.sin(n.t * 3) > 0 ? 1 : -1; move(n, (dx / d * .8 + px * sw * .6) * 120 * dt, (dy / d * .8 + py * sw * .6) * 120 * dt, 8); if (d < 24 && n.cd <= 0) { n.st = 'pinch'; n.t = 0; } }
-    else if (n.st === 'pinch') { if (n.t > .25 && !n.did) { n.did = 1; SFX.thunk(); if (d < 30 && !(girl.inv > 0)) { hurtGirl(1, n.x, n.y); S12.held = 1.4; S12.holder = n; } } if (n.t > .6) { n.st = 'walk'; n.cd = 2; n.did = 0; } }
-    if (S12.holder === n && S12.held > 0) { girl.x += (n.x + n.face * 14 - girl.x) * Math.min(1, dt * 8); }
+    else if (n.st === 'pinch') { if (n.t > .25 && !n.did) { n.did = 1; SFX.thunk(); if (d < 30 && !(girl.inv > 0)) { hurtGirl(1, n.x, n.y); S12.held = 2.6; S12.holder = n; S12.sq = 0; n.st = 'drag'; n.t = 0; n.dg = Math.atan2(-dy, -dx); return; } } if (n.t > .6) { n.st = 'walk'; n.cd = 2; n.did = 0; } }
+    else if (n.st === 'drag') { // 掴んだまま後ずさりして、少女を引きずる（壁にはめり込まない）
+      if (!(S12.holder === n && S12.held > 0)) { n.st = 'walk'; n.cd = 2.2; n.did = 0; return; }
+      const v = 70; if (move(n, Math.cos(n.dg) * v * dt, Math.sin(n.dg) * v * dt, 8)) n.dg += 1.6 + Math.random();
+      const tx = n.x + Math.cos(n.dg + Math.PI) * 18, ty = n.y + Math.sin(n.dg + Math.PI) * 10, k = Math.min(1, dt * 10); move(girl, (tx - girl.x) * k, (ty - girl.y) * k, 6);
+      // 締め付け：0.9秒ごとに痛い（逃げるには Z を連打）
+      S12.sq += dt; if (S12.sq > .9) { S12.sq = 0; girl.inv = 0; hurtGirl(1, n.x, n.y); SFX.thunk(); } }
   },
   draw(n) {
     const x = n.x, y = n.y, dead = n.hp <= 0, f = n.face, leg = Math.sin(n.t * 18); shadow(x, y, 12);
@@ -6645,10 +6651,10 @@ defineStage(12, {
   mid: { make: makeTub, at: [51, 36] }, boss: { make: makeWasher, at: [20, 33] }, arena: ARENA12, needMid: true, stairs: [20, 25],
   lantern: 110, ambient: .36, tint: 'rgba(120,170,220,.07)',
   solid: s12solid, sight: s12sight, tile: s12tile, under: drawWet12,
-  onStart() { initWet12(); S12.zap = null; S12.held = 0; S12.drain = {}; S12.flood = null; },
+  onStart() { HOOK.shotThru = c => c === '9'; initWet12(); S12.zap = null; S12.held = 0; S12.drain = {}; S12.flood = null; },
   onRespawn() { S12.zap = null; S12.held = 0; S12.flood = null; for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (inRect(x * TS, y * TS, ARENA12)) S12.wet[y][x] = false; },
   update(dt) {
-    if (S12.held > 0) { S12.held -= dt; if (girl.atk > .18) S12.held -= .25; if (!S12.holder || S12.holder.hp <= 0) S12.held = 0; }
+    if (S12.held > 0) { S12.held -= dt; if (girl.atk > .18 && !S12.mash) { S12.held -= .32; S12.mash = 1; } if (!(girl.atk > .18)) S12.mash = 0; if (S12.held <= 0) unstickGirl12(); if (!S12.holder || S12.holder.hp <= 0) S12.held = 0; }
     zapUpdate12(dt);
     for (const k in S12.drain) S12.drain[k] = Math.max(0, S12.drain[k] - dt);
     if (mode !== 'play') return;
@@ -6684,6 +6690,10 @@ defineStage(12, {
 });
 function tear12(tx, ty) { MAP[ty][tx] = '.'; dirty = true; tone(300, 200, .1, 'triangle', .03); for (let k = 0; k < 8; k++) parts.push({ x: TC(tx) + (Math.random() - .5) * 24, y: ty * TS + Math.random() * 20, vx: (Math.random() - .5) * 60, vy: 20 + Math.random() * 30, life: .7, col: ['#e8e0d0', '#c8d8f0', '#f0d0c8'][k % 3], g: 30 }); }
 function openValve12(i) { S12.drain[i] = 14; SFX.gate(); tone(300, 150, .6, 'sine', .05); const [vx, vy] = VALVES12[i]; for (let k = 0; k < 14; k++) parts.push({ x: TC(vx), y: TC(vy), vx: (Math.random() - .5) * 80, vy: (Math.random() - .5) * 50, life: .6, col: 'rgba(160,210,255,.7)', g: 0 }); }
+
+// 壁に埋まっていたら、いちばん近い床へ出す（カニに掴まれた後など）
+function unstickGirl12() { const tx = girl.x / TS | 0, ty = (girl.y - 4) / TS | 0; if (!solidAt(tx, ty) && !solidAt((girl.x - 6) / TS | 0, girl.y / TS | 0) && !solidAt((girl.x + 6) / TS | 0, girl.y / TS | 0)) return;
+  for (let r = 1; r < 6; r++) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) if (!solidAt(tx + a, ty + b)) { girl.x = TC(tx + a); girl.y = TC(ty + b) + 6; return; } }
 </script>
 <script>
 // 夜明けの城 — ステージ13「書庫」
@@ -6738,7 +6748,7 @@ function placeShelf13(sh, k) {
   for (const n of enemies) if (n.hp > 0) pushOut(n);
   // フクロウがその棚にとまっていたら、落ちて目を回す
   const o = enemies.find(e => e.kind === 'owl' && e.hp > 0 && e.perch && e.perch.id === sh.id); if (o) { o.st = 'fall'; o.t = 0; o.perch = null; SFX.slam(); }
-  noise(.5, .05, 300); shake = Math.max(shake, 3);
+  /* 棚がすべる音：木のきしみと、揺れた本のかさかさ（重い低音にしない） */ tone(340, 290, .32, 'triangle', .018); tone(520, 470, .25, 'sawtooth', .006, .04); noise(.28, .018, 2200); noise(.12, .012, 3500, .22); shake = Math.max(shake, 1.5);
 }
 const shelfPhase13 = sh => { const t = (time + sh.ph) % (sh.T * 2); return t < sh.T ? 0 : 1; };
 const shelfWarn13 = sh => { const t = (time + sh.ph) % sh.T; return t > sh.T - 1; };
@@ -8832,7 +8842,8 @@ const onTile2 = (e, x, y) => (e.x / TS | 0) === x && ((e.y - 4) / TS | 0) === y;
 // =============== 11面「厨房」後半：配膳路 ===============
 // 線路を配膳車が行き来する（轢かれると痛い。雑魚も轢かれる）。線路の端のブレーキを叩くと、その線路の車が6秒止まる
 // 北の食器棚から、皿が回りながら飛んでくる
-const CARTS11 = [{ y: 8, x0: 65, x1: 89, sp: 170, ph: 0 }, { y: 12, x0: 65, x1: 89, sp: -210, ph: 9 }, { y: 16, x0: 65, x1: 89, sp: 190, ph: 18 }];
+// 配膳路：南北に走る3本のレール。配膳車が行き来する。西から東へ行くには、踏切のように横切る。レールの脇のブレーキを叩くか E で、その車が6秒止まる
+const CARTS11 = [{ x: 68, y0: 5, y1: 20, sp: 170, ph: 0 }, { x: 75, y0: 5, y1: 20, sp: -215, ph: 6 }, { x: 82, y0: 5, y1: 20, sp: 190, ph: 11 }];
 const CUPS11 = [70, 78, 86];
 wing2(11, {
   dx: 98, size: [124, 44], close: [[23, 9, '#'], [23, 10, '#'], [23, 11, '#'], [23, 12, '#']],
@@ -8840,30 +8851,33 @@ wing2(11, {
   carve(m) {
     fillM(m, 62, 11, 63, 13, '.'); fillM(m, 62, 11, 62, 13, 'Z');
     room(m, 64, 4, 90, 20); for (const x of CUPS11) m[4][x] = 'n'; for (const x of [67, 82]) m[4][x] = 'T';
-    for (const C of CARTS11) for (let x = C.x0; x <= C.x1; x++) m[C.y][x] = '=';
+    for (const C of CARTS11) for (let y = C.y0; y <= C.y1; y++) m[y][C.x] = '=';
     for (const [x, y] of [[66, 6], [72, 10], [84, 14], [76, 18], [88, 6]]) m[y][x] = 'k'; m[19][89] = 'c'; m[5][65] = 'o';
     fillM(m, 91, 11, 91, 13, '.'); room(m, 92, 8, 97, 15); m[9][93] = 'W'; fillM(m, 98, 11, 99, 13, '.');
   },
   bench: [93, 9, 94.5, 10.6], loot: { '89,19': 'card' },
   spawn(E) { E(makeCook, [[70, 6], [80, 10], [74, 14], [86, 18]]); E(makePotlid, [[68, 18], [84, 6]]); },
   solid: c => c === '=' ? false : c === 'n' ? true : undefined, sight: c => c === '=' ? false : undefined,
-  tile(gg, x, y, c) { if (c !== '=') return false; const X = x * TS, Y = y * TS; gg.fillStyle = (x + y) % 2 ? '#3a2a24' : '#40302a'; gg.fillRect(X, Y, TS, TS); gg.fillStyle = '#5a3a22'; for (let k = 0; k < 4; k++) gg.fillRect(X + k * 8 + 1, Y + 6, 4, 20); gg.fillStyle = '#8a8a96'; gg.fillRect(X, Y + 9, TS, 3); gg.fillRect(X, Y + 21, TS, 3); gg.fillStyle = '#c8ccd8'; gg.fillRect(X, Y + 9, TS, 1); gg.fillRect(X, Y + 21, TS, 1); return true; },
-  onStart() { W2.c11 = CARTS11.map(C => ({ ...C, x: TC(C.x0) + ((C.ph * 40) % ((C.x1 - C.x0) * TS)), v: C.sp, stop: 0 })); W2.cup11 = CUPS11.map((x, i) => ({ x, t: i * .7 })); },
+  tile(gg, x, y, c) { if (c !== '=') return false; const X = x * TS, Y = y * TS; gg.fillStyle = (x + y) % 2 ? '#2e2a2a' : '#34302e'; gg.fillRect(X, Y, TS, TS);
+    /* 枕木（横）と、2本のレール（縦）。黄色と黒の縞は「横切るな」の印 */ gg.fillStyle = '#4a3220'; for (let k = 0; k < 4; k++) { gg.fillRect(X + 3, Y + k * 8 + 2, TS - 6, 4); gg.fillStyle = '#5e4028'; gg.fillRect(X + 3, Y + k * 8 + 2, TS - 6, 1); gg.fillStyle = '#4a3220'; }
+    for (const rx of [X + 8, X + 21]) { gg.fillStyle = '#6a6a74'; gg.fillRect(rx, Y, 3, TS); gg.fillStyle = '#d0d4de'; gg.fillRect(rx, Y, 1, TS); }
+    for (const ex of [X, X + TS - 2]) for (let k = 0; k < 4; k++) { gg.fillStyle = k % 2 ? '#1a1a1a' : '#c8a020'; gg.fillRect(ex, Y + k * 8, 2, 8); } return true; },
+  onStart() { W2.c11 = CARTS11.map(C => ({ ...C, p: TC(C.y0) + ((C.ph * 40) % ((C.y1 - C.y0) * TS)), v: C.sp, stop: 0 })); W2.cup11 = CUPS11.map((x, i) => ({ x, t: i * .7 })); },
   update(dt) {
     if (!W2.c11) return;
-    for (const c of W2.c11) { c.stop = Math.max(0, c.stop - dt); if (!c.stop) { c.x += c.v * dt; if (c.x < TC(c.x0)) { c.x = TC(c.x0); c.v = Math.abs(c.v); } if (c.x > TC(c.x1)) { c.x = TC(c.x1); c.v = -Math.abs(c.v); } }
-      const Y = TC(c.y) + 8; if (mode === 'play' && !c.stop && Math.abs(girl.x - c.x) < 22 && Math.abs(girl.y - Y) < 14) hurtGirl(2, c.x, Y);
-      if (!c.stop) for (const e of enemies) if (e.hp > 0 && !isBig(e) && Math.abs(e.x - c.x) < 22 && Math.abs(e.y - Y) < 14 && !(e.envHit > time)) { e.envHit = time + .5; _damage(e, e.maxHp * .7, c.x, Y, 'heavy'); }
-      // 線路の西の端のブレーキ
-      if (!c.stop && mode === 'play' && hitBy2(TC(c.x0) - 16, TC(c.y), 30)) { c.stop = 6; SFX.clank(); tone(300, 120, .4, 'square', .04); } }
+    for (const c of W2.c11) { c.stop = Math.max(0, c.stop - dt); if (!c.stop) { c.p += c.v * dt; if (c.p < TC(c.y0)) { c.p = TC(c.y0); c.v = Math.abs(c.v); } if (c.p > TC(c.y1)) { c.p = TC(c.y1); c.v = -Math.abs(c.v); } }
+      const X = TC(c.x); if (mode === 'play' && !c.stop && Math.abs(girl.x - X) < 20 && Math.abs(girl.y - 8 - c.p) < 30) { hurtGirl(2, X, c.p); girl.kx = (girl.x < X ? -1 : 1) * 300; }
+      if (!c.stop) for (const e of enemies) if (e.hp > 0 && !isBig(e) && Math.abs(e.x - X) < 20 && Math.abs(e.y - 8 - c.p) < 30 && !(e.envHit > time)) { e.envHit = time + .5; _damage(e, e.maxHp * .7, X, c.p, 'heavy'); }
+      // 踏切のブレーキ：レールの西脇、通り道（11〜13段）のすぐ北。叩くと6秒止まる
+      if (!c.stop && mode === 'play' && hitBy2(TC(c.x - 1), TC(10) - 4, 30)) brake11(c);
+      c.near = Math.abs(girl.x - X) < 90 && Math.abs(girl.y - c.p) < 160 && !c.stop; }
     if (mode !== 'play') return;
     for (const cp of W2.cup11) { cp.t -= dt; const X = TC(cp.x), Y = TC(5); if (cp.t <= 0 && Math.hypot(girl.x - X, girl.y - Y) < 330 && girl.x > 63 * TS && girl.x < 91 * TS) { cp.t = 2.4; const a = Math.atan2(girl.y - 16 - Y, girl.x - X); for (const o of [-.2, 0, .2]) fshot(X, Y, Math.cos(a + o) * 150, Math.sin(a + o) * 150, { col: '#efe6d2', r: 5 }); tone(1400, 900, .12, 'triangle', .03); } }
   },
+  interact(L) { if (W2.c11) for (const c of W2.c11) if (!c.stop && Math.hypot(girl.x - TC(c.x - 1), girl.y - TC(10)) < 46) L.push({ p: [TC(c.x - 1), TC(10) + 14], act: () => brake11(c) }); },
   objs(objs) {
     if (!W2.c11) return;
-    for (const c of W2.c11) { const X = c.x, Y = TC(c.y) + 8; objs.push({ y: Y + 4, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X - 20, Y - 2, 40, 6); g.fillStyle = '#6a4a2a'; g.fillRect(X - 20, Y - 22, 40, 18); g.fillStyle = '#8a6a3a'; g.fillRect(X - 20, Y - 22, 40, 3); g.fillStyle = '#c8ccd8'; g.fillRect(X - 16, Y - 30, 14, 8); g.fillRect(X + 2, Y - 28, 12, 6); g.fillStyle = '#e8e0d0'; g.beginPath(); g.ellipse(X - 9, Y - 31, 8, 3, 0, 0, 7); g.fill();
-      for (const s2 of [-1, 1]) { g.fillStyle = '#2a2a34'; g.beginPath(); g.arc(X + s2 * 13, Y - 3, 4, 0, 7); g.fill(); } if (c.stop) { g.fillStyle = '#c83a2a'; g.fillRect(X - 3, Y - 40, 6, 6); } } });
-      objs.push({ y: TC(c.y) + 10, d: () => { const X = TC(c.x0) - 16, Y = TC(c.y); g.fillStyle = '#3a3a46'; g.fillRect(X - 6, Y - 2, 12, 14); g.save(); g.translate(X, Y); g.rotate(c.stop ? .7 : -.5); g.fillStyle = '#8a8a96'; g.fillRect(-2, -16, 4, 16); g.fillStyle = '#c83a2a'; g.beginPath(); g.arc(0, -17, 4, 0, 7); g.fill(); g.restore(); } }); }
+    for (const c of W2.c11) drawCart11(objs, c);
     for (const cp of W2.cup11) objs.push({ y: TC(5), d: () => { const X = cp.x * TS, Y = 4 * TS; g.fillStyle = '#5a3a22'; g.fillRect(X, Y - 16, TS, TS + 12); g.fillStyle = '#7a5a34'; g.fillRect(X + 2, Y - 14, TS - 4, 3); for (let k = 0; k < 3; k++) { g.fillStyle = '#e8e0d0'; g.beginPath(); g.ellipse(X + 16, Y - 6 + k * 7, 10, 3, 0, 0, 7); g.fill(); } } });
   },
 });
@@ -8871,6 +8885,7 @@ wing2(11, {
 // =============== 12面「洗濯場」後半：乾燥室 ===============
 // 床の送風口が順番に熱い風を吹き上げ、乗っている者を矢印の向きへ強く押し流す。押された先の熱いアイロン台（焼けた鉄板）は痛い
 // 風が吹くと、干したシーツが大きくめくれ上がる（見通しが変わる）
+const HOTS12 = [[14, 26, 15, 30], [33, 33, 35, 34], [5, 34, 6, 36], [22, 42, 24, 43], [15, 39, 16, 40]];
 const VENTS12 = [{ x0: 8, y0: 27, x1: 12, y1: 31, dx: 1, dy: 0, ph: 0 }, { x0: 18, y0: 33, x1: 22, y1: 37, dx: 0, dy: -1, ph: 1.4 }, { x0: 26, y0: 27, x1: 30, y1: 31, dx: -1, dy: 0, ph: 2.8 }, { x0: 8, y0: 38, x1: 12, y1: 42, dx: 0, dy: -1, ph: 4.2 }, { x0: 26, y0: 38, x1: 30, y1: 42, dx: -1, dy: 0, ph: .7 }];
 wing2(12, {
   dy: 30, size: [64, 77],
@@ -8878,7 +8893,7 @@ wing2(12, {
   carve(m) {
     room(m, 4, 24, 36, 44); for (const x of [8, 16, 24, 32]) m[24][x] = 'T'; fillM(m, 37, 33, 39, 36, '.');
     for (const V of VENTS12) fillM(m, V.x0, V.y0, V.x1, V.y1, 'v');
-    for (const [x0, y0, x1, y1] of [[14, 26, 15, 30], [33, 33, 35, 34], [5, 34, 6, 36], [22, 42, 24, 43], [15, 39, 16, 40]]) fillM(m, x0, y0, x1, y1, 'y');
+    for (const [x0, y0, x1, y1] of HOTS12) fillM(m, x0, y0, x1, y1, 'y');
     for (const x of [6, 18, 30]) for (let y = 32; y <= 33; y++) if (m[y][x] === '.') m[y][x] = 'l';
     m[25][35] = 'c'; m[43][5] = 'o';
     room(m, 15, 46, 25, 51); m[47][16] = 'W'; fillM(m, 19, 45, 21, 46, '.'); fillM(m, 19, 52, 21, 54, '.');
@@ -8888,7 +8903,7 @@ wing2(12, {
   solid: c => c === 'v' || c === 'y' || c === 'l' ? false : undefined, sight: c => c === 'v' || c === 'y' ? false : c === 'l' ? true : undefined,
   tile(gg, x, y, c) { const X = x * TS, Y = y * TS;
     if (c === 'v') { gg.fillStyle = '#2a3036'; gg.fillRect(X, Y, TS, TS); gg.fillStyle = '#1a1e22'; for (let k = 0; k < 4; k++) gg.fillRect(X + 2, Y + 3 + k * 7, TS - 4, 3); return true; }
-    if (c === 'y') { gg.fillStyle = '#4a3a30'; gg.fillRect(X, Y, TS, TS); gg.fillStyle = '#8a4a2a'; gg.fillRect(X + 2, Y + 2, TS - 4, TS - 4); gg.fillStyle = '#c86a3a'; gg.fillRect(X + 4, Y + 4, TS - 8, 3); return true; }
+    if (c === 'y') { gg.fillStyle = '#140c0a'; gg.fillRect(X, Y, TS, TS); return true; } /* 火床の上の鉄格子：絵は under で毎フレーム描く */
     if (c === 'l') { gg.fillStyle = (x + y) % 2 ? '#2e3a44' : '#34404a'; gg.fillRect(X, Y, TS, TS); return true; } return false; },
   update(dt) {
     W2.t12 = (W2.t12 || 0) + dt; const on = V => ((W2.t12 + V.ph) % 5) < 2.4;
@@ -8899,14 +8914,15 @@ wing2(12, {
     if (mode === 'play' && hot(girl)) hurtGirl(1, girl.x, girl.y + 10);
     for (const e of enemies) if (e.hp > 0 && !isBig(e) && hot(e) && !(e.envHit > time)) { e.envHit = time + .5; damage(e, e.maxHp * .25, e.x, e.y, 'fire'); }
   },
+  under() { for (const H of HOTS12) drawFirebox12(H); },
+  lights(L) { for (const [x0, y0, x1, y1] of HOTS12) L.push({ x: (x0 + x1 + 1) * TS / 2, y: (y0 + y1 + 1) * TS / 2, r: 46 + 6 * Math.sin(time * 3 + x0) }); },
   objs(objs) {
     const on = V => ((W2.t12 + V.ph) % 5) < 2.4, pre = V => ((W2.t12 + V.ph) % 5) > 4.2;
     for (const V of VENTS12) objs.push({ y: 1e5 - 3, d: () => { if (!on(V) && !pre(V)) return; const X0 = V.x0 * TS, Y0 = V.y0 * TS, w = (V.x1 - V.x0 + 1) * TS, h = (V.y1 - V.y0 + 1) * TS, a = on(V) ? .5 : .2;
       g.fillStyle = `rgba(255,190,140,${a * .25})`; g.fillRect(X0, Y0, w, h); g.strokeStyle = `rgba(255,230,210,${a})`; g.lineWidth = 2;
       for (let k = 0; k < 6; k++) { const px = X0 + ((k * 37 + time * 140 * V.dx) % w + w) % w, py = Y0 + ((k * 53 + time * 140 * V.dy) % h + h) % h; g.beginPath(); g.moveTo(px, py); g.lineTo(px + V.dx * 14 + (V.dx ? 0 : 3), py + V.dy * 14 + (V.dy ? 0 : 3)); g.stroke(); } } });
     // 干したシーツ（風でめくれる）
-    for (const x of [6, 18, 30]) objs.push({ y: 33 * TS + 30, d: () => { const flap = VENTS12.some(V => on(V) && Math.abs((V.x0 + V.x1) / 2 - x) < 8) ? Math.sin(time * 18) * 10 : Math.sin(time * 2 + x) * 2; g.strokeStyle = '#8a8a96'; g.lineWidth = 1; g.beginPath(); g.moveTo(x * TS - 40, 32 * TS - 8); g.lineTo(x * TS + 72, 32 * TS - 8); g.stroke();
-      g.fillStyle = 'rgba(232,236,244,.92)'; g.beginPath(); g.moveTo(x * TS - 36, 32 * TS - 8); g.lineTo(x * TS + 68, 32 * TS - 8); g.lineTo(x * TS + 68 + flap, 34 * TS + 4); g.lineTo(x * TS - 36 + flap, 34 * TS + 4); g.closePath(); g.fill(); g.fillStyle = 'rgba(160,190,220,.4)'; g.fillRect(x * TS - 30, 32 * TS - 4, 6, 50); } });
+    for (const x of [6, 18, 30]) objs.push({ y: 33 * TS + 30, d: () => drawSheet12(x, VENTS12.some(V => on(V) && Math.abs((V.x0 + V.x1) / 2 - x) < 8)) });
   },
 });
 
@@ -9017,7 +9033,7 @@ wing2(14, {
     if (!W2.plow14) return; const P = W2.plow14, Y = TC([5, 8, 11, 14, 17, 20][P.row]) + 6;
     objs.push({ y: Y + 4, d: () => { const X = P.x, d = Math.sign(P.v); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X - 24, Y - 2, 48, 6); g.fillStyle = '#7a3a2a'; g.fillRect(X - 20, Y - 26, 34, 20); g.fillStyle = '#a84a2a'; g.fillRect(X - 20, Y - 26, 34, 4); g.fillStyle = '#2a2a34'; g.beginPath(); g.arc(X - 12, Y - 6, 8, 0, 7); g.arc(X + 8, Y - 4, 5, 0, 7); g.fill();
       g.save(); g.translate(X + d * 22, Y - 10); for (let k = 0; k < 4; k++) { g.rotate(time * 10 * d); g.fillStyle = '#c8ccd8'; g.fillRect(-1, -12, 3, 12); } g.restore(); g.fillStyle = '#5a5a66'; g.fillRect(X - 4, Y - 40, 4, 14); if (Math.random() < .3) parts.push({ x: X - d * 20, y: Y - 2, vx: -d * 30, vy: -30, life: .5, col: '#5a3a26', g: 120 }); } });
-    for (const y of [6, 12, 18]) objs.push({ y: TC(y) + 12, d: () => { const X = 28 * TS + 16, Y = TC(y); g.fillStyle = '#4a4a56'; g.fillRect(X - 10, Y - 14, 20, 26); g.save(); g.translate(X, Y - 2); g.rotate(W2.fan14[y] > 0 ? time * 30 : time * 2); for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.fillStyle = '#c8ccd8'; g.fillRect(-2, -10, 4, 10); } g.restore(); } });
+    for (const y of [6, 12, 18]) objs.push({ y: TC(y) + 14, d: () => drawFan14(28 * TS + 16, TC(y), W2.fan14[y] > 0) });
     for (const f of W2.fog14) if (f.a > .05) objs.push({ y: 1e5 - 4, d: () => { for (let k = 0; k < 5; k++) { const a = time * .5 + f.ph + k * 1.3, x = f.x + (f.ox || 0) + Math.cos(a) * 24, y = f.y - 10 + Math.sin(a * 1.3) * 14; g.fillStyle = `rgba(230,220,120,${.18 * f.a})`; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); } } });
   },
 });
@@ -9025,40 +9041,38 @@ wing2(14, {
 // =============== 15面「宝物庫」後半：大金庫の扉 ===============
 // 部屋を南北に仕切る壁の真ん中に、巨大な丸い金庫の扉（回る二重の輪）。輪の切れ目が両側にそろったときだけ、中を通り抜けられる
 // 輪の中には宝箱。壁の金貨砲がときどき金貨を撃つ。輪に挟まれると外へはじき出される
-const VAULT15 = { cx: 44, cy: 38, r0: 3, r1: 5 };
-const ringA15 = () => (W2.t15 || 0) * .45;
-function ringSolid15(x, y) { const dx = x - VAULT15.cx, dy = y - VAULT15.cy, r = Math.hypot(dx, dy); if (r < VAULT15.r0 - .5 || r > VAULT15.r1 + .5) return false;
-  const a = Math.atan2(dy, dx), outer = r > (VAULT15.r0 + VAULT15.r1) / 2, rot = outer ? ringA15() : -ringA15() * 1.3; for (const g0 of [0, Math.PI]) { let d = a - (g0 + rot); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < .42) return false; } return true; }
+// 金庫の回転扉：作業台の部屋へ出る扉そのものが、回る二重の鋼の輪になっている。切れ目が東西にそろったときだけ抜けられる
+const VAULT15 = { cx: 58, cy: 38, r0: 2, r1: 4 };
+const ringA15 = () => (W2.t15 || 0) * .32;
+function ringSolid15(x, y) { const dx = x - VAULT15.cx, dy = y - VAULT15.cy, r = Math.hypot(dx, dy); if (r < 1.5 || r > 4.5 || (r >= 2.5 && r < 3.5)) return false; /* 中の穴と、輪と輪のあいだの通路は床 */
+  const a = Math.atan2(dy, dx), outer = r >= 3.5, rot = outer ? ringA15() : -ringA15() * 1.4; for (const g0 of [0, Math.PI]) { let d = a - (g0 + rot); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < (outer ? .42 : .55)) return false; } return true; }
 wing2(15, {
   dx: 42, size: [106, 46],
   carve(m) {
     room(m, 26, 31, 61, 44); for (const x of [30, 38, 50, 58]) m[31][x] = 'T'; fillM(m, 53, 27, 55, 27, 'Z'); fillM(m, 53, 28, 55, 31, '.');
     // 仕切りの壁（真ん中の金庫の扉の所だけ空ける）と、金庫の輪
-    for (let y = 32; y <= 44; y++) for (let x = 42; x <= 46; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r > VAULT15.r1 + .5) m[y][x] = '#'; }
-    for (let y = 32; y <= 44; y++) for (let x = 38; x <= 50; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r >= VAULT15.r0 - .5 && r <= VAULT15.r1 + .5) m[y][x] = '@'; }
-    m[38][44] = 'c'; for (const [x, y] of [[29, 34], [58, 42], [33, 43]]) m[y][x] = '$';
     fillM(m, 62, 37, 62, 39, '.'); room(m, 63, 34, 66, 40); m[35][64] = 'W'; fillM(m, 67, 37, 67, 39, '.');
+    // 東の厚い壁（56〜61列）。通れるのは輪の所だけ
+    for (let y = 32; y <= 44; y++) for (let x = 56; x <= 61; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r > VAULT15.r1 + .5) m[y][x] = '#'; }
+    for (let y = 32; y <= 44; y++) for (let x = 52; x <= 62; x++) { const r = Math.hypot(x - VAULT15.cx, y - VAULT15.cy); if (r >= VAULT15.r0 - .5 && r <= VAULT15.r1 + .5) m[y][x] = '@'; else if (r < VAULT15.r0 - .5) m[y][x] = '.'; }
+    m[VAULT15.cy][VAULT15.cx] = 'c'; m[38][44] = 'k'; for (const [x, y] of [[29, 34], [40, 42], [33, 43]]) m[y][x] = '$';
   },
-  bench: [64, 35, 65.5, 36.6], loot: { '44,38': 'goldgear' },
-  spawn(E) { E(makeMimic, [[30, 40], [56, 34]]); E(makeCoinroll, [[34, 36], [52, 41], [58, 37]]); E(makeSentry, [[28, 33], [60, 43]]); },
+  bench: [64, 35, 65.5, 36.6], loot: { '58,38': 'goldgear' },
+  spawn(E) { E(makeMimic, [[30, 40], [48, 34]]); E(makeCoinroll, [[34, 36], [46, 41], [50, 38]]); E(makeSentry, [[28, 33], [50, 43]]); },
   solid: (c, x, y) => c === '@' ? ringSolid15(x, y) : undefined, sight: c => c === '@' ? false : undefined,
   tile(gg, x, y, c) { if (c !== '@') return false; const X = x * TS, Y = y * TS; gg.fillStyle = (x + y) % 2 ? '#2a2026' : '#30242a'; gg.fillRect(X, Y, TS, TS); return true; },
   update(dt) {
     W2.t15 = (W2.t15 || 0) + dt;
     // 輪に挟まれたら外へはじき出す
-    const kick = e => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; if (MAP[ty] && MAP[ty][tx] === '@' && ringSolid15(tx, ty)) { const dx = e.x - TC(VAULT15.cx), dy = e.y - TC(VAULT15.cy), d = Math.hypot(dx, dy) || 1, out = d > (VAULT15.r0 + VAULT15.r1) / 2 * TS; e.x += dx / d * (out ? 40 : -40); e.y += dy / d * (out ? 40 : -40); return true; } };
+    const kick = e => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0; if (MAP[ty] && MAP[ty][tx] === '@' && ringSolid15(tx, ty)) { const dx = e.x - TC(VAULT15.cx), dy = e.y - TC(VAULT15.cy), d = Math.hypot(dx, dy) || 1, out = d > 3 * TS; e.x += dx / d * (out ? 40 : -40); e.y += dy / d * (out ? 40 : -40); return true; } };
     if (mode === 'play' && kick(girl)) hurtGirl(1, TC(VAULT15.cx), TC(VAULT15.cy)); for (const e of enemies) if (e.hp > 0 && !isBig(e)) kick(e);
     // 壁の金貨砲
-    W2.can15 = (W2.can15 || 0) - dt; if (W2.can15 <= 0 && mode === 'play' && girl.x > 26 * TS && girl.x < 62 * TS && girl.y > 31 * TS) { W2.can15 = 2.6; for (const [x, y] of [[26, 33], [61, 43]]) { const X = TC(x), Y = TC(y), a = Math.atan2(girl.y - 16 - Y, girl.x - X); for (const o of [-.15, .15]) fshot(X, Y, Math.cos(a + o) * 150, Math.sin(a + o) * 150, { col: '#ffd27a', r: 4 }); } tone(1200, 800, .1, 'triangle', .03); }
+    W2.can15 = (W2.can15 || 0) - dt; if (W2.can15 <= 0 && mode === 'play' && girl.x > 26 * TS && girl.x < 62 * TS && girl.y > 31 * TS) { W2.can15 = 2.6; for (const [x, y] of [[26, 33], [54, 43]]) { const X = TC(x), Y = TC(y), a = Math.atan2(girl.y - 16 - Y, girl.x - X); for (const o of [-.15, .15]) fshot(X, Y, Math.cos(a + o) * 150, Math.sin(a + o) * 150, { col: '#ffd27a', r: 4 }); } tone(1200, 800, .1, 'triangle', .03); }
   },
   objs(objs) {
     // 回る金庫の輪：鋲を打った厚い鋼の輪。切れ目は暗い
-    objs.push({ y: TC(VAULT15.cy) - 60, d: () => { const X = TC(VAULT15.cx), Y = TC(VAULT15.cy); for (const [r, rot, col] of [[(VAULT15.r1 - .5) * TS, ringA15(), '#8a8a9a'], [(VAULT15.r0 + .5) * TS, -ringA15() * 1.3, '#c8a050']]) {
-      g.lineWidth = 26; g.strokeStyle = '#2a2a34'; g.beginPath(); for (const g0 of [0, Math.PI]) { g.moveTo(X + Math.cos(g0 + rot + .42) * r, Y + Math.sin(g0 + rot + .42) * r); g.arc(X, Y, r, g0 + rot + .42, g0 + rot + Math.PI - .42); } g.stroke();
-      g.lineWidth = 20; g.strokeStyle = col; g.beginPath(); for (const g0 of [0, Math.PI]) { g.moveTo(X + Math.cos(g0 + rot + .45) * r, Y + Math.sin(g0 + rot + .45) * r); g.arc(X, Y, r, g0 + rot + .45, g0 + rot + Math.PI - .45); } g.stroke();
-      g.fillStyle = '#1a1a20'; for (let k = 0; k < 16; k++) { const a = rot + k / 16 * 6.28; let d = Math.atan2(Math.sin(a - rot), Math.cos(a - rot)); if (Math.abs(d) < .5 || Math.abs(Math.abs(d) - Math.PI) < .5) continue; g.beginPath(); g.arc(X + Math.cos(a) * r, Y + Math.sin(a) * r, 2.5, 0, 7); g.fill(); } }
-      g.fillStyle = '#4a4a58'; g.beginPath(); g.arc(X, Y, 14, 0, 7); g.fill(); g.save(); g.translate(X, Y); g.rotate(ringA15() * 2); g.fillStyle = '#c8a050'; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.fillRect(-2, -13, 4, 9); } g.restore(); } });
-    for (const [x, y] of [[26, 33], [61, 43]]) objs.push({ y: TC(y) + 10, d: () => { const X = TC(x), Y = TC(y); g.fillStyle = '#8a6a2a'; g.fillRect(X - 10, Y - 12, 20, 22); g.fillStyle = '#c8a050'; g.beginPath(); g.arc(X, Y - 2, 7, 0, 7); g.fill(); g.fillStyle = '#1a1018'; g.beginPath(); g.arc(X, Y - 2, 3.5, 0, 7); g.fill(); } });
+    objs.push({ y: -1e5 + 1, d: () => drawVault15() });
+    for (const [x, y] of [[26, 33], [54, 43]]) objs.push({ y: TC(y) + 10, d: () => { const X = TC(x), Y = TC(y); g.fillStyle = '#8a6a2a'; g.fillRect(X - 10, Y - 12, 20, 22); g.fillStyle = '#c8a050'; g.beginPath(); g.arc(X, Y - 2, 7, 0, 7); g.fill(); g.fillStyle = '#1a1018'; g.beginPath(); g.arc(X, Y - 2, 3.5, 0, 7); g.fill(); } });
   },
 });
 
@@ -9140,7 +9154,7 @@ wing2(17, {
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (MAP[y][x] === '5') objs.push({ y: (y + 1) * TS, d: () => { const X = TC(x), Y = (y + 1) * TS - 2; g.fillStyle = '#5a4a3a'; g.fillRect(X - 1, Y - 12, 2, 12); g.fillRect(X - 6, Y - 2, 12, 2); g.fillStyle = '#c8b8a0'; g.beginPath(); g.moveTo(X - 8, Y - 12); g.lineTo(X + 8, Y - 12); g.lineTo(X + 6, Y - 32); g.lineTo(X - 6, Y - 32); g.closePath(); g.fill(); g.beginPath(); g.ellipse(X, Y - 38, 6, 7, 0, 0, 7); g.fill(); g.fillStyle = ['#8a2a4a', '#2a4a8a', '#6a5a2a'][(x + y) % 3]; g.fillRect(X - 8, Y - 30, 16, 10); } });
     if (!W2.c17) return;
     for (const R of W2.c17) { objs.push({ y: TC(R.y) - 20, d: () => { g.strokeStyle = '#8a8a96'; g.lineWidth = 2; g.beginPath(); g.moveTo(26 * TS, TC(R.y) - 22); g.lineTo(62 * TS, TC(R.y) - 22); g.stroke(); } });
-      for (const it of R.items) objs.push({ y: TC(R.y) + 10, d: () => { const X = it.x, Y = TC(R.y) - 22; g.strokeStyle = '#c8ccd8'; g.lineWidth = 1; g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 6); g.stroke(); g.fillStyle = ['#a83a5a', '#3a5aa8', '#a88a3a', '#5a3a8a'][(it.x / TS | 0) % 4]; g.beginPath(); g.moveTo(X - 12, Y + 6); g.lineTo(X + 12, Y + 6); g.lineTo(X + 16 + Math.sin(time * 3) * 2, Y + 34); g.lineTo(X - 16 + Math.sin(time * 3) * 2, Y + 34); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X - 8, Y + 8, 4, 24); } }); }
+      for (const it of R.items) objs.push({ y: TC(R.y) + 10, d: () => drawCostume17(it.x, TC(R.y) - 22, (it.k ?? (it.k = (Math.random() * 4) | 0)), R.sp) }); }
   },
 });
 
@@ -9210,9 +9224,7 @@ wing2(19, {
   interact(L) { if (W2.gen19) GENS19.forEach(([x, y], i) => { if (!(W2.gen19[i] > 0) && Math.hypot(girl.x - TC(x), girl.y - TC(y) - 26) < 50) L.push({ p: [TC(x), TC(y) + 22], act: () => startGen19(i) }); }); },
   objs(objs) {
     if (!W2.gen19) return;
-    GENS19.forEach(([x, y], i) => { const on = W2.gen19[i] > 0; objs.push({ y: (y + 1) * TS, d: () => { const X = TC(x), Y = TC(y); g.fillStyle = '#3a3a46'; g.fillRect(X - 14, Y - 14, 28, 26); g.fillStyle = '#5a5a66'; g.fillRect(X - 14, Y - 14, 28, 4);
-      g.save(); g.translate(X, Y - 2); g.rotate(on ? time * 12 : 0); g.strokeStyle = '#c8a050'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 9, 0, 7); g.stroke(); for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -9); g.stroke(); } g.restore();
-      g.fillStyle = on ? '#fff06a' : '#4a4a3a'; g.beginPath(); g.arc(X, Y - 20, 4, 0, 7); g.fill(); if (on) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(X - 12, Y + 14, 24, 4); g.fillStyle = '#fff06a'; g.fillRect(X - 12, Y + 14, 24 * W2.gen19[i] / 22, 4); if (Math.random() < .3) sparks(X, Y - 20, '#fff06a', 1); } } }); });
+    GENS19.forEach(([x, y], i) => objs.push({ y: (y + 1) * TS, d: () => drawGen19(TC(x), TC(y), W2.gen19[i]) }));
     if (!W2.open19) for (const [x, y] of DOOR19) objs.push({ y: (y + 1) * TS, d: () => { const X = x * TS, Y = y * TS; g.fillStyle = '#3a3a46'; g.fillRect(X, Y - 20, TS, TS + 20); g.fillStyle = '#5a5a66'; for (let k = 0; k < 4; k++) g.fillRect(X + 2, Y - 18 + k * 12, TS - 4, 3); const n = W2.gen19.filter(v => v > 0).length; for (let k = 0; k < 3; k++) { g.fillStyle = k < n ? '#fff06a' : '#2a2a20'; g.fillRect(X + 6 + k * 7, Y - 14, 5, 5); } } });
   },
   lights(L) { if (W2.gen19) GENS19.forEach(([x, y], i) => { if (W2.gen19[i] > 0) L.push({ x: TC(x), y: TC(y), r: 70 }); }); },
@@ -9259,6 +9271,149 @@ function drawBridge18(objs) {
   // 門柱：石の柱と滑車（ふつうの高さで並べる）
   for (const [px, py] of posts) objs.push({ y: py + 6, d: () => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(px, py + 6, 10, 4, 0, 0, 7); g.fill(); g.fillStyle = '#5a5a64'; g.fillRect(px - 8, py - 36, 16, 42); g.fillStyle = '#6e6e7a'; g.fillRect(px - 8, py - 36, 16, 4); g.fillStyle = '#44444e'; for (let k = 0; k < 3; k++) g.fillRect(px - 8, py - 24 + k * 10, 16, 1);
     g.fillStyle = '#3a3a44'; g.beginPath(); g.arc(px, py - 36, 6, 0, 7); g.fill(); g.strokeStyle = '#8a8a96'; g.lineWidth = 1; g.beginPath(); g.arc(px, py - 36, 6, time * (W2.br18 > 0 !== (a > .99) ? 6 : 0), time * (W2.br18 > 0 !== (a > .99) ? 6 : 0) + 4); g.stroke(); } });
+}
+
+// ---- 12面 乾燥室の「火床」：床に埋めた鉄の格子。下で石炭が赤く燃え、熱で空気が揺らぐ。乗ると焼ける ----
+function drawFirebox12([x0, y0, x1, y1]) {
+  const X = x0 * TS, Y = y0 * TS, W = (x1 - x0 + 1) * TS, H = (y1 - y0 + 1) * TS;
+  if (X + W < cam.x - 40 || X > cam.x + VW + 40 || Y + H < cam.y - 40 || Y > cam.y + VH + 40) return;
+  // 火床の底：燃える石炭（明滅する）
+  g.fillStyle = '#1a0c08'; g.fillRect(X, Y, W, H);
+  for (let i = 0; i < W / 7; i++) for (let j = 0; j < H / 7; j++) { const h = (i * 73 + j * 151 + x0 * 7) % 97 / 97, f = .55 + .45 * Math.sin(time * (2 + h * 3) + h * 20);
+    const cx = X + 3 + i * 7 + (h * 4 | 0), cy = Y + 3 + j * 7 + ((h * 13 | 0) % 4); g.fillStyle = h < .25 ? `rgba(255,${200 + 50 * f | 0},120,${.75 * f})` : h < .6 ? `rgba(240,${90 + 60 * f | 0},30,${.85 * f + .1})` : `rgba(120,30,16,.9)`; g.beginPath(); g.ellipse(cx, cy, 3.6, 2.8, h * 3, 0, 7); g.fill(); }
+  // 熱で赤く照る格子の下側
+  const gr = g.createRadialGradient(X + W / 2, Y + H / 2, 4, X + W / 2, Y + H / 2, Math.max(W, H) * .7); gr.addColorStop(0, `rgba(255,120,40,${.25 + .08 * Math.sin(time * 4 + x0)})`); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(X, Y, W, H);
+  // 鉄の格子：縦の棒と横の受け桁。上の面に鈍い光、熱い縁はほんのり赤い
+  for (let bx = X + 3; bx < X + W - 2; bx += 6) { g.fillStyle = '#2a2220'; g.fillRect(bx, Y, 3, H); g.fillStyle = '#5a4a44'; g.fillRect(bx, Y, 1, H); g.fillStyle = 'rgba(255,90,40,.35)'; g.fillRect(bx + 2, Y, 1, H); }
+  for (let by = Y + TS - 3; by < Y + H - 2; by += TS) { g.fillStyle = '#2a2220'; g.fillRect(X, by, W, 4); g.fillStyle = '#5a4a44'; g.fillRect(X, by, W, 1); }
+  // 枠：厚い鋳鉄の縁と鋲
+  g.fillStyle = '#3a3230'; g.fillRect(X - 3, Y - 3, W + 6, 4); g.fillRect(X - 3, Y + H - 1, W + 6, 4); g.fillRect(X - 3, Y, 4, H); g.fillRect(X + W - 1, Y, 4, H);
+  g.fillStyle = '#6a5e58'; g.fillRect(X - 3, Y - 3, W + 6, 1); for (const [px, py] of [[X - 1, Y - 1], [X + W, Y - 1], [X - 1, Y + H + 1], [X + W, Y + H + 1]]) { g.fillStyle = '#8a7e76'; g.fillRect(px - 1, py - 1, 2, 2); }
+  // 陽炎と火の粉
+  g.strokeStyle = 'rgba(255,200,160,.12)'; g.lineWidth = 1.5; for (let k = 0; k < W / 16; k++) { const hx = X + 8 + k * 16, ph = time * 2 + k * 1.7, top = Y - 10 - (ph * 10 % 14); g.beginPath(); g.moveTo(hx, Y + 6); g.quadraticCurveTo(hx + 4 * Math.sin(ph), (Y + top) / 2, hx - 2 * Math.sin(ph * 1.3), top); g.stroke(); }
+  if (Math.random() < W * H / 40000) parts.push({ x: X + Math.random() * W, y: Y + Math.random() * H, vx: (Math.random() - .5) * 12, vy: -40 - Math.random() * 30, life: .7, col: Math.random() < .5 ? '#ffb25a' : '#ff7a2a', g: -10 });
+}
+
+function brake11(c) { c.stop = 6; SFX.clank(); tone(300, 120, .4, 'square', .04); for (let k = 0; k < 10; k++) sparks(TC(c.x), c.p + 10, '#ffd36a', 1); }
+// 配膳車：上から見た台車。天板に料理の覆い（クロッシュ）と皿の山、四隅に車輪、押し手。走っている間は湯気、止まると赤い札
+function drawCart11(objs, c) {
+  const X = TC(c.x), P = c.p, run = !c.stop, dir = Math.sign(c.v);
+  objs.push({ y: P + 26, d: () => {
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X - 15, P - 20, 30, 46);
+    for (const [wx, wy] of [[-14, -18], [12, -18], [-14, 18], [12, 18]]) { g.fillStyle = '#1e1e24'; g.fillRect(X + wx, P + wy, 3, 8); g.fillStyle = '#5a5a66'; g.fillRect(X + wx, P + wy + ((time * 30 * (run ? 1 : 0)) % 6 | 0), 3, 2); }
+    g.fillStyle = '#7a7e88'; g.fillRect(X - 13, P - 24, 26, 44); g.fillStyle = '#a8acb6'; g.fillRect(X - 13, P - 24, 26, 2); g.fillStyle = '#5a5e68'; g.fillRect(X - 13, P + 18, 26, 2);
+    g.fillStyle = '#c8ccd6'; g.fillRect(X - 11, P - 20, 22, 36);
+    // 押し手（進む向きの反対側）
+    const hy = dir > 0 ? P - 28 : P + 22; g.fillStyle = '#4a4a54'; g.fillRect(X - 10, hy, 20, 3); g.fillRect(X - 10, hy, 2, 6 * (dir > 0 ? 1 : -1) + (dir > 0 ? 0 : 3)); g.fillRect(X + 8, hy, 2, 6 * (dir > 0 ? 1 : -1) + (dir > 0 ? 0 : 3));
+    // 覆いと皿
+    g.fillStyle = '#e8eaf0'; g.beginPath(); g.ellipse(X - 3, P - 10, 7, 6, 0, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(X - 6, P - 14, 3, 2); g.fillStyle = '#8a8e98'; g.fillRect(X - 4, P - 17, 2, 2);
+    for (let k = 0; k < 3; k++) { g.fillStyle = k % 2 ? '#dcd4c4' : '#f0e8d8'; g.beginPath(); g.ellipse(X + 4, P + 6 - k * 2, 6, 4, 0, 0, 7); g.fill(); }
+    if (run && Math.random() < .2) parts.push({ x: X - 3 + (Math.random() - .5) * 6, y: P - 16, vx: 0, vy: -24, life: .6, col: 'rgba(230,230,240,.6)', g: -10 });
+    if (!run) { g.fillStyle = '#c83a2a'; g.fillRect(X - 7, P - 38, 14, 10); g.fillStyle = '#fff'; g.font = '8px sans-serif'; g.textAlign = 'center'; g.fillText(Math.ceil(c.stop), X, P - 30); g.textAlign = 'start'; }
+  } });
+  // 踏切：ブレーキのレバーと警告灯（車が近いと点滅）
+  objs.push({ y: TC(10) + 10, d: () => { const bx = TC(c.x - 1), by = TC(10) + 4;
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(bx, by + 6, 9, 3, 0, 0, 7); g.fill();
+    g.fillStyle = '#3a3a46'; g.fillRect(bx - 6, by - 4, 12, 10); g.fillStyle = '#5a5a66'; g.fillRect(bx - 6, by - 4, 12, 2);
+    g.save(); g.translate(bx, by - 2); g.rotate(c.stop ? .8 : -.6); g.fillStyle = '#9a9aa6'; g.fillRect(-2, -18, 4, 18); g.fillStyle = '#c83a2a'; g.beginPath(); g.arc(0, -19, 4.5, 0, 7); g.fill(); g.restore();
+    g.fillStyle = '#2a2a30'; g.fillRect(bx + 9, by - 30, 3, 34); const blink = c.near && (time * 6 | 0) % 2; g.fillStyle = blink ? '#ff4a2a' : c.stop ? '#3aa04a' : '#4a2020'; g.beginPath(); g.arc(bx + 10.5, by - 32, 4, 0, 7); g.fill(); if (blink) { g.fillStyle = 'rgba(255,80,40,.25)'; g.beginPath(); g.arc(bx + 10.5, by - 32, 9, 0, 7); g.fill(); } } });
+}
+
+// ---- 12面：物干し綱のシーツ。両端に木の柱、洗濯ばさみ、ひだと裾の揺れ。送風口の風を受けると大きくはためく ----
+function drawSheet12(x, gust) {
+  const L = x * TS - 40, R = x * TS + 72, top = 32 * TS - 10, H = 2 * TS + 10;
+  for (const px of [L, R]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(px, top + H + 4, 6, 2.5, 0, 0, 7); g.fill(); g.fillStyle = '#5a3e26'; g.fillRect(px - 2, top - 6, 4, H + 10); g.fillStyle = '#7a5634'; g.fillRect(px - 2, top - 6, 1, H + 10); g.fillRect(px - 6, top - 6, 12, 3); }
+  g.strokeStyle = '#b8b8c0'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, top - 4); g.quadraticCurveTo((L + R) / 2, top + 2, R, top - 4); g.stroke();
+  const sheets = [[L + 4, L + 50, '#eef0f4'], [L + 56, R - 4, x % 12 ? '#e4ecf6' : '#f2ead8']];
+  for (const [a, b, col] of sheets) { const w = b - a, amp = gust ? 10 : 2, sp = gust ? 16 : 2;
+    // 床の影
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(a + 4, top + H + 2, w, 5);
+    g.beginPath(); g.moveTo(a, top - 2); g.lineTo(b, top - 2);
+    for (let k = 0; k <= 8; k++) { const t = 1 - k / 8, xx = a + w * t, sw = Math.sin(time * sp + t * 6 + x) * amp * (gust ? 1 : .6); g.lineTo(xx + sw * .6, top + H - (gust ? Math.abs(sw) * 1.2 : 0) + Math.sin(t * 9 + time * sp) * 2); }
+    g.closePath(); g.fillStyle = col; g.globalAlpha = .94; g.fill(); g.globalAlpha = 1;
+    // ひだ：縦の陰と光
+    for (let k = 1; k < 5; k++) { const fx = a + w * k / 5 + Math.sin(time * sp + k) * (gust ? 3 : .5); g.fillStyle = 'rgba(120,130,150,.18)'; g.fillRect(fx, top, 3, H - 6); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(fx + 3, top, 1, H - 8); }
+    if (col !== '#eef0f4') { g.fillStyle = 'rgba(90,130,190,.35)'; g.fillRect(a, top + 6, w, 3); }
+    // 洗濯ばさみ
+    for (const cx of [a + 3, a + w / 2, b - 5]) { g.fillStyle = '#c89a5a'; g.fillRect(cx, top - 7, 3, 8); g.fillStyle = '#8a6a3a'; g.fillRect(cx + 1, top - 7, 1, 8); } }
+  if (gust && Math.random() < .3) parts.push({ x: L + Math.random() * (R - L), y: top + H, vx: (Math.random() - .5) * 40, vy: -20, life: .5, col: 'rgba(200,220,240,.5)', g: 0 });
+}
+// ---- 14面：床置きの大きな扇風機。丸い金網の中で3枚の羽が回る。叩くと強風で6秒回り、霧を吹き払う ----
+function drawFan14(X, Y, on) {
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(X, Y + 12, 14, 4, 0, 0, 7); g.fill();
+  g.fillStyle = '#3a3e46'; g.fillRect(X - 12, Y + 6, 24, 6); g.fillStyle = '#5a5e68'; g.fillRect(X - 12, Y + 6, 24, 2); g.fillStyle = '#4a4e58'; g.fillRect(X - 2, Y - 8, 4, 16);
+  const cx = X, cy = Y - 18, R = 15;
+  g.fillStyle = 'rgba(20,24,30,.55)'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.save(); g.translate(cx, cy); g.rotate(on ? time * 40 : time * 1.5);
+  for (let k = 0; k < 3; k++) { g.rotate(Math.PI * 2 / 3); g.fillStyle = on ? 'rgba(170,190,210,.55)' : '#9aa6b4'; g.beginPath(); g.ellipse(0, -7, 4.5, 8, .35, 0, 7); g.fill(); }
+  g.restore();
+  if (on) { g.fillStyle = 'rgba(200,215,230,.25)'; g.beginPath(); g.arc(cx, cy, 13, 0, 7); g.fill(); }
+  g.fillStyle = '#6a7280'; g.beginPath(); g.arc(cx, cy, 3.5, 0, 7); g.fill();
+  g.strokeStyle = '#9aa2ae'; g.lineWidth = 1.2; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke(); g.lineWidth = .6; g.strokeStyle = 'rgba(160,170,180,.7)';
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; g.beginPath(); g.moveTo(cx + Math.cos(a) * 4, cy + Math.sin(a) * 4); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke(); }
+  g.beginPath(); g.arc(cx, cy, R * .6, 0, 7); g.stroke();
+  if (on && Math.random() < .5) parts.push({ x: cx + 14, y: cy + (Math.random() - .5) * 20, vx: 220, vy: (Math.random() - .5) * 20, life: .4, col: 'rgba(220,235,245,.5)', g: 0 });
+}
+// ---- 17面：レールを流れていく舞台衣装。針金のハンガーに、外套・ドレス・マント・道化服 ----
+function drawCostume17(X, Y, k, sp) {
+  const sw = Math.sin(time * 4 + X * .05) * 2 - Math.sign(sp) * 2;
+  g.strokeStyle = '#d0d4de'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 3); g.moveTo(X - 9, Y + 8); g.lineTo(X, Y + 3); g.lineTo(X + 9, Y + 8); g.stroke();
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(X + 3, Y + 46, 14, 3, 0, 0, 7); g.fill();
+  const C = [['#7a1e2e', '#a83a4a', '#e0c070'], ['#1e3a6a', '#3a5aa0', '#d8d8e0'], ['#4a2a6a', '#6a4a9a', '#e0c070'], ['#a8882a', '#d0b04a', '#2a2a2a']][k];
+  g.save(); g.translate(X, Y + 8);
+  if (k === 0) { // 外套：肩・襟・前のボタン
+    g.fillStyle = C[0]; g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.lineTo(12 + sw, 34); g.lineTo(-12 + sw, 34); g.closePath(); g.fill();
+    g.fillStyle = C[1]; g.fillRect(-10, 0, 20, 3); g.fillStyle = C[2]; for (let i = 0; i < 4; i++) g.fillRect(-1 + sw * i / 8, 6 + i * 7, 2, 2); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-1, 3, 1, 30); }
+  else if (k === 1) { // ドレス：細い胴と広がる裾
+    g.fillStyle = C[0]; g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.lineTo(4, 12); g.lineTo(15 + sw, 36); g.lineTo(-15 + sw, 36); g.lineTo(-4, 12); g.closePath(); g.fill();
+    g.fillStyle = C[1]; g.fillRect(-5, 11, 10, 3); g.fillStyle = C[2]; for (let i = -12; i <= 10; i += 5) g.fillRect(i + sw, 33, 3, 3); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(-2 + sw / 2, 14, 2, 20); }
+  else if (k === 2) { // マント：肩から大きく垂れる、金の留め具
+    g.fillStyle = C[0]; g.beginPath(); g.moveTo(-8, 0); g.quadraticCurveTo(-16 + sw, 20, -13 + sw * 1.5, 38); g.lineTo(13 + sw * 1.5, 38); g.quadraticCurveTo(16 + sw, 20, 8, 0); g.closePath(); g.fill();
+    g.fillStyle = C[1]; g.fillRect(-8, 0, 16, 2); g.fillStyle = C[2]; g.beginPath(); g.arc(0, 3, 2.5, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; for (const fx of [-6, 0, 6]) g.fillRect(fx + sw, 8, 1, 28); }
+  else { // 道化服：菱形の柄
+    g.fillStyle = C[0]; g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.lineTo(11 + sw, 32); g.lineTo(-11 + sw, 32); g.closePath(); g.fill();
+    g.fillStyle = C[2]; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const dx = -5 + j * 10 + sw * i / 4, dy = 6 + i * 9; g.beginPath(); g.moveTo(dx, dy - 4); g.lineTo(dx + 4, dy); g.lineTo(dx, dy + 4); g.lineTo(dx - 4, dy); g.closePath(); g.fill(); }
+    g.fillStyle = '#e04a4a'; g.fillRect(-10, 0, 20, 3); }
+  g.restore();
+}
+// ---- 19面：発電機。鉄の台に大きな回し車、銅線を巻いた円筒、針の計器。回っている間は火花と光 ----
+function drawGen19(X, Y, t) {
+  const on = t > 0;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(X, Y + 14, 22, 6, 0, 0, 7); g.fill();
+  g.fillStyle = '#2e3036'; g.fillRect(X - 20, Y + 2, 40, 12); g.fillStyle = '#4a4e58'; g.fillRect(X - 20, Y + 2, 40, 2); g.fillStyle = '#8a8e98'; for (const bx of [-17, 15]) g.fillRect(X + bx, Y + 6, 2, 2);
+  // 銅線を巻いた円筒（横置き）
+  g.fillStyle = '#6a3a1e'; g.fillRect(X - 14, Y - 14, 22, 16); for (let k = 0; k < 11; k++) { g.fillStyle = k % 2 ? '#c87a3a' : '#a85a2a'; g.fillRect(X - 14 + k * 2, Y - 14, 2, 16); }
+  g.fillStyle = 'rgba(255,230,180,.25)'; g.fillRect(X - 14, Y - 13, 22, 3); g.fillStyle = '#3a3c44'; g.fillRect(X - 17, Y - 16, 3, 20); g.fillRect(X + 8, Y - 16, 3, 20);
+  // 回し車（輪とスポーク）
+  const wx = X + 15, wy = Y - 6; g.strokeStyle = '#5a5e68'; g.lineWidth = 3; g.beginPath(); g.arc(wx, wy, 9, 0, 7); g.stroke();
+  g.save(); g.translate(wx, wy); g.rotate(on ? time * 14 : 0); g.strokeStyle = '#8a8e98'; g.lineWidth = 1.5; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -8); g.stroke(); } g.fillStyle = '#c83a2a'; g.fillRect(-1.5, -11, 3, 4); g.restore();
+  // 計器（針は残り時間）
+  const gx = X - 6, gy = Y - 24; g.fillStyle = '#2a2a30'; g.fillRect(gx - 1, gy + 4, 2, 6); g.fillStyle = '#e8e0c8'; g.beginPath(); g.arc(gx, gy, 6, Math.PI, 0); g.fill(); g.fillStyle = '#2a2a30'; g.fillRect(gx - 6, gy, 12, 2);
+  const a = Math.PI + Math.PI * Math.min(1, t / 22); g.strokeStyle = '#c83a2a'; g.lineWidth = 1; g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + Math.cos(a) * 5, gy + Math.sin(a) * 5); g.stroke();
+  // 表示灯
+  g.fillStyle = on ? '#fff06a' : '#3a3a2a'; g.beginPath(); g.arc(X + 4, Y - 20, 3, 0, 7); g.fill();
+  if (on) { g.fillStyle = 'rgba(255,240,110,.25)'; g.beginPath(); g.arc(X + 4, Y - 20, 8, 0, 7); g.fill(); if (Math.random() < .35) sparks(X - 4 + (Math.random() - .5) * 20, Y - 14, '#fff06a', 1); }
+}
+
+// ---- 15面：金庫の回転扉。床に埋めた二重の鋼の輪（外は銀、内は金）。輪のあいだは通路。切れ目は黒い溝 ----
+function drawVault15() {
+  const X = TC(VAULT15.cx), Y = TC(VAULT15.cy);
+  // 通路と穴の床：磨いた石
+  g.fillStyle = '#3a3036'; g.beginPath(); g.arc(X, Y, 4.6 * TS, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,220,140,.08)'; g.lineWidth = 1; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.28; g.beginPath(); g.moveTo(X + Math.cos(a) * 2.6 * TS, Y + Math.sin(a) * 2.6 * TS); g.lineTo(X + Math.cos(a) * 3.4 * TS, Y + Math.sin(a) * 3.4 * TS); g.stroke(); }
+  for (const [r, rot, gap, base, hi] of [[VAULT15.r1 * TS, ringA15(), .42, '#6a6a7a', '#a8a8b8'], [VAULT15.r0 * TS, -ringA15() * 1.4, .55, '#8a6a2a', '#d8b060']]) {
+    // 溝（切れ目の下の暗い穴）
+    g.lineWidth = 32; g.strokeStyle = '#141018'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke();
+    for (const g0 of [0, Math.PI]) { const a0 = g0 + rot + gap, a1 = g0 + rot + Math.PI - gap;
+      g.lineWidth = 30; g.strokeStyle = base; g.beginPath(); g.arc(X, Y, r, a0, a1); g.stroke();
+      g.lineWidth = 3; g.strokeStyle = hi; g.beginPath(); g.arc(X, Y, r - 13, a0, a1); g.stroke(); g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(X, Y, r + 13, a0, a1); g.stroke();
+      // 端の厚い歯（かみ合わせ）
+      for (const ae of [a0, a1]) { g.fillStyle = hi; g.save(); g.translate(X + Math.cos(ae) * r, Y + Math.sin(ae) * r); g.rotate(ae); g.fillRect(-3, -15, 6, 30); g.fillStyle = '#2a2a30'; for (let k = -1; k <= 1; k++) g.fillRect(-1, k * 9 - 2, 2, 4); g.restore(); }
+      // 鋲
+      g.fillStyle = '#1e1e24'; for (let k = 1; k < 9; k++) { const a = a0 + (a1 - a0) * k / 9; g.beginPath(); g.arc(X + Math.cos(a) * r, Y + Math.sin(a) * r, 2.6, 0, 7); g.fill(); g.fillStyle = hi; g.fillRect(X + Math.cos(a) * r - 1, Y + Math.sin(a) * r - 1, 1, 1); g.fillStyle = '#1e1e24'; } } }
+  // 切れ目が東西にそろうと、扉の上の灯が緑
+  const ok = !ringSolid15(VAULT15.cx + 4, VAULT15.cy) && !ringSolid15(VAULT15.cx - 4, VAULT15.cy);
+  g.fillStyle = ok ? '#4ad06a' : '#a83a2a'; g.beginPath(); g.arc(TC(62), TC(36) - 10, 4, 0, 7); g.fill();
 }
 </script>
 <script>
@@ -9599,9 +9754,18 @@ const SAVE_KEY = 'yoake-no-shiro-save-v1';
 const STAGES_NOW = 20; // 遊べる面の数（面を増やしたらここを上げる）
 let SAVE = null;      // 読み込んだセーブ（無ければ null）
 
-function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function writeSave(d) { SAVE = d; try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { } }
-function wipeSave() { SAVE = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+// セーブは3枠。1枠目は前の版と同じ場所（前の版の記録がそのまま1枠目になる）。いま遊んでいる枠の番号も覚えておく
+const SLOTS_N = 3, SLOT_KEY = 'yoake-no-shiro-slot';
+const slotKey = n => n === 1 ? SAVE_KEY : SAVE_KEY + '-' + n;
+let SLOT = 1; try { SLOT = Math.min(SLOTS_N, Math.max(1, +localStorage.getItem(SLOT_KEY) || 1)); } catch (e) { }
+function setSlot(n) { SLOT = n; try { localStorage.setItem(SLOT_KEY, String(n)); } catch (e) { } }
+function readSlot(n) { try { const s = localStorage.getItem(slotKey(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function readSave() { return readSlot(SLOT); }
+function writeSave(d) { SAVE = d; try { localStorage.setItem(slotKey(SLOT), JSON.stringify(d)); } catch (e) { } }
+function wipeSave() { SAVE = null; try { localStorage.removeItem(slotKey(SLOT)); } catch (e) { } }
+function wipeSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { } if (n === SLOT) SAVE = null; }
+let SLOTSV = [];  // タイトルに並べる各枠の中身
+const loadSlots = () => { SLOTSV = []; for (let n = 1; n <= SLOTS_N; n++) SLOTSV.push(readSlot(n)); };
 
 // 今の持ち物・成長をセーブに書く（面の途中の仕掛けは書かない）
 function snapshot() {
@@ -9639,7 +9803,7 @@ const clearedCount = () => { let c = 0; for (let n = 1; n <= STAGES_NOW; n++) if
 function goto(hash) { try { location.hash = hash; } catch (e) { } location.reload(); }
 
 // ================= 起動 =================
-let mapSel = 1, mapPos = null, titleSel = 0, titleConfirm = 0, endSaved = false;
+let mapSel = 1, mapPos = null, titleSel = 0, titleConfirm = 0, titleDel = -1, endSaved = false;
 window.boot = function () {
   SAVE = readSave();
   let h = ''; try { h = location.hash.slice(1); if (h) history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
@@ -9652,8 +9816,9 @@ window.boot = function () {
     return;
   }
   if (k === 'map' && SAVE) { applySave(SAVE); openMap(n); return; }
-  mode = 'title'; fade = 1; titleSel = SAVE ? 1 : 0;
+  toTitle(); fade = 1;
 };
+function toTitle() { mode = 'title'; loadSlots(); titleSel = SLOT - 1; titleConfirm = 0; titleDel = -1; }
 function openMap(n) { mode = 'map'; fade = 1; mapSel = Math.max(1, Math.min(n || (SAVE && SAVE.last) || 1, maxOpen())); mapPos = null; }
 const maxOpen = () => { let m = 1; for (let n = 1; n <= STAGES_NOW; n++) if (unlocked(n)) m = n; return m; };
 
@@ -9747,30 +9912,41 @@ function enterStage(n) { if (!unlocked(n) || n > STAGES_NOW) { SFX.clank(); retu
 function mapEquip() { S.fromMap = true; openEquip(true); }
 
 // ================= タイトル =================
-const TITLE_BTN = () => [{ x: VW / 2 - 100, y: 236, w: 200, h: 32 }, { x: VW / 2 - 100, y: 278, w: 200, h: 32 }];
+const TITLE_BTN = () => [0, 1, 2].map(i => ({ x: VW / 2 - 170, y: 196 + i * 46, w: 300, h: 40 }));
+const TITLE_DEL = () => TITLE_BTN().map(b => ({ x: b.x + b.w + 6, y: b.y + 8, w: 34, h: 24 }));
+const fmtT = s => { s = s | 0; const h = s / 3600 | 0, m = (s % 3600) / 60 | 0; return h ? h + '時間' + m + '分' : m + '分'; };
+const clearedOf = d => { let c = 0; if (d && d.cleared) for (let n = 1; n <= STAGES_NOW; n++) if (d.cleared[n]) c++; return c; };
 function drawTitle() {
-  const lit = SAVE ? clearedCount() : 0;
+  const D = SLOTSV[titleSel], lit = clearedOf(D);
   sky(lit / 7 * .6); castle(lit); earth();
-  // 少女と鳥：城を見上げる
-  spr(IMG.girl, 0, ROW.up, 32, 48, 120, GROUND - 46); if (SAVE && SAVE.bird) spr(IMG.bird, 0, 0, 16, 16, 136, GROUND - 52);
-  // 題字
+  spr(IMG.girl, 0, ROW.up, 32, 48, 120, GROUND - 46); if (D && D.bird) spr(IMG.bird, 0, 0, 16, 16, 136, GROUND - 52);
   g.save(); g.textAlign = 'center'; g.font = 'bold 40px serif';
-  g.shadowColor = 'rgba(255,200,120,.6)'; g.shadowBlur = 16; g.fillStyle = '#f4e6c4'; g.fillText('夜明けの城', VW / 2, 110); g.restore();
-  const B = TITLE_BTN(), hasSave = !!SAVE;
-  const labels = [titleConfirm > 0 ? 'もう一度で、記録を消してはじめる' : 'はじめから', 'つづきから'];
+  g.shadowColor = 'rgba(255,200,120,.6)'; g.shadowBlur = 16; g.fillStyle = '#f4e6c4'; g.fillText('夜明けの城', VW / 2, 100); g.restore();
+  const B = TITLE_BTN(), X = TITLE_DEL();
   B.forEach((b, i) => {
-    const on = i === 0 || hasSave, sel = i === titleSel;
-    g.fillStyle = sel ? (i === 0 && titleConfirm > 0 ? 'rgba(160,40,40,.85)' : 'rgba(255,210,122,.25)') : 'rgba(8,8,14,.65)'; g.fillRect(b.x, b.y, b.w, b.h);
+    const d = SLOTSV[i], sel = i === titleSel, del = titleDel === i && titleConfirm > 0;
+    g.fillStyle = del ? 'rgba(160,40,40,.85)' : sel ? 'rgba(255,210,122,.25)' : 'rgba(8,8,14,.7)'; g.fillRect(b.x, b.y, b.w, b.h);
     g.strokeStyle = sel ? '#ffd27a' : '#4a4460'; g.lineWidth = sel ? 2 : 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
-    g.fillStyle = on ? '#f4e6c4' : '#4a4460'; g.font = (i === 0 && titleConfirm > 0 ? '12px' : '15px') + ' sans-serif'; g.textAlign = 'center'; g.fillText(labels[i], b.x + b.w / 2, b.y + 21); g.textAlign = 'start';
-    if (i === 1 && hasSave) for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = cleared(n) ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + b.w + 8 + (n - 1) * 9, b.y + 13, 6, 6); }
+    g.textAlign = 'start'; g.font = 'bold 13px sans-serif'; g.fillStyle = '#ffd27a'; g.fillText('記録' + (i + 1), b.x + 10, b.y + 17);
+    g.font = '13px sans-serif'; g.fillStyle = '#f4e6c4';
+    if (del) { g.fillText('もう一度で、この記録を消す', b.x + 64, b.y + 25); }
+    else if (!d) { g.fillStyle = '#a49cb8'; g.fillText('空き ― はじめから', b.x + 64, b.y + 25); }
+    else { g.fillText(clearedOf(d) + '面クリア　' + fmtT(d.playT || 0), b.x + 64, b.y + 17);
+      for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = d.cleared && d.cleared[n] ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + 64 + (n - 1) * 9, b.y + 25, 6, 6); }
+      if (d.t) { const dt = new Date(d.t); g.font = '10px sans-serif'; g.fillStyle = '#8a84a0'; g.textAlign = 'end'; g.fillText((dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + dt.getHours() + ':' + String(dt.getMinutes()).padStart(2, '0'), b.x + b.w - 8, b.y + 15); g.textAlign = 'start'; } }
+    if (d) { const x = X[i]; g.fillStyle = del ? 'rgba(160,40,40,.85)' : 'rgba(8,8,14,.7)'; g.fillRect(x.x, x.y, x.w, x.h); g.strokeStyle = '#6a4a50'; g.lineWidth = 1; g.strokeRect(x.x + .5, x.y + .5, x.w - 1, x.h - 1); g.fillStyle = '#e0a0a0'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText('消す', x.x + x.w / 2, x.y + 16); g.textAlign = 'start'; }
   });
-  if (!window.TOUCH) { g.font = '11px sans-serif'; g.fillStyle = '#8a84a0'; keycap(VW / 2 - 70, 328, '↑'); keycap(VW / 2 - 52, 328, '↓'); g.fillText('えらぶ', VW / 2 - 32, 339); keycap(VW / 2 + 14, 328, 'E'); g.fillText('決める', VW / 2 + 34, 339); }
+  if (!window.TOUCH) { g.font = '11px sans-serif'; g.fillStyle = '#8a84a0'; const y = 340; g.fillStyle = 'rgba(8,8,14,.55)'; g.fillRect(VW / 2 - 175, y - 4, 350, 24); g.fillStyle = '#c8c0dc'; keycap(VW / 2 - 165, y, '↑'); keycap(VW / 2 - 147, y, '↓'); g.fillStyle = '#c8c0dc'; g.font = '11px sans-serif'; g.fillText('えらぶ', VW / 2 - 127, y + 11); keycap(VW / 2 - 70, y, 'E'); g.fillStyle = '#c8c0dc'; g.font = '11px sans-serif'; g.fillText('はじめる・つづける', VW / 2 - 50, y + 11); keycap(VW / 2 + 85, y, 'X'); g.fillStyle = '#c8c0dc'; g.font = '11px sans-serif'; g.fillText('記録を消す', VW / 2 + 105, y + 11); }
 }
 function titlePick(i) {
-  if (i === 1) { if (!SAVE) { SFX.clank(); return; } applySave(SAVE); openMap(SAVE.last); SFX.pick && SFX.pick(); return; }
-  if (SAVE && titleConfirm <= 0) { titleConfirm = 4; SFX.alert && SFX.alert(); return; }
-  wipeSave(); goto('new');
+  titleDel = -1; titleConfirm = 0; setSlot(i + 1); SAVE = readSlot(i + 1);
+  if (SAVE) { applySave(SAVE); openMap(SAVE.last); SFX.pick && SFX.pick(); return; }
+  goto('new');
+}
+function titleErase(i) {
+  if (!SLOTSV[i]) { SFX.clank(); return; }
+  if (titleDel !== i || titleConfirm <= 0) { titleDel = i; titleConfirm = 4; SFX.alert && SFX.alert(); return; }
+  wipeSlot(i + 1); loadSlots(); titleDel = -1; titleConfirm = 0; SFX.clank();
 }
 
 // ================= 入力 =================
@@ -9778,8 +9954,9 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (mode === 'title' || mode === 'map') e.stopImmediatePropagation();
   if (mode === 'title') {
-    if (['arrowup', 'arrowdown', 'w', 's'].includes(k)) { e.preventDefault(); const n = k === 'arrowup' || k === 'w' ? 0 : 1; if (n !== titleSel) { titleSel = n; titleConfirm = 0; SFX.pick && SFX.pick(); } }
+    if (['arrowup', 'arrowdown', 'w', 's'].includes(k)) { e.preventDefault(); const n = (titleSel + (k === 'arrowup' || k === 'w' ? SLOTS_N - 1 : 1)) % SLOTS_N; titleSel = n; titleConfirm = 0; titleDel = -1; SFX.pick && SFX.pick(); }
     if (['e', 'enter', ' ', 'z'].includes(k)) { e.preventDefault(); titlePick(titleSel); }
+    if (['x', 'delete', 'backspace'].includes(k)) { e.preventDefault(); titleErase(titleSel); }
     return;
   }
   if (mode === 'map') {
@@ -9787,16 +9964,16 @@ addEventListener('keydown', e => {
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) mapMove(k);
     else if (['e', 'enter', ' ', 'z'].includes(k)) enterStage(mapSel);
     else if (k === 'i' || k === 'tab') setTimeout(mapEquip, 0);
-    else if (k === 'q' || k === 'escape') { saveNow(); mode = 'title'; titleSel = 1; titleConfirm = 0; }
+    else if (k === 'q' || k === 'escape') { saveNow(); toTitle(); }
   }
 }, true);
 cv.addEventListener('pointerdown', e => {
   if (mode !== 'title' && mode !== 'map') return;
   const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH;
-  if (mode === 'title') { TITLE_BTN().forEach((b, i) => { if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { if (i !== titleSel) titleConfirm = 0; titleSel = i; titlePick(i); } }); return; }
+  if (mode === 'title') { const inB = b => px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h; TITLE_DEL().forEach((b, i) => { if (SLOTSV[i] && inB(b)) { titleSel = i; titleErase(i); } }); TITLE_BTN().forEach((b, i) => { if (inB(b)) { titleSel = i; titlePick(i); } }); return; }
   const mb = typeof MENU_BTN !== 'undefined' ? MENU_BTN : null;
   if (mb && px >= mb.x && px < mb.x + mb.w && py >= mb.y && py < mb.y + mb.h) { mapEquip(); return; }
-  if (window.TOUCH && px > VW - 90 && py > VH - 30) { saveNow(); mode = 'title'; titleSel = 1; return; }
+  if (window.TOUCH && px > VW - 90 && py > VH - 30) { saveNow(); toTitle(); return; }
   if (mode === 'map') { mapTouch = { px, py }; return; }
   for (let n = 1; n <= STAGES_NOW; n++) { const p = NODES[n]; if (Math.hypot(px - p.x, py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
 });
@@ -10180,6 +10357,116 @@ function mapWalk(dt) {
   })();
 
   if (typeof resize === 'function') resize();
+})();
+</script>
+<script>
+// 夜明けの城 — 面ごとの背景の環境音（音楽ではなく、その場所らしい物音）
+// 音はすべてその場で合成する。効果音より小さく、ずっと鳴る「床（ベッド）」と、ときどき鳴る「出来事」でできている。
+// 重く低い音（足音・地鳴りのような音）は使わない。
+'use strict';
+(function () {
+  let master = null, bedNodes = [], curKey = null, nextEv = [], noiseBuf = null;
+  const A = () => typeof AC !== 'undefined' ? AC : null;
+  const R = (a, b) => a + Math.random() * (b - a);
+
+  function nb(ac) { if (noiseBuf) return noiseBuf; const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return noiseBuf = b; }
+  // ---- 出来事の音（master につなぐ） ----
+  function ping(f0, f1, dur, type = 'sine', vol = .02, delay = 0, pan = 0) {
+    const ac = A(); if (!ac || !master) return; const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + Math.min(.02, dur / 4)); v.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    let out = v; if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; v.connect(p); out = p; }
+    o.connect(v); out.connect(master); o.start(t); o.stop(t + dur + .05);
+  }
+  function burst(dur, vol = .02, hp = 1000, lp = 12000, delay = 0, pan = 0) {
+    const ac = A(); if (!ac || !master) return; const t = ac.currentTime + delay, s = ac.createBufferSource(), h = ac.createBiquadFilter(), l = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = nb(ac); h.type = 'highpass'; h.frequency.value = hp; l.type = 'lowpass'; l.frequency.value = lp;
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + Math.min(.03, dur / 3)); v.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    let out = v; if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; v.connect(p); out = p; }
+    s.connect(h); h.connect(l); l.connect(v); out.connect(master); s.start(t, Math.random()); s.stop(t + dur + .05);
+  }
+  // ---- 床：ずっと鳴る、フィルタをかけた雑音（ゆっくり揺らすこともできる） ----
+  function bed(lo, hi, vol, lfo = 0, lfoRate = .1) {
+    const ac = A(), s = ac.createBufferSource(), h = ac.createBiquadFilter(), l = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = nb(ac); s.loop = true; h.type = 'highpass'; h.frequency.value = lo; l.type = 'lowpass'; l.frequency.value = hi; v.gain.value = vol;
+    s.connect(h); h.connect(l); l.connect(v); v.connect(master); s.start();
+    const nodes = [s]; if (lfo) { const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = lfoRate; og.gain.value = vol * lfo; o.connect(og); og.connect(v.gain); o.start(); nodes.push(o); }
+    bedNodes.push(...nodes);
+  }
+  function hum(f, vol, type = 'sine', trem = 0, rate = 4) { // 澄んだ持続音（機械の唸りやガラスの響き）
+    const ac = A(), o = ac.createOscillator(), v = ac.createGain(), l = ac.createBiquadFilter(); o.type = type; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = Math.max(400, f * 3); v.gain.value = vol;
+    o.connect(l); l.connect(v); v.connect(master); o.start(); bedNodes.push(o);
+    if (trem) { const t = ac.createOscillator(), tg = ac.createGain(); t.frequency.value = rate; tg.gain.value = vol * trem; t.connect(tg); tg.connect(v.gain); t.start(); bedNodes.push(t); }
+  }
+
+  // ---- 部品 ----
+  const drip = () => { const f = R(1400, 2400); ping(f, f * .55, .18, 'sine', .022, 0, R(-.7, .7)); if (Math.random() < .4) ping(f * .8, f * .5, .12, 'sine', .012, .25, R(-.7, .7)); };
+  const chain = () => { const p = R(-.8, .8); for (let k = 0; k < 4; k++) ping(R(1800, 2600), R(1200, 1600), .06, 'triangle', .008, k * R(.05, .09), p); };
+  const squeak = () => { const p = R(-.8, .8); for (let k = 0; k < 2; k++) ping(R(3200, 3800), 2600, .05, 'sine', .006, k * .1, p); };
+  const creak = (base = 260) => { const p = R(-.6, .6); ping(base, base * R(.8, 1.15), R(.35, .6), 'sawtooth', .004, 0, p); ping(base * 2.01, base * 1.9, .4, 'triangle', .004, .05, p); };
+  const page = () => { const p = R(-.6, .6); burst(.12, .012, 2500, 9000, 0, p); burst(.18, .009, 3000, 10000, .16, p); };
+  const bubble = (lo = 250, hi = 700) => { const p = R(-.7, .7), n = 1 + (Math.random() * 3 | 0); for (let k = 0; k < n; k++) { const f = R(lo, hi); ping(f, f * 1.8, .07, 'sine', .014, k * R(.06, .14), p); } };
+  const chime = (f = R(1800, 2800), vol = .01) => { const p = R(-.8, .8); ping(f, f * .995, 1.6, 'sine', vol, 0, p); ping(f * 2.76, f * 2.74, .9, 'sine', vol * .4, 0, p); };
+  const clink = () => { const p = R(-.7, .7); ping(R(2400, 3400), 2000, .12, 'triangle', .01, 0, p); if (Math.random() < .5) ping(R(2600, 3600), 2200, .1, 'triangle', .007, .09, p); };
+  const coins = () => { const p = R(-.7, .7), n = 3 + (Math.random() * 5 | 0); for (let k = 0; k < n; k++) ping(R(3500, 5200), R(3000, 4000), .07, 'triangle', .006, k * R(.03, .08), p); };
+  const tick = (f, vol = .008) => ping(f, f * .9, .03, 'triangle', vol);
+  const zap = () => { const p = R(-.7, .7); burst(R(.05, .15), .012, 3000, 12000, 0, p); ping(R(900, 1400), 300, .08, 'square', .004, 0, p); };
+  const owl = () => { const p = R(-.9, .9); ping(420, 390, .35, 'sine', .01, 0, p); ping(400, 370, .55, 'sine', .01, .5, p); };
+  const scrub = () => { const p = R(-.6, .6), n = 3 + (Math.random() * 3 | 0); for (let k = 0; k < n; k++) burst(.14, .008, 1200, 5000, k * .2, p); };
+  const sizzle = () => burst(R(.4, .9), .008, 4000, 12000, 0, R(-.5, .5));
+  const steam = () => burst(R(.5, 1), .008, 2500, 9000, 0, R(-.6, .6));
+  const leaves = () => burst(R(.3, .7), .006, 3000, 9000, 0, R(-.8, .8));
+  const insect = () => { const ac = A(); if (!ac) return; const p = R(-.8, .8); for (let k = 0; k < 6; k++) ping(R(3800, 4400), 3600, .04, 'square', .0025, k * .06, p); };
+  const snare = () => burst(.08, .006, 1500, 6000, 0, -.6); // 遠くの小太鼓（軽い）
+  // オルゴール：短い旋律をときどき
+  const SCALE = [523, 587, 622, 698, 784, 831, 932, 1047];
+  const musicbox = (waltz) => { const n = waltz ? 6 : 5; let i = Math.random() * 4 | 0; for (let k = 0; k < n; k++) { i = Math.max(0, Math.min(SCALE.length - 1, i + [-2, -1, 1, 2][Math.random() * 4 | 0])); const f = SCALE[i]; ping(f, f, waltz && k % 3 ? .5 : .9, 'triangle', .007, k * (waltz ? .38 : .45)); ping(f * 2, f * 2, .5, 'sine', .003, k * (waltz ? .38 : .45)); } };
+
+  // ---- 面ごとの音の設計 ----
+  // bed：床の音。ev：[最短間隔, 最長間隔, 音] の並び
+  const SCN = {
+    map: { bed: () => bed(300, 1800, .006, .6, .07), ev: [[4, 9, () => insect()]] },                               // 夜の城の外：風と虫
+    1: { bed: () => bed(200, 900, .006, .4, .05), ev: [[1.5, 4, drip], [8, 16, chain], [12, 25, squeak]] },        // 地下牢：しずく・鎖・鼠
+    2: { bed: () => { bed(500, 2400, .016, .5, .12); bed(1500, 5000, .004); }, ev: [[1, 3, drip], [2, 5, () => bubble(300, 800)]] }, // 地下水路：流れる水
+    3: { bed: () => bed(1000, 3000, .003), ev: [[.5, .5, () => { tick(2200); tick(1600, .006); }], [6, 12, () => chime(R(900, 1300), .006)]] }, // 時計の機関：秒を刻む
+    4: { bed: () => bed(2500, 8000, .003, .8, .6), ev: [[3, 7, () => sizzle()], [6, 12, () => chime(R(1600, 2200), .008)], [9, 15, () => burst(.8, .006, 400, 1500)]] }, // 工房：炉のはぜる音・金床・ふいご
+    5: { bed: () => bed(300, 1400, .007, .6, .06), ev: [[4, 9, () => chime(R(2400, 3000), .006)], [3, 7, () => burst(.15, .008, 2000, 7000)]] }, // 鉱山：風・遠くのつるはし・小石
+    6: { bed: () => bed(600, 2000, .01, .8, .09), ev: [[5, 10, () => chime(R(2600, 3600), .008)], [7, 14, () => creak(180)]] }, // 氷室：冷たい風・氷の鳴る音
+    7: { bed: () => { bed(300, 1200, .006, .7, .05); hum(220, .0025, 'sine', .5, .2); }, ev: [[10, 20, () => chime(R(600, 800), .006)], [4, 9, () => burst(1.2, .004, 1500, 5000)]] }, // 地下墓所：すきま風・遠い鐘
+    8: { bed: () => bed(400, 1500, .004), ev: [[2, 5, () => bubble(200, 500)], [5, 10, () => creak(300)], [2, 5, drip]] }, // 酒蔵：発酵の泡・樽のきしみ
+    9: { bed: () => { bed(400, 1600, .008, .6, .08); hum(110, .002, 'sawtooth'); }, ev: [[5, 10, chain], [8, 14, () => creak(200)]] }, // 大昇降機：縦穴の風・鎖
+    10: { bed: () => bed(800, 3000, .003), ev: [[7, 14, () => musicbox(false)], [9, 18, () => creak(240)]] }, // 地下劇場：どこかのオルゴール
+    11: { bed: () => bed(3500, 10000, .004, .5, .3), ev: [[1.5, 4, () => bubble(200, 600)], [3, 7, clink], [5, 9, sizzle]] }, // 厨房：鍋の泡・皿・油
+    12: { bed: () => bed(400, 1600, .012, .7, .15), ev: [[1.5, 3.5, drip], [4, 8, scrub], [5, 10, steam], [3, 6, () => bubble(300, 900)]] }, // 洗濯場：水の揺れ・こする音・湯気
+    13: { bed: () => bed(1500, 4000, .0015), ev: [[1.2, 1.2, () => tick(900, .004)], [4, 9, page], [7, 14, () => creak(320)], [15, 30, owl]] }, // 書庫：静けさ・柱時計・ページ・梟
+    14: { bed: () => bed(2500, 8000, .003, .6, .2), ev: [[3, 7, insect], [4, 8, leaves], [2, 5, drip]] }, // 温室：虫・葉ずれ・しずく
+    15: { bed: () => hum(330, .0018, 'sine', .4, .3), ev: [[4, 9, coins], [8, 15, () => chime(R(1200, 1600), .005)]] }, // 宝物庫：硬貨の音・澄んだ響き
+    16: { bed: () => { hum(880, .0015, 'sine', .6, .25); hum(1318, .001, 'sine', .6, .17); }, ev: [[4, 8, () => chime(R(2000, 3200), .007)]] }, // 鏡の回廊：ガラスの響き
+    17: { bed: () => bed(1500, 5000, .002), ev: [[8, 14, () => musicbox(true)], [5, 10, leaves]] }, // 衣装部屋：遠くのワルツ・衣ずれ
+    18: { bed: () => bed(500, 2000, .006, .5, .1), ev: [[.6, .6, () => { if ((performance.now() / 600 | 0) % 8 < 4) snare(); }], [6, 12, clink], [8, 14, chain]] }, // 演習場：遠くの小太鼓・金具
+    19: { bed: () => { hum(120, .0018, 'sawtooth', .5, 9); bed(2000, 6000, .002); }, ev: [[2, 5, zap], [2, 5, () => bubble(300, 900)]] }, // 研究室：電気の唸り・火花・水槽の泡
+    20: { bed: () => { hum(120, .0018, 'sawtooth', .5, 9); bed(1200, 4000, .003, .5, .3); }, ev: [[1.5, 4, zap], [3, 6, () => bubble(300, 900)], [5, 9, () => creak(180)]] },
+  };
+  window.AMB_SCN = SCN; let evCount = 0; window.AMB_STATE = () => ({ key: curKey, beds: bedNodes.length, ev: evCount });
+
+  function stop() { for (const n of bedNodes) { try { n.stop(); } catch (e) { } } bedNodes = []; }
+  function start(key) {
+    const ac = A(); if (!ac) return; if (!master) { master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination); }
+    stop(); curKey = key; const S0 = SCN[key]; if (!S0) return;
+    try { S0.bed && S0.bed(); } catch (e) { }
+    nextEv = (S0.ev || []).map(([a, b]) => ac.currentTime + R(a, b) * (a === b ? 1 : .5));
+    master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); master.gain.linearRampToValueAtTime(window.AMB_VOL ?? 1, ac.currentTime + 2);
+  }
+  setInterval(() => {
+    const ac = A(); if (!ac || ac.state !== 'running') return;
+    const m = typeof mode !== 'undefined' ? mode : '';
+    const key = m === 'title' || m === 'map' ? 'map' : typeof STAGE !== 'undefined' ? STAGE : null;
+    if (key !== curKey) start(key);
+    const S0 = SCN[curKey]; if (!S0 || !S0.ev) return;
+    // 一時停止・持ち物画面のあいだは出来事の音を止める（床の音は小さく続く）
+    if (m === 'pause' || m === 'craft') return;
+    S0.ev.forEach(([a, b, fn], i) => { if (ac.currentTime >= nextEv[i]) { nextEv[i] = ac.currentTime + R(a, b); try { fn(); evCount++; } catch (e) { console.error(e); } } });
+  }, 100);
 })();
 </script>
 </body>

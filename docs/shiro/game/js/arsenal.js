@@ -525,7 +525,7 @@ function emit(w, dir, mul = 1) {
 const beams = [];
 function laserShot(x, y, ux, uy, dmg, f) {
   const ghost = f.ghost > 0; let L = 0;
-  for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)) break;
+  for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)))) break;
   const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { damage(n, dmg, x, y, 'laser'); onHit(n, h, f, dmg); } }
   if (f.fire) for (let t = 20; t < L; t += 34) flame(x + ux * t, y + uy * t + 14, f.fire);
@@ -1159,7 +1159,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v17.7', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v18.1', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

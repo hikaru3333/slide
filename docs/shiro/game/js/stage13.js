@@ -50,7 +50,7 @@ function placeShelf13(sh, k) {
   for (const n of enemies) if (n.hp > 0) pushOut(n);
   // フクロウがその棚にとまっていたら、落ちて目を回す
   const o = enemies.find(e => e.kind === 'owl' && e.hp > 0 && e.perch && e.perch.id === sh.id); if (o) { o.st = 'fall'; o.t = 0; o.perch = null; SFX.slam(); }
-  noise(.5, .05, 300); shake = Math.max(shake, 3);
+  /* 棚がすべる音：木のきしみと、揺れた本のかさかさ（重い低音にしない） */ tone(340, 290, .32, 'triangle', .018); tone(520, 470, .25, 'sawtooth', .006, .04); noise(.28, .018, 2200); noise(.12, .012, 3500, .22); shake = Math.max(shake, 1.5);
 }
 const shelfPhase13 = sh => { const t = (time + sh.ph) % (sh.T * 2); return t < sh.T ? 0 : 1; };
 const shelfWarn13 = sh => { const t = (time + sh.ph) % sh.T; return t > sh.T - 1; };

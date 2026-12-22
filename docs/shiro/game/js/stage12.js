@@ -85,8 +85,13 @@ FOES.pincrab = {
     if (n.st === 'idle') { if (seesGirl(n, 220)) n.st = 'walk'; return; }
     n.face = dx >= 0 ? 1 : -1; n.cd -= dt;
     if (n.st === 'walk') { const px = -dy / d, py = dx / d, sw = Math.sin(n.t * 3) > 0 ? 1 : -1; move(n, (dx / d * .8 + px * sw * .6) * 120 * dt, (dy / d * .8 + py * sw * .6) * 120 * dt, 8); if (d < 24 && n.cd <= 0) { n.st = 'pinch'; n.t = 0; } }
-    else if (n.st === 'pinch') { if (n.t > .25 && !n.did) { n.did = 1; SFX.thunk(); if (d < 30 && !(girl.inv > 0)) { hurtGirl(1, n.x, n.y); S12.held = 1.4; S12.holder = n; } } if (n.t > .6) { n.st = 'walk'; n.cd = 2; n.did = 0; } }
-    if (S12.holder === n && S12.held > 0) { girl.x += (n.x + n.face * 14 - girl.x) * Math.min(1, dt * 8); }
+    else if (n.st === 'pinch') { if (n.t > .25 && !n.did) { n.did = 1; SFX.thunk(); if (d < 30 && !(girl.inv > 0)) { hurtGirl(1, n.x, n.y); S12.held = 2.6; S12.holder = n; S12.sq = 0; n.st = 'drag'; n.t = 0; n.dg = Math.atan2(-dy, -dx); return; } } if (n.t > .6) { n.st = 'walk'; n.cd = 2; n.did = 0; } }
+    else if (n.st === 'drag') { // 掴んだまま後ずさりして、少女を引きずる（壁にはめり込まない）
+      if (!(S12.holder === n && S12.held > 0)) { n.st = 'walk'; n.cd = 2.2; n.did = 0; return; }
+      const v = 70; if (move(n, Math.cos(n.dg) * v * dt, Math.sin(n.dg) * v * dt, 8)) n.dg += 1.6 + Math.random();
+      const tx = n.x + Math.cos(n.dg + Math.PI) * 18, ty = n.y + Math.sin(n.dg + Math.PI) * 10, k = Math.min(1, dt * 10); move(girl, (tx - girl.x) * k, (ty - girl.y) * k, 6);
+      // 締め付け：0.9秒ごとに痛い（逃げるには Z を連打）
+      S12.sq += dt; if (S12.sq > .9) { S12.sq = 0; girl.inv = 0; hurtGirl(1, n.x, n.y); SFX.thunk(); } }
   },
   draw(n) {
     const x = n.x, y = n.y, dead = n.hp <= 0, f = n.face, leg = Math.sin(n.t * 18); shadow(x, y, 12);
@@ -254,10 +259,10 @@ defineStage(12, {
   mid: { make: makeTub, at: [51, 36] }, boss: { make: makeWasher, at: [20, 33] }, arena: ARENA12, needMid: true, stairs: [20, 25],
   lantern: 110, ambient: .36, tint: 'rgba(120,170,220,.07)',
   solid: s12solid, sight: s12sight, tile: s12tile, under: drawWet12,
-  onStart() { initWet12(); S12.zap = null; S12.held = 0; S12.drain = {}; S12.flood = null; },
+  onStart() { HOOK.shotThru = c => c === '9'; initWet12(); S12.zap = null; S12.held = 0; S12.drain = {}; S12.flood = null; },
   onRespawn() { S12.zap = null; S12.held = 0; S12.flood = null; for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (inRect(x * TS, y * TS, ARENA12)) S12.wet[y][x] = false; },
   update(dt) {
-    if (S12.held > 0) { S12.held -= dt; if (girl.atk > .18) S12.held -= .25; if (!S12.holder || S12.holder.hp <= 0) S12.held = 0; }
+    if (S12.held > 0) { S12.held -= dt; if (girl.atk > .18 && !S12.mash) { S12.held -= .32; S12.mash = 1; } if (!(girl.atk > .18)) S12.mash = 0; if (S12.held <= 0) unstickGirl12(); if (!S12.holder || S12.holder.hp <= 0) S12.held = 0; }
     zapUpdate12(dt);
     for (const k in S12.drain) S12.drain[k] = Math.max(0, S12.drain[k] - dt);
     if (mode !== 'play') return;
@@ -293,3 +298,7 @@ defineStage(12, {
 });
 function tear12(tx, ty) { MAP[ty][tx] = '.'; dirty = true; tone(300, 200, .1, 'triangle', .03); for (let k = 0; k < 8; k++) parts.push({ x: TC(tx) + (Math.random() - .5) * 24, y: ty * TS + Math.random() * 20, vx: (Math.random() - .5) * 60, vy: 20 + Math.random() * 30, life: .7, col: ['#e8e0d0', '#c8d8f0', '#f0d0c8'][k % 3], g: 30 }); }
 function openValve12(i) { S12.drain[i] = 14; SFX.gate(); tone(300, 150, .6, 'sine', .05); const [vx, vy] = VALVES12[i]; for (let k = 0; k < 14; k++) parts.push({ x: TC(vx), y: TC(vy), vx: (Math.random() - .5) * 80, vy: (Math.random() - .5) * 50, life: .6, col: 'rgba(160,210,255,.7)', g: 0 }); }
+
+// 壁に埋まっていたら、いちばん近い床へ出す（カニに掴まれた後など）
+function unstickGirl12() { const tx = girl.x / TS | 0, ty = (girl.y - 4) / TS | 0; if (!solidAt(tx, ty) && !solidAt((girl.x - 6) / TS | 0, girl.y / TS | 0) && !solidAt((girl.x + 6) / TS | 0, girl.y / TS | 0)) return;
+  for (let r = 1; r < 6; r++) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) if (!solidAt(tx + a, ty + b)) { girl.x = TC(tx + a); girl.y = TC(ty + b) + 6; return; } }

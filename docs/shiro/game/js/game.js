@@ -560,6 +560,7 @@ function updateGirl(dt) {
   } else girl.t = 0;
   meleeTick(dt);
   if (STAGE === 1 && S.exit && girl.y < 25.3 * TS && girl.y > 24 * TS && Math.abs(girl.x - 30.5 * TS) < 14) { mode = 'next'; fade = 0; }
+  /* 1面：ボス戦の最中に門の外へ出てしまったら、門を開け直してボスを眠らせる（閉じ込められ防止） */ if (STAGE === 1 && !S.bossDead && S.bossLock && mode === 'play' && (girl.y < 24.5 * TS || girl.x > 39 * TS)) { S.bossLock = false; dirty = true; const b = enemies.find(n => n.kind === 'boss'); if (b && b.st !== 'dying') { b.st = 'sleep'; b.t = 0; } }
   if (STAGE === 1 && !S.bossDead && !S.bossLock && girl.y > 26 * TS && girl.x < 39 * TS) { S.bossLock = true; dirty = true; SFX.gate(); shake = 4; const b = enemies.find(n => n.kind === 'boss'); if (b) { b.st = 'wake'; b.t = 0; } }
 }
 function updateBird(dt) {

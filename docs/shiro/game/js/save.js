@@ -6,9 +6,18 @@ const SAVE_KEY = 'yoake-no-shiro-save-v1';
 const STAGES_NOW = 20; // 遊べる面の数（面を増やしたらここを上げる）
 let SAVE = null;      // 読み込んだセーブ（無ければ null）
 
-function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function writeSave(d) { SAVE = d; try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { } }
-function wipeSave() { SAVE = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+// セーブは3枠。1枠目は前の版と同じ場所（前の版の記録がそのまま1枠目になる）。いま遊んでいる枠の番号も覚えておく
+const SLOTS_N = 3, SLOT_KEY = 'yoake-no-shiro-slot';
+const slotKey = n => n === 1 ? SAVE_KEY : SAVE_KEY + '-' + n;
+let SLOT = 1; try { SLOT = Math.min(SLOTS_N, Math.max(1, +localStorage.getItem(SLOT_KEY) || 1)); } catch (e) { }
+function setSlot(n) { SLOT = n; try { localStorage.setItem(SLOT_KEY, String(n)); } catch (e) { } }
+function readSlot(n) { try { const s = localStorage.getItem(slotKey(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function readSave() { return readSlot(SLOT); }
+function writeSave(d) { SAVE = d; try { localStorage.setItem(slotKey(SLOT), JSON.stringify(d)); } catch (e) { } }
+function wipeSave() { SAVE = null; try { localStorage.removeItem(slotKey(SLOT)); } catch (e) { } }
+function wipeSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { } if (n === SLOT) SAVE = null; }
+let SLOTSV = [];  // タイトルに並べる各枠の中身
+const loadSlots = () => { SLOTSV = []; for (let n = 1; n <= SLOTS_N; n++) SLOTSV.push(readSlot(n)); };
 
 // 今の持ち物・成長をセーブに書く（面の途中の仕掛けは書かない）
 function snapshot() {
@@ -46,7 +55,7 @@ const clearedCount = () => { let c = 0; for (let n = 1; n <= STAGES_NOW; n++) if
 function goto(hash) { try { location.hash = hash; } catch (e) { } location.reload(); }
 
 // ================= 起動 =================
-let mapSel = 1, mapPos = null, titleSel = 0, titleConfirm = 0, endSaved = false;
+let mapSel = 1, mapPos = null, titleSel = 0, titleConfirm = 0, titleDel = -1, endSaved = false;
 window.boot = function () {
   SAVE = readSave();
   let h = ''; try { h = location.hash.slice(1); if (h) history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
@@ -59,8 +68,9 @@ window.boot = function () {
     return;
   }
   if (k === 'map' && SAVE) { applySave(SAVE); openMap(n); return; }
-  mode = 'title'; fade = 1; titleSel = SAVE ? 1 : 0;
+  toTitle(); fade = 1;
 };
+function toTitle() { mode = 'title'; loadSlots(); titleSel = SLOT - 1; titleConfirm = 0; titleDel = -1; }
 function openMap(n) { mode = 'map'; fade = 1; mapSel = Math.max(1, Math.min(n || (SAVE && SAVE.last) || 1, maxOpen())); mapPos = null; }
 const maxOpen = () => { let m = 1; for (let n = 1; n <= STAGES_NOW; n++) if (unlocked(n)) m = n; return m; };
 
@@ -154,30 +164,41 @@ function enterStage(n) { if (!unlocked(n) || n > STAGES_NOW) { SFX.clank(); retu
 function mapEquip() { S.fromMap = true; openEquip(true); }
 
 // ================= タイトル =================
-const TITLE_BTN = () => [{ x: VW / 2 - 100, y: 236, w: 200, h: 32 }, { x: VW / 2 - 100, y: 278, w: 200, h: 32 }];
+const TITLE_BTN = () => [0, 1, 2].map(i => ({ x: VW / 2 - 170, y: 196 + i * 46, w: 300, h: 40 }));
+const TITLE_DEL = () => TITLE_BTN().map(b => ({ x: b.x + b.w + 6, y: b.y + 8, w: 34, h: 24 }));
+const fmtT = s => { s = s | 0; const h = s / 3600 | 0, m = (s % 3600) / 60 | 0; return h ? h + '時間' + m + '分' : m + '分'; };
+const clearedOf = d => { let c = 0; if (d && d.cleared) for (let n = 1; n <= STAGES_NOW; n++) if (d.cleared[n]) c++; return c; };
 function drawTitle() {
-  const lit = SAVE ? clearedCount() : 0;
+  const D = SLOTSV[titleSel], lit = clearedOf(D);
   sky(lit / 7 * .6); castle(lit); earth();
-  // 少女と鳥：城を見上げる
-  spr(IMG.girl, 0, ROW.up, 32, 48, 120, GROUND - 46); if (SAVE && SAVE.bird) spr(IMG.bird, 0, 0, 16, 16, 136, GROUND - 52);
-  // 題字
+  spr(IMG.girl, 0, ROW.up, 32, 48, 120, GROUND - 46); if (D && D.bird) spr(IMG.bird, 0, 0, 16, 16, 136, GROUND - 52);
   g.save(); g.textAlign = 'center'; g.font = 'bold 40px serif';
-  g.shadowColor = 'rgba(255,200,120,.6)'; g.shadowBlur = 16; g.fillStyle = '#f4e6c4'; g.fillText('夜明けの城', VW / 2, 110); g.restore();
-  const B = TITLE_BTN(), hasSave = !!SAVE;
-  const labels = [titleConfirm > 0 ? 'もう一度で、記録を消してはじめる' : 'はじめから', 'つづきから'];
+  g.shadowColor = 'rgba(255,200,120,.6)'; g.shadowBlur = 16; g.fillStyle = '#f4e6c4'; g.fillText('夜明けの城', VW / 2, 100); g.restore();
+  const B = TITLE_BTN(), X = TITLE_DEL();
   B.forEach((b, i) => {
-    const on = i === 0 || hasSave, sel = i === titleSel;
-    g.fillStyle = sel ? (i === 0 && titleConfirm > 0 ? 'rgba(160,40,40,.85)' : 'rgba(255,210,122,.25)') : 'rgba(8,8,14,.65)'; g.fillRect(b.x, b.y, b.w, b.h);
+    const d = SLOTSV[i], sel = i === titleSel, del = titleDel === i && titleConfirm > 0;
+    g.fillStyle = del ? 'rgba(160,40,40,.85)' : sel ? 'rgba(255,210,122,.25)' : 'rgba(8,8,14,.7)'; g.fillRect(b.x, b.y, b.w, b.h);
     g.strokeStyle = sel ? '#ffd27a' : '#4a4460'; g.lineWidth = sel ? 2 : 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
-    g.fillStyle = on ? '#f4e6c4' : '#4a4460'; g.font = (i === 0 && titleConfirm > 0 ? '12px' : '15px') + ' sans-serif'; g.textAlign = 'center'; g.fillText(labels[i], b.x + b.w / 2, b.y + 21); g.textAlign = 'start';
-    if (i === 1 && hasSave) for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = cleared(n) ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + b.w + 8 + (n - 1) * 9, b.y + 13, 6, 6); }
+    g.textAlign = 'start'; g.font = 'bold 13px sans-serif'; g.fillStyle = '#ffd27a'; g.fillText('記録' + (i + 1), b.x + 10, b.y + 17);
+    g.font = '13px sans-serif'; g.fillStyle = '#f4e6c4';
+    if (del) { g.fillText('もう一度で、この記録を消す', b.x + 64, b.y + 25); }
+    else if (!d) { g.fillStyle = '#a49cb8'; g.fillText('空き ― はじめから', b.x + 64, b.y + 25); }
+    else { g.fillText(clearedOf(d) + '面クリア　' + fmtT(d.playT || 0), b.x + 64, b.y + 17);
+      for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = d.cleared && d.cleared[n] ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + 64 + (n - 1) * 9, b.y + 25, 6, 6); }
+      if (d.t) { const dt = new Date(d.t); g.font = '10px sans-serif'; g.fillStyle = '#8a84a0'; g.textAlign = 'end'; g.fillText((dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + dt.getHours() + ':' + String(dt.getMinutes()).padStart(2, '0'), b.x + b.w - 8, b.y + 15); g.textAlign = 'start'; } }
+    if (d) { const x = X[i]; g.fillStyle = del ? 'rgba(160,40,40,.85)' : 'rgba(8,8,14,.7)'; g.fillRect(x.x, x.y, x.w, x.h); g.strokeStyle = '#6a4a50'; g.lineWidth = 1; g.strokeRect(x.x + .5, x.y + .5, x.w - 1, x.h - 1); g.fillStyle = '#e0a0a0'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText('消す', x.x + x.w / 2, x.y + 16); g.textAlign = 'start'; }
   });
-  if (!window.TOUCH) { g.font = '11px sans-serif'; g.fillStyle = '#8a84a0'; keycap(VW / 2 - 70, 328, '↑'); keycap(VW / 2 - 52, 328, '↓'); g.fillText('えらぶ', VW / 2 - 32, 339); keycap(VW / 2 + 14, 328, 'E'); g.fillText('決める', VW / 2 + 34, 339); }
+  if (!window.TOUCH) { g.font = '11px sans-serif'; g.fillStyle = '#8a84a0'; const y = 340; g.fillStyle = 'rgba(8,8,14,.55)'; g.fillRect(VW / 2 - 175, y - 4, 350, 24); g.fillStyle = '#c8c0dc'; keycap(VW / 2 - 165, y, '↑'); keycap(VW / 2 - 147, y, '↓'); g.fillStyle = '#c8c0dc'; g.font = '11px sans-serif'; g.fillText('えらぶ', VW / 2 - 127, y + 11); keycap(VW / 2 - 70, y, 'E'); g.fillStyle = '#c8c0dc'; g.font = '11px sans-serif'; g.fillText('はじめる・つづける', VW / 2 - 50, y + 11); keycap(VW / 2 + 85, y, 'X'); g.fillStyle = '#c8c0dc'; g.font = '11px sans-serif'; g.fillText('記録を消す', VW / 2 + 105, y + 11); }
 }
 function titlePick(i) {
-  if (i === 1) { if (!SAVE) { SFX.clank(); return; } applySave(SAVE); openMap(SAVE.last); SFX.pick && SFX.pick(); return; }
-  if (SAVE && titleConfirm <= 0) { titleConfirm = 4; SFX.alert && SFX.alert(); return; }
-  wipeSave(); goto('new');
+  titleDel = -1; titleConfirm = 0; setSlot(i + 1); SAVE = readSlot(i + 1);
+  if (SAVE) { applySave(SAVE); openMap(SAVE.last); SFX.pick && SFX.pick(); return; }
+  goto('new');
+}
+function titleErase(i) {
+  if (!SLOTSV[i]) { SFX.clank(); return; }
+  if (titleDel !== i || titleConfirm <= 0) { titleDel = i; titleConfirm = 4; SFX.alert && SFX.alert(); return; }
+  wipeSlot(i + 1); loadSlots(); titleDel = -1; titleConfirm = 0; SFX.clank();
 }
 
 // ================= 入力 =================
@@ -185,8 +206,9 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (mode === 'title' || mode === 'map') e.stopImmediatePropagation();
   if (mode === 'title') {
-    if (['arrowup', 'arrowdown', 'w', 's'].includes(k)) { e.preventDefault(); const n = k === 'arrowup' || k === 'w' ? 0 : 1; if (n !== titleSel) { titleSel = n; titleConfirm = 0; SFX.pick && SFX.pick(); } }
+    if (['arrowup', 'arrowdown', 'w', 's'].includes(k)) { e.preventDefault(); const n = (titleSel + (k === 'arrowup' || k === 'w' ? SLOTS_N - 1 : 1)) % SLOTS_N; titleSel = n; titleConfirm = 0; titleDel = -1; SFX.pick && SFX.pick(); }
     if (['e', 'enter', ' ', 'z'].includes(k)) { e.preventDefault(); titlePick(titleSel); }
+    if (['x', 'delete', 'backspace'].includes(k)) { e.preventDefault(); titleErase(titleSel); }
     return;
   }
   if (mode === 'map') {
@@ -194,16 +216,16 @@ addEventListener('keydown', e => {
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) mapMove(k);
     else if (['e', 'enter', ' ', 'z'].includes(k)) enterStage(mapSel);
     else if (k === 'i' || k === 'tab') setTimeout(mapEquip, 0);
-    else if (k === 'q' || k === 'escape') { saveNow(); mode = 'title'; titleSel = 1; titleConfirm = 0; }
+    else if (k === 'q' || k === 'escape') { saveNow(); toTitle(); }
   }
 }, true);
 cv.addEventListener('pointerdown', e => {
   if (mode !== 'title' && mode !== 'map') return;
   const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH;
-  if (mode === 'title') { TITLE_BTN().forEach((b, i) => { if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { if (i !== titleSel) titleConfirm = 0; titleSel = i; titlePick(i); } }); return; }
+  if (mode === 'title') { const inB = b => px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h; TITLE_DEL().forEach((b, i) => { if (SLOTSV[i] && inB(b)) { titleSel = i; titleErase(i); } }); TITLE_BTN().forEach((b, i) => { if (inB(b)) { titleSel = i; titlePick(i); } }); return; }
   const mb = typeof MENU_BTN !== 'undefined' ? MENU_BTN : null;
   if (mb && px >= mb.x && px < mb.x + mb.w && py >= mb.y && py < mb.y + mb.h) { mapEquip(); return; }
-  if (window.TOUCH && px > VW - 90 && py > VH - 30) { saveNow(); mode = 'title'; titleSel = 1; return; }
+  if (window.TOUCH && px > VW - 90 && py > VH - 30) { saveNow(); toTitle(); return; }
   if (mode === 'map') { mapTouch = { px, py }; return; }
   for (let n = 1; n <= STAGES_NOW; n++) { const p = NODES[n]; if (Math.hypot(px - p.x, py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
 });
