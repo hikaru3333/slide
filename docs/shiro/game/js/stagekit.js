@@ -83,7 +83,7 @@ function defineStage(n, D) {
       if (mode !== 'play') return;
       if (!SK.bossOn && !SK.bossDead && inRect(girl.x, girl.y, D.arena) && (!D.needMid || S.mid[n])) { SK.bossOn = true; if (D.onBoss) D.onBoss(); }
       if (SK.bossDead) { SK.deadT += dt; if (SK.deadT > 2.5 && !SK.stairs && (!D.needKey || SK.gotKey)) { SK.stairs = true; MAP[D.stairs[1]][D.stairs[0]] = 'U'; dirty = true; SFX.gate(); for (let k = 0; k < 5; k++) tone(392 * [1, 1.25, 1.5, 2, 1.5][k], 392, .7, 'triangle', .05, k * .3); } }
-      if (SK.stairs && Math.abs(girl.x - TC(D.stairs[0])) < 14 && Math.abs(girl.y - (D.stairs[1] + .8) * TS) < 14) { mode = 'next'; fade = 0; }
+      if (SK.stairs && Math.abs(girl.x - TC(D.stairs[0])) < 14 && Math.abs(girl.y - (D.stairs[1] + .8) * TS) < 14) askExit();
     };
     ground = null; dirty = true; scanLights(); scanTrays(); S.trays = {}; S.propHit = {}; S.kegs = {};
     enemies.length = 0; pickups.length = 0; bolts.length = 0; bombs.length = 0; rings.length = 0; fires.length = 0; fshots.length = 0; hazards.length = 0; pend.length = 0;

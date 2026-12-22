@@ -150,12 +150,13 @@ function mapHUD() {
 function mapDir(dx, dy) {
   const d0 = Math.hypot(dx, dy) || 1; dx /= d0; dy /= d0;
   const cur = NODES[mapSel], top = Math.min(maxOpen(), STAGES_NOW); let best = 0, bs = .3;
-  for (const n of [mapSel - 1, mapSel + 1]) { if (n < 1 || n > top) continue;
+  for (const n of [mapSel + 1, mapSel - 1]) { // 同じ向きなら先の部屋を優先
+    if (n < 1 || n > top) continue;
     // 道の出だしの向きと、部屋そのものの向きの、合っている方で比べる
     const cosTo = (vx, vy) => (vx * dx + vy * dy) / (Math.hypot(vx, vy) || 1);
     let c = cosTo(NODES[n].x - cur.x, NODES[n].y - cur.y);
     if (typeof routePts === 'function') { const pts = n > mapSel ? routePts(mapSel) : routePts(n).reverse(); c = Math.max(c, cosTo(pts[1][0] - cur.x, pts[1][1] - cur.y)); }
-    if (c > bs) { bs = c; best = n; } }
+    if (c > bs + .02) { bs = c; best = n; } }
   if (best) { mapSel = best; SFX.pick && SFX.pick(); } else SFX.clank();
 }
 function mapMove(k) {

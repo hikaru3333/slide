@@ -313,7 +313,7 @@ function stage5Hooks() {
     // 大掘削車の間に入ったら戦い
     if (!S5.bossOn && !S5.bossDead && girl.x < 31.6 * TS && girl.y < 18 * TS && S.mid[5]) S5.bossOn = true;
     if (S5.bossDead) { S5.deadT += dt; if (S5.deadT > 2.5 && !S5.stairs) { S5.stairs = true; MAP[3][16] = 'U'; dirty = true; SFX.gate(); for (let k = 0; k < 5; k++) tone(392 * [1, 1.25, 1.5, 2, 1.5][k], 392, .7, 'triangle', .05, k * .3); } }
-    if (S5.stairs && Math.abs(girl.x - T5(16)) < 14 && Math.abs(girl.y - 3.8 * TS) < 14) { mode = 'next'; fade = 0; }
+    if (S5.stairs && Math.abs(girl.x - T5(16)) < 14 && Math.abs(girl.y - 3.8 * TS) < 14) askExit();
   };
 }
 

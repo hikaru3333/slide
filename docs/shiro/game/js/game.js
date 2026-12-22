@@ -175,7 +175,7 @@ cv.addEventListener('pointerdown', e => {
   if (mode === 'end') { if (endT > 5) { if (window.afterEnd) afterEnd(); else location.reload(); } return; }
   if (mode === 'play' && !window.TOUCH && typeof MENU_BTN !== 'undefined') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, b = MENU_BTN; if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { openEquip(false); return; } }
   if (mode === 'craft' && (e.clientX - r.left) / r.width * VW > VW - 54 && (e.clientY - r.top) / r.height * VH < 24) { craftKey('q'); return; }
-  if (mode === 'craft') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, i = craftCells.findIndex(c => !c.ghost && px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h); if (i >= 0) { if (i === craftSel) craftKey('e'); else craftSel = i; } return; }
+  if (mode === 'craft') { const px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, i = craftCells.findIndex(c => !c.ghost && px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h); if (i >= 0) { if (i === craftSel || craftCells[i].now) { craftSel = i; craftKey('e'); } else craftSel = i; } return; }
   if (mode !== 'play') return;
   const lev = leverTargets().find(t => Math.abs(t.x - x) < 18 && Math.abs(t.y - y) < 18);
   if (lev) return sendBird(lev);
@@ -559,7 +559,7 @@ function updateGirl(dt) {
     girl.t += dt; girl.stepT += dt; if (girl.stepT > .28) { girl.stepT = 0; SFX.step(); }
   } else girl.t = 0;
   meleeTick(dt);
-  if (STAGE === 1 && S.exit && girl.y < 25.3 * TS && girl.y > 24 * TS && Math.abs(girl.x - 30.5 * TS) < 14) { mode = 'next'; fade = 0; }
+  if (STAGE === 1 && S.exit && girl.y < 25.3 * TS && girl.y > 24 * TS && Math.abs(girl.x - 30.5 * TS) < 14) askExit();
   /* 1面：ボス戦の最中に門の外へ出てしまったら、門を開け直してボスを眠らせる（閉じ込められ防止） */ if (STAGE === 1 && !S.bossDead && S.bossLock && mode === 'play' && (girl.y < 24.5 * TS || girl.x > 39 * TS)) { S.bossLock = false; dirty = true; const b = enemies.find(n => n.kind === 'boss'); if (b && b.st !== 'dying') { b.st = 'sleep'; b.t = 0; } }
   if (STAGE === 1 && !S.bossDead && !S.bossLock && girl.y > 26 * TS && girl.x < 39 * TS) { S.bossLock = true; dirty = true; SFX.gate(); shake = 4; const b = enemies.find(n => n.kind === 'boss'); if (b) { b.st = 'wake'; b.t = 0; } }
 }

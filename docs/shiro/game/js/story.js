@@ -153,5 +153,5 @@
   // 地図：選んでいる部屋の勲章と、「絵」のボタン
   const _hud = mapHUD; mapHUD = function () { _hud(); const b = ALB; g.fillStyle = '#2a2230'; g.fillRect(b.x, b.y, b.w, b.h); g.strokeStyle = '#a8752e'; g.lineWidth = 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1); g.fillStyle = '#c8a050'; g.fillRect(b.x + 6, b.y + 4, 16, 12); g.fillStyle = '#2c5288'; g.fillRect(b.x + 8, b.y + 6, 12, 8); g.fillStyle = '#e8d8b0'; g.fillRect(b.x + 8, b.y + 11, 12, 3); g.fillStyle = '#e4dcf0'; g.font = '11px sans-serif'; g.textAlign = 'start'; g.fillText('絵', b.x + 28, b.y + 14); if (!window.TOUCH) keycap(b.x + b.w - 19, b.y + 2, 'P'); if (fresh) { g.fillStyle = '#ff6a5a'; g.beginPath(); g.arc(b.x + 2, b.y + 2, 4, 0, 7); g.fill(); }
     /* クリアの印：地図の上に少しのあいだ出るだけ。操作は止めない */ if (toast && toastT < 3) { toastT += 1 / 60; const k = Math.min(1, toastT * 5, (3 - toastT) * 3); g.globalAlpha = k; g.fillStyle = 'rgba(8,8,14,.85)'; g.fillRect(VW / 2 - 56, 40, 112, 34); drawMedals(VW / 2, 57, toast[1], 32); g.globalAlpha = 1; }
-    if (cleared(mapSel)) { g.fillStyle = 'rgba(8,8,14,.7)'; g.fillRect(VW / 2 - 50, VH - 66, 100, 30); drawMedals(VW / 2, VH - 51, (SAVE.medal || {})[mapSel] || [1, 0, 0]); } };
+    if (cleared(mapSel)) { drawMedals(window.TOUCH ? VW - 142 : VW - 50, VH - 15, (SAVE.medal || {})[mapSel] || [1, 0, 0]); } };
 })();

@@ -289,7 +289,7 @@ function stage3Hooks() {
     checkFall();
     for (const b of BLADES3) { const o = bladeBob(b); if (Math.abs(girl.x - o.x) < 13 && Math.abs(girl.y - 10 - o.y) < 15) hurtGirl(1, girl.x + (girl.x < o.x ? 20 : -20), girl.y); }
     if (S3.bossDead) { S3.deadT += dt; if (S3.deadT > 2.5 && !S3.stairs) { S3.stairs = true; MAP[24][22] = 'U'; dirty = true; SFX.craft(); for (let k = 0; k < 30; k++) burst(22.5 * TS, 24.5 * TS, '#ffd27a', 1); } }
-    if (S3.stairs && Math.abs(girl.x - 22.5 * TS) < 14 && Math.abs(girl.y - 24.8 * TS) < 14) { mode = 'next'; fade = 0; }
+    if (S3.stairs && Math.abs(girl.x - 22.5 * TS) < 14 && Math.abs(girl.y - 24.8 * TS) < 14) askExit();
   };
 }
 

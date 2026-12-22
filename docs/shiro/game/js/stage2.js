@@ -312,7 +312,7 @@ HOOK.update = (dt) => {
   }
   // ボスを倒したら、上へ続く階段が現れる
   if (S2.bossDead) { S2.deadT += dt; if (S2.deadT > 2 && !S2.stairs) { S2.stairs = true; MAP[13][40] = 'U'; dirty = true; SFX.craft(); for (let k = 0; k < 30; k++) burst(40.5 * TS, 13.5 * TS, '#ffd27a', 1); } }
-  if (S2.stairs && mode === 'play' && Math.abs(girl.x - 40.5 * TS) < 14 && Math.abs(girl.y - 13.8 * TS) < 14) { mode = 'next'; fade = 0; }
+  if (S2.stairs && mode === 'play' && Math.abs(girl.x - 40.5 * TS) < 14 && Math.abs(girl.y - 13.8 * TS) < 14) askExit();
 };
 // 水を流したとき、水路の中にいたら岸へ押し出す
 function pushOutOfWater() {
