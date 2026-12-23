@@ -128,7 +128,7 @@ function dexSources(k) {
   return out.sort((a, b) => b.p - a.p);
 }
 // 面の並びを短く：続きは「-」でつなぐ。長いときは最初と最後だけ
-const stTxt = st => { const G = []; for (const s of st) { const q = G[G.length - 1]; if (q && q[1] === s - 1) q[1] = s; else G.push([s, s]); } const t = G.map(([a, b]) => a === b ? a : b === a + 1 ? a + ',' + b : a + '-' + b).join(','); return t.length <= 7 ? t : st[0] + '-' + st[st.length - 1]; };
+const stTxt = st0 => { const st = [...new Set(st0.map(Math.floor))]; /* 裏の面は、近い番号にまとめて出す */ const G = []; for (const s of st) { const q = G[G.length - 1]; if (q && q[1] === s - 1) q[1] = s; else G.push([s, s]); } const t = G.map(([a, b]) => a === b ? a : b === a + 1 ? a + ',' + b : a + '-' + b).join(','); return t.length <= 7 ? t : st[0] + '-' + st[st.length - 1]; };
 const pctTxt = p => p >= .995 ? '100%' : p >= .1 ? Math.round(p * 100) + '%' : p >= .001 ? (p * 100).toFixed(1) + '%' : (p * 100).toFixed(2) + '%';
 
 // ---- 絵：シルエット（未開放）と灰色のカード ----
@@ -218,3 +218,5 @@ function dexDigits(txt, cx, y) {
   const wd = txt.length * 5; let xx = cx - wd / 2;
   for (const ch of txt) { if (ch === '-') { g.fillStyle = '#c8c0d8'; g.fillRect(xx, y - 1, 3, 1); } else if (ch === ',') { g.fillStyle = '#c8c0d8'; g.fillRect(xx + 1, y + 1, 1, 2); } else digitsC(+ch, xx, y, '#ffe29a'); xx += 5; }
 }
+// 裏の面の敵（出る面）
+Object.assign(ENEMY_ST, { mossling: [4, 7.5, 17.5], stoneimp: [4, 7.5, 8.5, 18.5], crow: [8.5, 18.5], lizard: [18.5], mosstoad: [7.5], moonserpent: [7.5], gargoyle: [8.5], gatekeeper: [8.5], hornbeetle: [17.5], dragonbloom: [17.5], rooflizard: [18.5], crowking: [18.5], mossguard: [4], rootking: [14] });

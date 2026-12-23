@@ -48,7 +48,7 @@
     19: { cap: '#14201f', amb: 124, mote: 'spark', wall: (c, r) => { panel(c, r, { w: 32, base: '#36504e', lo: '#1c2c2c', hi: '#5c8480' }); for (let x = 0; x < N; x += 32) { c.fillStyle = '#7aa8a0'; c.fillRect(x + 6, 8, 2, 2); c.fillRect(x + 26, 8, 2, 2); c.fillRect(x + 6, 48, 2, 2); c.fillRect(x + 26, 48, 2, 2); } c.fillStyle = '#a85a34'; c.fillRect(0, 18, N, 5); c.fillStyle = '#e0905a'; c.fillRect(0, 18, N, 1); skirt(c, '#1e302e', '#5c8480'); }, deco: ['plan', 'jars', 'pipe', 'cables'] },
     20: { cap: '#1c1a1a', amb: 0, mote: 'spark', wall: (c, r) => { panel(c, r, { w: 64, base: '#454350', lo: '#22212a', hi: '#6e6c80' }); for (let x = 0; x < N; x += 64) for (let y = 4; y < 54; y += 12) { c.fillStyle = '#c8a050'; c.fillRect(x + 6, y, 3, 3); c.fillRect(x + 57, y, 3, 3); } c.fillStyle = '#8a6a34'; c.fillRect(0, 24, N, 4); c.fillStyle = '#d0a850'; c.fillRect(0, 24, N, 1); skirt(c, '#26242e', '#8a6a34'); }, deco: [] },
   };
-  window.LOOK = T;
+  window.LOOK = T; window.LOOKKIT = { stones, planks, plates, earth2, cobble, bricks, skirt, panel, grain, mix }; window.lookTheme = n => theme(n);
 
   // ---------------- 壁の飾り（32×64。y=56 が床ぎわ） ----------------
   const D = {

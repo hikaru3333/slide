@@ -52,7 +52,12 @@ function applySave(d) {
 window.moveKnown = () => !!(SAVE && SAVE.cleared && SAVE.cleared[1]);
 const cleared = n => !!(SAVE && SAVE.cleared && SAVE.cleared[n]);
 // 開いている部屋：1面と、クリアした面のすぐ次まで。先の面をクリアしていれば、途中の面（とばした面）も開いている
-const unlocked = n => { if (n === 1) return true; for (let k = n - 1; k <= STAGES_NOW; k++) if (cleared(k)) return true; return false; };
+// 裏の面（7.5・8.5・17.5・18.5）は、隠し階段を見つけたとき（SAVE.open）か、手前の裏の面をクリアしたときに開く
+const BRANCH = { 7.5: [4, 8.5], 8.5: [7.5, 10], 17.5: [14, 18.5], 18.5: [17.5, 20] }; // 番号: [手前, 先]
+const ALL_ST = Array.from({ length: STAGES_NOW }, (_, i) => i + 1).concat(Object.keys(BRANCH).map(Number));
+const EDGES = Array.from({ length: 29 }, (_, i) => [i + 1, i + 2]).concat([[4, 7.5], [7.5, 8.5], [8.5, 10], [14, 17.5], [17.5, 18.5], [18.5, 20]]);
+const nextTo = n => EDGES.filter(e => e.includes(n)).map(e => e[0] === n ? e[1] : e[0]);
+const unlocked = n => { if (n === 1) return true; const B = BRANCH[n]; if (B) return !!(SAVE && SAVE.open && SAVE.open[n]) || cleared(n) || (B[0] % 1 > 0 && cleared(B[0])); if ((n === 10 && cleared(8.5)) || (n === 20 && cleared(18.5))) return true; for (let k = n - 1; k <= STAGES_NOW; k++) if (cleared(k)) return true; return false; };
 const clearedCount = () => { let c = 0; for (let n = 1; n <= STAGES_NOW; n++) if (cleared(n)) c++; return c; };
 
 // ページを読み直して、次の場面へ（#go=面 / #map=面 / #new）
@@ -75,13 +80,15 @@ window.boot = function () {
   toTitle(); fade = 1;
 };
 function toTitle() { mode = 'title'; loadSlots(); titleSel = SLOT - 1; titleConfirm = 0; titleDel = -1; }
-function openMap(n) { mode = 'map'; fade = 1; mapSel = Math.max(1, Math.min(n || (SAVE && SAVE.last) || 1, maxOpen())); mapPos = null; }
+function openMap(n) { mode = 'map'; fade = 1; mapSel = [n, SAVE && SAVE.last, maxOpen()].find(k => k && ALL_ST.includes(k) && unlocked(k)) || 1; mapPos = null; }
 const maxOpen = () => { let m = 1; for (let n = 1; n <= STAGES_NOW; n++) if (unlocked(n)) m = n; return m; };
 
 // 面をクリアした（game.js から呼ばれる）
 window.stageClear = function () {
   if (!SAVE) { location.reload(); return; }
-  const d = snapshot(); d.cleared[STAGE] = 1; d.last = Math.min(STAGES_NOW, STAGE + 1); writeSave(d);
+  const d = snapshot(); d.cleared[STAGE] = 1; d.last = Math.min(STAGES_NOW, STAGE + 1);
+  if (S.exitTo) { d.open = d.open || {}; d.open[S.exitTo] = 1; d.last = S.exitTo; d.openNew = S.exitTo; } else if (BRANCH[STAGE]) d.last = BRANCH[STAGE][1];
+  writeSave(d);
   goto('map=' + d.last);
 };
 // 最後の面のエンディングを見終えた
@@ -151,22 +158,19 @@ function mapHUD() {
 }
 // 押した向き（スマホは指を滑らせた向き）に道が伸びている、となりの部屋（一つ前か一つ先）へだけ進む
 function mapDir(dx, dy) {
-  const d0 = Math.hypot(dx, dy) || 1; dx /= d0; dy /= d0;
-  const cur = NODES[mapSel], top = Math.min(maxOpen(), STAGES_NOW); let best = 0, bs = .3;
-  for (const n of [mapSel + 1, mapSel - 1]) { // 同じ向きなら先の部屋を優先
-    if (n < 1 || n > top) continue;
-    // 道の出だしの向きと、部屋そのものの向きの、合っている方で比べる
-    const cosTo = (vx, vy) => (vx * dx + vy * dy) / (Math.hypot(vx, vy) || 1);
-    let c = cosTo(NODES[n].x - cur.x, NODES[n].y - cur.y);
-    if (typeof routePts === 'function') { const pts = n > mapSel ? routePts(mapSel) : routePts(n).reverse(); c = Math.max(c, cosTo(pts[1][0] - cur.x, pts[1][1] - cur.y)); }
-    if (c > bs + .02) { bs = c; best = n; } }
+  // 隣の部屋ひとつずつに、上下左右を重ならないように割り当てる（部屋の向き＋道の出だしの向きの合計が一番よい組み合わせ）
+  const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], cur = NODES[mapSel], N = nextTo(mapSel).filter(n => n <= STAGES_NOW && unlocked(n)), cosTo = (vx, vy, d) => (vx * d[0] + vy * d[1]) / (Math.hypot(vx, vy) || 1);
+  const sc = N.map(n => { const p = routePts(mapSel, n); return D4.map(d => cosTo(NODES[n].x - cur.x, NODES[n].y - cur.y, d) + .5 * cosTo(p[1][0] - cur.x, p[1][1] - cur.y, d)); });
+  let bs = -99, asg = []; const go = (i, used, sum, L) => { if (i === N.length) { if (sum > bs) { bs = sum; asg = L; } return; } for (let k = 0; k < 4; k++) if (!used.includes(k)) go(i + 1, [...used, k], sum + sc[i][k], [...L, k]); }; go(0, [], 0, []);
+  const w = D4.map(d => dx * d[0] + dy * d[1]), k = w.indexOf(Math.max(...w)); let best = N[asg.indexOf(k)] || 0;
+  if (!best) { let q = .55; N.forEach((n, i) => { if (sc[i][k] > q) { q = sc[i][k]; best = n; } }); }
   if (best) { mapSel = best; SFX.pick && SFX.pick(); } else SFX.clank();
 }
 function mapMove(k) {
   const D = { arrowright: [1, 0], d: [1, 0], arrowleft: [-1, 0], a: [-1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] }[k];
   if (D) mapDir(D[0], D[1]);
 }
-function enterStage(n) { if (!unlocked(n) || n > STAGES_NOW) { SFX.clank(); return; } saveNow(); SFX.door && SFX.door(); goto('go=' + n); }
+function enterStage(n) { if (!unlocked(n) || !ALL_ST.includes(n)) { SFX.clank(); return; } saveNow(); SFX.door && SFX.door(); goto('go=' + n); }
 function mapEquip() { S.fromMap = true; openEquip(true); }
 
 // ================= タイトル =================
@@ -191,6 +195,7 @@ function drawTitle() {
     else if (!d) { g.fillStyle = '#a49cb8'; g.fillText('空き ― はじめから', b.x + 64, b.y + 25); }
     else { g.fillText(clearedOf(d) + '面クリア　' + fmtT(d.playT || 0), b.x + 64, b.y + 17);
       for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = d.cleared && d.cleared[n] ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + 64 + (n - 1) * 9, b.y + 25, 6, 6); }
+      for (const [i, n] of [7.5, 8.5, 17.5, 18.5].entries()) if (d.open && Object.keys(d.open).length || d.cleared && d.cleared[n]) { const X = b.x + 64 + 184 + i * 9, Y = b.y + 28; g.fillStyle = d.cleared && d.cleared[n] ? '#9fd8ff' : '#33425e'; g.beginPath(); g.moveTo(X, Y - 4); g.lineTo(X + 4, Y); g.lineTo(X, Y + 4); g.lineTo(X - 4, Y); g.fill(); }
       if (d.t) { const dt = new Date(d.t); g.font = '10px sans-serif'; g.fillStyle = '#8a84a0'; g.textAlign = 'end'; g.fillText((dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + dt.getHours() + ':' + String(dt.getMinutes()).padStart(2, '0'), b.x + b.w - 8, b.y + 15); g.textAlign = 'start'; } }
     if (d) { const x = X[i]; g.fillStyle = del ? 'rgba(160,40,40,.85)' : 'rgba(8,8,14,.7)'; g.fillRect(x.x, x.y, x.w, x.h); g.strokeStyle = '#6a4a50'; g.lineWidth = 1; g.strokeRect(x.x + .5, x.y + .5, x.w - 1, x.h - 1); g.fillStyle = '#e0a0a0'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText('消す', x.x + x.w / 2, x.y + 16); g.textAlign = 'start'; }
   });
@@ -234,7 +239,7 @@ cv.addEventListener('pointerdown', e => {
   if (mb && px >= mb.x && px < mb.x + mb.w && py >= mb.y && py < mb.y + mb.h) { mapEquip(); return; }
   if (window.TOUCH && px > VW - 90 && py > VH - 30) { saveNow(); toTitle(); return; }
   if (mode === 'map') { mapTouch = { px, py }; return; }
-  for (let n = 1; n <= STAGES_NOW; n++) { const p = NODES[n]; if (Math.hypot(px - p.x, py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
+  for (const n of ALL_ST) { const p = NODES[n]; if (BRANCH[n] && !unlocked(n)) continue; if (Math.hypot(px - p.x, py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
 });
 // 地図：指を滑らせたらその向きの部屋へ。滑らせずに離したら、触れた部屋を選ぶ（選んでいる部屋なら入る）
 let mapTouch = null;
@@ -242,7 +247,7 @@ cv.addEventListener('pointerup', e => {
   if (mode !== 'map' || !mapTouch) return; const t = mapTouch; mapTouch = null;
   const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * VW, py = (e.clientY - r.top) / r.height * VH, mx = px - t.px, my = py - t.py;
   if (Math.hypot(mx, my) > 24) { mapDir(mx, my); return; }
-  for (let n = 1; n <= STAGES_NOW; n++) { const p = NODES[n]; if (Math.hypot(t.px - p.x, t.py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
+  for (const n of ALL_ST) { const p = NODES[n]; if (BRANCH[n] && !unlocked(n)) continue; if (Math.hypot(t.px - p.x, t.py + (mcam || 0) - p.y) < 26) { if (n === mapSel && mapPos && Math.hypot(mapPos.x - p.x, mapPos.y - p.y) < 2) enterStage(n); else if (unlocked(n)) { mapSel = n; SFX.pick && SFX.pick(); } else SFX.clank(); return; } }
 });
 
 // ================= 毎フレーム =================

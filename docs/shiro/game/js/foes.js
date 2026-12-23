@@ -65,7 +65,7 @@ function flyMove(n, dx, dy) {
 const seesGirl = (n, R) => Math.hypot(girl.x - n.x, girl.y - n.y) < R && los(n.x, n.y - 20, girl.x, girl.y - 18);
 function famDrop(n, t, p) { if (Math.random() < p && !pickups.some(q => q.kind === 'f:' + t)) drop('f:' + t, n.x, n.y + 12, 1); }
 // ふだんの敵の落とすカードは控えめに（半分）
-function cardDrop(n, p) { if (Math.random() < p * .5) drop(rollCard(), n.x + 10, n.y + 14, 1); }
+function cardDrop(n, p) { if (STAGE % 1 && Math.random() < p * .45) drop(rollWeapon(), n.x - 10, n.y + 16, 1); if (Math.random() < p * (STAGE % 1 ? 1 : .5)) drop(rollCard(), n.x + 10, n.y + 14, 1); }
 
 // ---- 描画のちょっとした道具 ----
 function shadow(x, y, w) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y, w, w * .35, 0, 0, 7); g.fill(); }
