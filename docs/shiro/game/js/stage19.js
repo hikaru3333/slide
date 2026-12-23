@@ -229,7 +229,7 @@ defineStage(19, {
     const push = (e, r) => { const tx = e.x / TS | 0, ty = (e.y - 4) / TS | 0, b = beltAt19(tx, ty); if (b) move(e, b * 70 * dt, 0, r); };
     if (mode === 'play') push(girl, 6); for (const n of enemies) if (n.hp > 0 && (!isBig(n) || n.kind === 'protoking') && !n.h) push(n, n.kind === 'protoking' ? 28 : 8); /* ボスも運び帯で流れる */
     // 雷の塔：力をためて、組の塔へ雷が走る
-    const on = arcOn19(); if (on && !S19.wasOn) { tone(2400, 200, .4, 'sawtooth', .05); noise(.4, .06, 4000); shake = Math.max(shake, 3); } S19.wasOn = on;
+    const on = arcOn19(); if (on && !S19.wasOn) { const q = COILS19.map(([[a, b], [c, e]]) => [TC((a + c) / 2), TC((b + e) / 2)]).sort((a, b) => Math.hypot(a[0] - girl.x, a[1] - girl.y) - Math.hypot(b[0] - girl.x, b[1] - girl.y))[0]; sndAt(q[0], q[1], () => { tone(2400, 700, .3, 'sawtooth', .035); noise(.4, .05, 4000); }); shake = Math.max(shake, 3 * hearAt(q[0], q[1])); } S19.wasOn = on;
     S19.force = S19.force || []; COILS19.forEach((pr, i) => { S19.force[i] = Math.max(0, (S19.force[i] || 0) - dt); S19.fcd = S19.fcd || []; S19.fcd[i] = Math.max(0, (S19.fcd[i] || 0) - dt);
       // 少女が塔を叩くと、その組がすぐに放電する（3秒に一度）
       if (mode === 'play' && !S19.fcd[i] && pr.some(([x, y]) => (girl.atk > .03 && Math.hypot(girl.x - TC(x), girl.y - 16 - TC(y) + 20) < 46) || bolts.some(b => Math.hypot(b.x - TC(x), b.y + 14 - TC(y) + 20) < 18))) { S19.force[i] = .5; S19.fcd[i] = 3; tone(2400, 200, .4, 'sawtooth', .05); noise(.3, .06, 4000); } });

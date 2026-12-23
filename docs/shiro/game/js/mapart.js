@@ -116,8 +116,6 @@ function drawMapScene() {
   // 章のボスの部屋：暗闇の奥でかすかに赤く脈打つ
   const bossN = Math.ceil(Math.max(reveal + 1, 1) / 10) * 10;
   if (NODES[bossN] && !LIVE.includes(bossN)) { const p = NODES[bossN], a = .12 + .07 * Math.sin(time * 1.8); const gr = g.createRadialGradient(p.x, p.y - 20, 0, p.x, p.y - 20, 70); gr.addColorStop(0, `rgba(200,30,40,${a})`); gr.addColorStop(1, 'rgba(200,30,40,0)'); g.fillStyle = gr; g.fillRect(p.x - 70, p.y - 90, 140, 140); }
-  // 裏の道の気配：面をクリアしたのにまだ見つけていないとき、部屋の外で小さな光がまたたく
-  for (const [n, x, y, col] of [[7.5, 478, 898, '170,215,255'], [17.5, 556, 560, '170,235,120']]) if (cleared(BRANCH[n][0]) && !BR.includes(n)) { const a = Math.max(0, Math.sin(time * 1.3)); g.fillStyle = `rgba(${col},${a * .9})`; g.fillRect(x - 1 - 3 * a, y, 6 * a + 2, 1); g.fillRect(x, y - 3 * a, 1, 6 * a + 1); const gr = g.createRadialGradient(x, y, 0, x, y, 16); gr.addColorStop(0, `rgba(${col},${a * .35})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(x - 16, y - 16, 32, 32); }
   // 順路：行ける所は金の足あと（裏の道は青い足あと）、次へはかすかな点線
   for (const [a, b] of [...EOPEN, ...NEXT.map(n => [n - 1, n])]) { const open = LIVE.includes(b), br = a % 1 || b % 1, pts = alongPts(routePts(a, b), open ? 9 : 12);
     pts.forEach(([x, y], i) => { if (i % 2 || !vis(y, y)) return; g.fillStyle = open ? `rgba(${br ? '160,215,255' : '255,214,130'},${.55 + .3 * Math.sin(time * 3 - i * .4)})` : 'rgba(180,170,210,.35)'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, open ? 3 : 2, open ? 3 : 2); }); }

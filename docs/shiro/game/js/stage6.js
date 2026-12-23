@@ -214,7 +214,7 @@ defineStage(6, {
     if (girl.coal && S.eq.fam === 'wyvern') { /* 飛竜がいれば、近くの氷も少しずつ溶ける */ }
     // つらら：北の倉（雪の広間）で、天井から落ちてくる
     if (inRect(girl.x, girl.y, STORE6)) { S6.iceT -= dt; if (S6.iceT <= 0) { S6.iceT = 1.6 + Math.random(); const x = girl.x + (Math.random() - .5) * 160, y = girl.y + (Math.random() - .5) * 110; if (!solidAt(x / TS | 0, y / TS | 0)) S6.ice.push({ x, y, t: 0, warn: .9 }); } }
-    for (let i = S6.ice.length - 1; i >= 0; i--) { const r = S6.ice[i], was = r.t < r.warn; r.t += dt; if (was && r.t >= r.warn) { SFX.thunk(); for (let q = 0; q < 8; q++) sparks(r.x, r.y - 4, '#dff2ff', 1); if (Math.hypot(girl.x - r.x, (girl.y - r.y) * 1.3) < 18) hurtGirl(1, r.x, r.y - 10); } if (r.t > r.warn + 2) S6.ice.splice(i, 1); }
+    for (let i = S6.ice.length - 1; i >= 0; i--) { const r = S6.ice[i], was = r.t < r.warn; r.t += dt; if (was && r.t >= r.warn) { sndAt(r.x, r.y, SFX.thunk); for (let q = 0; q < 8; q++) sparks(r.x, r.y - 4, '#dff2ff', 1); if (Math.hypot(girl.x - r.x, (girl.y - r.y) * 1.3) < 18) hurtGirl(1, r.x, r.y - 10); } if (r.t > r.warn + 2) S6.ice.splice(i, 1); }
   },
   lights(L) { for (const v of VENTS6) if (vent6(v) === 'blow') L.push({ x: (v.x + 1) * TS, y: (v.y0 + 2) * TS, r: 60 }); const fw = enemies.find(e => e.kind === 'frostworks' && e.st === 'bliz' && e.safe); if (fw) for (const [x, y] of fw.safe) L.push({ x, y, r: 90 }); },
 });

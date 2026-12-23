@@ -85,7 +85,7 @@ FOES.pincrab = {
     if (n.st === 'idle') { if (seesGirl(n, 220)) n.st = 'walk'; return; }
     n.face = dx >= 0 ? 1 : -1; n.cd -= dt;
     if (n.st === 'walk') { const px = -dy / d, py = dx / d, sw = Math.sin(n.t * 3) > 0 ? 1 : -1; move(n, (dx / d * .8 + px * sw * .6) * 120 * dt, (dy / d * .8 + py * sw * .6) * 120 * dt, 8); if (d < 24 && n.cd <= 0) { n.st = 'pinch'; n.t = 0; } }
-    else if (n.st === 'pinch') { if (n.t > .25 && !n.did) { n.did = 1; SFX.thunk(); if (d < 30 && !(girl.inv > 0)) { hurtGirl(1, n.x, n.y); S12.held = 2.6; S12.holder = n; S12.sq = 0; n.st = 'drag'; n.t = 0; n.dg = Math.atan2(-dy, -dx); return; } } if (n.t > .6) { n.st = 'walk'; n.cd = 2; n.did = 0; } }
+    else if (n.st === 'pinch') { if (n.t > .25 && !n.did) { n.did = 1; tone(1700, 900, .05, 'triangle', .04); tone(1500, 800, .05, 'triangle', .03, .06); if (d < 30 && !(girl.inv > 0)) { hurtGirl(1, n.x, n.y); S12.held = 2.6; S12.holder = n; S12.sq = 0; n.st = 'drag'; n.t = 0; n.dg = Math.atan2(-dy, -dx); return; } } if (n.t > .6) { n.st = 'walk'; n.cd = 2; n.did = 0; } }
     else if (n.st === 'drag') { // 掴んだまま後ずさりして、少女を引きずる（壁にはめり込まない）
       if (!(S12.holder === n && S12.held > 0)) { n.st = 'walk'; n.cd = 2.2; n.did = 0; return; }
       const v = 70; if (move(n, Math.cos(n.dg) * v * dt, Math.sin(n.dg) * v * dt, 8)) n.dg += 1.6 + Math.random();

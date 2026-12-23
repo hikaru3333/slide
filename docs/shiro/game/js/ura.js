@@ -167,10 +167,10 @@ function rootBit(gg, X, Y, x, y) { gg.strokeStyle = hsh(y, x) < .5 ? '#5a3c22' :
 window.secretUpdate = (f => function (dt) {
   f(dt); const D = hidD(); if (!D || HR.st !== STAGE || mode !== 'play') return; S.exitTo = 0; HR.hitT -= dt;
   const X = TC(D.door[0]), Y = TC(D.door[1]);
-  // 壁：近くで三回叩く（矢や弾でもよい）。爆発なら一発
-  if (!HR.open) { const w = bolts.some(b => Math.hypot(b.x - X, b.y + 10 - Y) < 30) || (girl.atk > .03 && Math.hypot(girl.x - X, girl.y - 6 - Y) < 64);
+  // 壁：まわりよりほんの少し色がちがうだけ。その前で壁に向いて三回叩く（矢や弾でもよい）。爆発なら一発。叩くとひびが見えてくる
+  if (!HR.open) { const w = bolts.some(b => Math.hypot(b.x - X, b.y + 10 - Y) < 24) || (girl.atk > .03 && girl.dir === (D.side ? 'right' : 'down') && Math.abs(D.side ? girl.y - 6 - Y : girl.x - X) < 20 && Math.hypot(girl.x - X, girl.y - 6 - Y) < 48);
     if (w && HR.hitT <= 0) { HR.hitT = .3; HR.hits++; SFX.thunk(); shake = Math.max(shake, 3); puffU(X, Y, 10, STAGE === 4 ? '#7a8a7a' : '#7a5030', 80, 200); if (HR.hits >= 3) hidOpen(D); }
-    if (Math.hypot(girl.x - X, girl.y - Y) < 180 && Math.random() < dt * 5) parts.push({ x: X + (D.side ? -14 : RU(-10, 10)), y: Y + (D.side ? RU(-10, 12) : -12), vx: D.side ? RU(-26, -8) : RU(-6, 6), vy: D.side ? RU(-8, 4) : RU(-26, -8), life: 1.4, col: STAGE === 4 ? 'rgba(170,220,255,.8)' : 'rgba(190,240,130,.8)', g: 0 }); }
+  }
   const b = enemies.find(n => n.hidden);
   if (!HR.on && !HR.dead && inRect(girl.x, girl.y, [D.arena[0] + 1, D.arena[1], D.arena[2], D.arena[3] - 1])) { HR.on = true; hidGate(D, true); SFX.gate(); }
   if (HR.dead) { HR.deadT += dt; if (HR.deadT > 2 && !HR.stairs) { HR.stairs = true; hidGate(D, false); MAP[D.stairs[1]][D.stairs[0]] = 'U'; dirty = true; SFX.gate(); for (let k = 0; k < 6; k++) tone(392 * [1, 1.2, 1.5, 1.8, 2, 2.4][k], 392, .8, 'triangle', .05, k * .22); }
@@ -178,16 +178,17 @@ window.secretUpdate = (f => function (dt) {
 })(window.secretUpdate);
 window.secretExplode = (f => function (x, y, R) { f(x, y, R); const D = hidD(); if (D && HR.st === STAGE && !HR.open && Math.hypot(TC(D.door[0]) - x, TC(D.door[1]) - y) < R + 26) hidOpen(D); })(window.secretExplode);
 window.secretLights = (f => function (L) { f(L); const D = hidD(); if (!D || HR.st !== STAGE) return; const X = TC(D.door[0]), Y = TC(D.door[1]);
-  if (!HR.open) L.push({ x: X - (D.side ? 12 : 0), y: Y - (D.side ? 0 : 12), r: 34 + 5 * Math.sin(time * 2.3) });
+  if (!HR.open && HR.hits) L.push({ x: X - (D.side ? 12 : 0), y: Y - (D.side ? 0 : 12), r: 34 + 5 * Math.sin(time * 2.3) });
   if (girl.x > (D.area[0] - 6) * TS && girl.y > (D.area[1] - 4) * TS && (HR.open)) { for (const [x, y, r] of hidShafts(D)) L.push({ x, y, r: r * (.75 + .25 * moonK(x)) }); L.push({ x: girl.x, y: girl.y - 14, r: 120 }); if (HR.on || HR.dead) L.push({ x: TC((D.arena[0] + D.arena[2]) / 2), y: TC((D.arena[1] + D.arena[3]) / 2), r: 330 }); } })(window.secretLights);
 const moonK = x => { const v = Math.sin(time * .9 + x * .013) + Math.sin(time * 2.3 + x * .031) * .5; return Math.max(.15, Math.min(1, .62 + v * .4)); };
 const hidShafts = D => D._s || (D._s = (STAGE === 4 ? [[70, 34], [76, 39], [86, 43], [92, 40], [84, 38], [88, 32], [95, 30], [80, 28], [70, 25], [92, 26]] : [[65, 21], [70, 26], [78, 26], [83, 29], [74, 31], [66, 36], [69, 43], [73, 39], [79, 35]]).map(([x, y]) => [TC(x), TC(y), 74]));
 window.secretObjs = (f => function (objs) {
   f(objs); const D = hidD(); if (!D || HR.st !== STAGE) return; const X = D.door[0] * TS, Y = D.door[1] * TS, on = (x, y, r) => x > cam.x - r && x < cam.x + VW + r && y > cam.y - r && y < cam.y + VH + r;
   if (on(X, Y, 80)) objs.push({ y: HR.open ? -1e5 : Y + TS + 1, d: () => { const a = .5 + .3 * Math.sin(time * 2.3), h = HR.hits;
+    if (!HR.open && !h) { g.fillStyle = STAGE === 4 ? 'rgba(120,170,150,.13)' : 'rgba(190,130,70,.15)'; g.fillRect(X, Y, TS, TS); return; }
     if (STAGE === 4) { // 苔のしみ出したひび。奥から月の光がもれる
       if (HR.open) { Eo('rgba(170,220,255,.12)', X + 4, Y + 18, 26, 18); return; }
-      g.fillStyle = 'rgba(10,10,14,.75)'; g.fillRect(X, Y, 10, TS); Li('#0a0a10', 3 + h, X, Y + 2, X + 7, Y + 10, X + 2, Y + 18, X + 9, Y + 25, X + 3, Y + 32); Li(`rgba(190,230,255,${a})`, 1.5 + h * .8, X, Y + 2, X + 7, Y + 10, X + 2, Y + 18, X + 9, Y + 25, X + 3, Y + 32); if (h) Li(`rgba(190,230,255,${a})`, 1.5, X + 2, Y + 18, X - 8, Y + 14, X - 13, Y + 20); for (let k = 0; k < 14; k++) Eo(k % 3 ? '#3a6a38' : '#6aa84a', X - 2 - hsh(k, 2) * 22, Y - 2 + hsh(k, 5) * 36, 3.4, 1.8); return; }
+      g.fillStyle = 'rgba(10,10,14,.75)'; g.fillRect(X, Y, 10, TS); Li('#0a0a10', 3 + h, X, Y + 2, X + 7, Y + 10, X + 2, Y + 18, X + 9, Y + 25, X + 3, Y + 32); Li(`rgba(190,230,255,${a})`, 1.5 + h * .8, X, Y + 2, X + 7, Y + 10, X + 2, Y + 18, X + 9, Y + 25, X + 3, Y + 32); if (h) Li(`rgba(190,230,255,${a})`, 1.5, X + 2, Y + 18, X - 8, Y + 14, X - 13, Y + 20); return; }
     // 壁を突き破った太い根
     for (let k = 0; k < 6; k++) { const s = k - 2.5, x1 = X + 16 + s * 17, y1 = Y - 14 - (k * 7) % 13; if (HR.open && Math.abs(s) < 1) continue; Cu('#3a2414', 9 - h, X + 16 + s * 4, Y + 20, X + 16 + s * 10, Y - 6, x1, y1); Cu(k % 2 ? '#7a5230' : '#8e6238', 5.5 - h * .6, X + 15 + s * 4, Y + 20, X + 15 + s * 10, Y - 7, x1 - 1, y1 - 1); }
     if (!HR.open) { g.fillStyle = 'rgba(8,6,8,.8)'; g.beginPath(); g.ellipse(X + 16, Y + 12, 12, 13, 0, 0, 7); g.fill(); for (let k = 0; k < 4 - h; k++) Cu(k % 2 ? '#6e4a2a' : '#8a5e36', 5, X + 4 + k * 8, Y + 27, X + 20 - k * 5, Y + 10, X + 6 + k * 7, Y - 4); Eo(`rgba(190,240,130,${a * .5})`, X + 16, Y + 12, 7, 8); } for (let k = 0; k < 5; k++) Eo('#5aa04a', X + 2 + k * 8, Y - 8 - (k * 5) % 9, 4, 2, k); } });

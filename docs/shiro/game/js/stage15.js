@@ -98,7 +98,7 @@ FOES.coinroll = {
     if (n.hp <= 0) return; n.rot += dt * n.sp * .2;
     if (n.st === 'idle') { if (seesGirl(n, 230)) { n.st = 'spin'; n.t = 0; } return; }
     if (n.st === 'spin') { n.sp = Math.max(0, n.sp - dt * 300); if (n.t > .7) { n.st = 'roll'; n.t = 0; n.a = Math.atan2(dy, dx); n.sp = 180; tone(900, 1300, .15, 'triangle', .03); } }
-    else if (n.st === 'roll') { n.sp = Math.min(260, n.sp + dt * 120); const vx = Math.cos(n.a) * n.sp * dt, vy = Math.sin(n.a) * n.sp * dt, ox = n.x, oy = n.y; move(n, vx, 0, 10); if (Math.abs(n.x - ox) < Math.abs(vx) * .5) { n.a = Math.PI - n.a; SFX.thunk(); } move(n, 0, vy, 10); if (Math.abs(n.y - oy) < Math.abs(vy) * .5) { n.a = -n.a; SFX.thunk(); }
+    else if (n.st === 'roll') { n.sp = Math.min(260, n.sp + dt * 120); const vx = Math.cos(n.a) * n.sp * dt, vy = Math.sin(n.a) * n.sp * dt, ox = n.x, oy = n.y; move(n, vx, 0, 10); if (Math.abs(n.x - ox) < Math.abs(vx) * .5) { n.a = Math.PI - n.a; tone(2700, 2000, .08, 'triangle', .025); } move(n, 0, vy, 10); if (Math.abs(n.y - oy) < Math.abs(vy) * .5) { n.a = -n.a; tone(2700, 2000, .08, 'triangle', .025); }
       if (d < 18 && n.cd <= 0) { hurtGirl(1, n.x, n.y); n.cd = .8; } n.cd -= dt; if (n.t > 3.5 + Math.random()) { n.st = 'spin'; n.t = 0; } }
   },
   draw(n) {

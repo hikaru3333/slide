@@ -52,7 +52,7 @@ function s18tile(gg, x, y, c) {
 function fireCannon18(c, delay = 1) {
   if (c.busy > 0) return; c.busy = delay + .4; const X = TC(c.x), Y = TC(c.y) + 10; let L = 0; for (let y = c.y + 1; y < MH && !solidAt(c.x, y); y++) L = (y - c.y) * TS;
   lineShot(X, Y, Math.PI / 2, L, delay, 0); tone(1800, 1600, delay, 'square', .01);
-  later(delay, () => { S18.balls.push({ x: X, y: Y, vy: 420, hit: new Set(), L: Y + L }); SFX.boom(); shake = Math.max(shake, 5); for (let k = 0; k < 14; k++) parts.push({ x: X + (Math.random() - .5) * 16, y: Y, vx: (Math.random() - .5) * 60, vy: 20 + Math.random() * 60, life: .7, col: 'rgba(200,200,200,.6)', g: -20 }); c.kick = .3; });
+  later(delay, () => { S18.balls.push({ x: X, y: Y, vy: 420, hit: new Set(), L: Y + L }); sndAt(X, Y, SFX.boom); shake = Math.max(shake, 5 * hearAt(X, Y)); for (let k = 0; k < 14; k++) parts.push({ x: X + (Math.random() - .5) * 16, y: Y, vx: (Math.random() - .5) * 60, vy: 20 + Math.random() * 60, life: .7, col: 'rgba(200,200,200,.6)', g: -20 }); c.kick = .3; });
 }
 
 // ================= 雑魚：槍兵 =================
@@ -210,7 +210,7 @@ defineStage(18, {
       for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || b.hit.has(n)) continue; const h = enemyHitbox(n); if (Math.abs(h.x - b.x) < h.r + 10 && Math.abs(h.y - b.y) < h.r + 12) { b.hit.add(n);
         if (n.kind === 'warmachine') { _damage(n, n.maxHp * .05, b.x, b.y, 'heavy'); n.st = 'stagger'; n.t = 0; SFX.slam(); shake = 10; b.y = 1e9; break; }
         else if (isBig(n)) _damage(n, n.maxHp * .03, b.x, b.y, 'heavy'); else _damage(n, n.maxHp * 2, b.x, b.y, 'heavy'); } }
-      if (b.y >= b.L || b.y > MH * TS) { S18.balls.splice(i, 1); for (let k = 0; k < 10; k++) parts.push({ x: b.x, y: Math.min(b.y, b.L), vx: (Math.random() - .5) * 100, vy: -Math.random() * 60, life: .5, col: '#8a7a6a', g: 120 }); SFX.thunk(); } }
+      if (b.y >= b.L || b.y > MH * TS) { S18.balls.splice(i, 1); for (let k = 0; k < 10; k++) parts.push({ x: b.x, y: Math.min(b.y, b.L), vx: (Math.random() - .5) * 100, vy: -Math.random() * 60, life: .5, col: '#8a7a6a', g: 120 }); sndAt(b.x, Math.min(b.y, b.L), SFX.thunk); } }
     if (mode !== 'play') return;
     // 叩いても撃てる（導火線に火がつく）
     for (const c of S18.can) { if (c.busy > 0) continue; if ((girl.atk > .03 && Math.hypot(girl.x - TC(c.x), girl.y - 16 - TC(c.y)) < 48) || bolts.some(b => Math.hypot(b.x - TC(c.x), b.y + 14 - TC(c.y)) < 18)) { if (c.iv) c.t = 0; fireCannon18(c, .45); } }

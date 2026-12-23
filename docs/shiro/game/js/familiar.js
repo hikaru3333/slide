@@ -24,13 +24,13 @@ for (const t in FAMDEF) if (!FAM_T.includes(t)) { FAM_T.push(t); FAM_CD[t] = FAM
 // ================= 使い魔に挿したカード =================
 // FAMF：いま攻撃している使い魔のカードの効き目。これがあるあいだに当たった敵へ、武器と同じ属性の効果（onHit）をかける
 let FAMF = null, FAMN = 0, famBusy = 0;
-// 使い魔はカードなしでも武器に並ぶ強さなので、弾数の倍率は威力ではやわらかく効かせる（合計 n 倍 → 威力は n の 0.3 乗倍。例：5倍→1.6、49倍→3.2）。属性の効き目も武器の半分
-const famSoft = n => Math.pow(n, .3);
+// 弾数の倍率は、武器と同じくそのまま威力に掛かる（5倍なら5倍、49倍なら49倍）。属性の効き目も武器と同じ
+const famSoft = n => n;
 const famFx = () => fx(curFam()), famShots = f => Math.max(1, Math.round(f.para * f.fan * f.vol));
 function withFam(f, X, fn) { const a = FAMF, b = FAMX, t = S.eq.fam, D = FAMDEF[t]; FAMF = f; FAMX = X * (1 + .12 * f.giant); FAMN = 0; if (D && (f.giant || f.homing)) FAMDEF[t] = Object.assign({}, D, { R: D.R * (1 + .15 * f.giant), pR: (D.pR || 0) * (1 + .15 * f.homing) }); try { fn(); } finally { FAMF = a; FAMX = b; FAMDEF[t] = D; } }
 { const _dF = damage; damage = function (n, a, x, y, kind) {
   _dF(n, a, x, y, kind); const F = FAMF; if (!F || famBusy) return; famBusy = 1; const h = enemyHitbox(n);
-  try { onHit(n, h, F, a * .5); if (F.blast && FAMN < 4) explodeAt(h.x, h.y + 10, 24 + 8 * Math.min(8, F.blast), a * (.15 + .05 * F.blast), { quiet: true });
+  try { onHit(n, h, F, a); if (F.blast && FAMN < 4) explodeAt(h.x, h.y + 10, 24 + 8 * Math.min(8, F.blast), a * (.15 + .05 * F.blast), { quiet: true });
     if ((F.split || F.reflect) && !FAMN) { const L = nearFoes(h.x, h.y, 130).filter(m => m !== n), go = (m, k) => { if (!m) return; const q = enemyHitbox(m); zaps.push({ x0: h.x, y0: h.y, x1: q.x, y1: q.y, t: 0 }); damage(m, a * k, h.x, h.y, 'bolt'); }; if (F.split) for (let k = 0; k <= F.split; k++) go(L[k], .35); if (F.reflect) for (let k = 0; k < F.reflect; k++) go(L[k], .5); }
     FAMN++; } finally { famBusy = 0; } }; }
 // 防御の使い魔：カードを挿しておくと、守ったときにまわりの敵へ反撃する

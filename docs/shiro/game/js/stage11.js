@@ -252,7 +252,7 @@ function pans11(dt) {
     if (q.cake) { const k = Math.min(1, q.t / q.dur); q.x = q.sx + (q.tx - q.sx) * k; q.y = q.sy + (q.ty - q.sy) * k - Math.sin(k * Math.PI) * 90; if (k >= 1) { S11.pans.splice(i, 1); SFX.thunk(); for (let s2 = 0; s2 < 5; s2++) flameE11(q.tx + (Math.random() - .5) * 40, q.ty + (Math.random() - .5) * 26); if (Math.hypot(girl.x - q.tx, (girl.y - q.ty) / .7) < 30) hurtGirl(1, q.tx, q.ty); } continue; }
     if (q.lid) { // 鍋蓋：壁で跳ね返り、最後は持ち主へ戻る
       const back = q.bounce <= 0 || q.t > 3; if (back && q.home && q.home.hp > 0) { const ex = q.home.x - q.x, ey = q.home.y - 40 - q.y, e = Math.hypot(ex, ey) || 1; q.vx = ex / e * 300; q.vy = ey / e * 300; if (e < 20) { S11.pans.splice(i, 1); q.home.lid = 1; continue; } }
-      const nx = q.x + q.vx * dt, ny = q.y + q.vy * dt; if (!back) { if (solidAt(nx / TS | 0, (q.y + 30) / TS | 0)) { q.vx = -q.vx; q.bounce--; SFX.thunk(); } if (solidAt(q.x / TS | 0, (ny + 30) / TS | 0)) { q.vy = -q.vy; q.bounce--; SFX.thunk(); } }
+      const nx = q.x + q.vx * dt, ny = q.y + q.vy * dt; if (!back) { if (solidAt(nx / TS | 0, (q.y + 30) / TS | 0)) { q.vx = -q.vx; q.bounce--; sndAt(q.x, q.y, SFX.thunk); } if (solidAt(q.x / TS | 0, (ny + 30) / TS | 0)) { q.vy = -q.vy; q.bounce--; sndAt(q.x, q.y, SFX.thunk); } }
       q.x += q.vx * dt; q.y += q.vy * dt; if (Math.hypot(girl.x - q.x, girl.y - 16 - q.y) < 22) hurtGirl(1, q.x, q.y); if (q.t > 6 || !q.home || q.home.hp <= 0) S11.pans.splice(i, 1); }
   }
 }

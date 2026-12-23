@@ -932,7 +932,7 @@ workbench = function () {
   if (S.frame && S.spring && !owns('crossbow')) { S.frame = false; S.spring = false; addWeapon('crossbow'); S.crossbow = true; }
   openEquip(true);
 };
-function openEquip(bench) { S.atBench = !!bench; mode = 'craft'; craftSel = 0; held = null; }
+function openEquip(bench) { S.atBench = !!bench; mode = 'craft'; craftSel = 0; held = null; craftCells = []; selWant = null; selLast = null; act1 = null; itPos = null; }
 function closeEquip() { if (held) { S.inv.cards.push(held); held = null; } mode = 'play'; S.atBench = false; }
 const hpCost = lv => ({ gear: 3 + 2 * lv, nail: 2 + lv });
 const spdCost = lv => ({ wood: 2 + lv, gear: 2 + lv });
@@ -991,11 +991,14 @@ const cDescF = (t, l) => ({ multi: '攻撃を ' + (l + 1) + '回つづける', p
 // いま「できること」の相手（ボタンの上へ動いても忘れない）
 let act1 = null;
 const same1 = (a, b) => !!a && !!b && (a.w ? a.w === b.w : a.c ? a.c === b.c : a.f ? a.f === b.f : false), on1 = it => same1(act1, it);
-const cell1 = () => craftNew.find(c => c.info && c.it && !c.now && same1(c.it, act1));
+const cell1 = () => { const L = craftNew.filter(c => c.info && c.it && !c.now && same1(c.it, act1)); return L.find(c => typeof c.grid === 'number') || L[0]; };
 const mark1 = (x, y, w, h) => { g.strokeStyle = 'rgba(255,210,122,.7)'; g.lineWidth = 1; g.strokeRect(x - .5, y - .5, w + 1, h + 1); };
 let craftNew = [];
 const canFuse = st => S.atBench && st.n >= 3 && !isFav({ c: st.k }) && st.lv < fuseTop(st.t);
 function fuseAll() { let n = 0; for (let g1 = 0; g1 < 200; g1++) { const st = stackCards().find(canFuse); if (!st) break; fuse(st.k); n++; } return n; }
+// 選んでいる所は「何番目か」ではなく「何か」で覚える。装備・強化・合成・お気に入りで並びが変わっても、同じ物を選んだままにする
+let selWant = null, selLast = null, itPos = null;
+const sameCell = (a, b) => { if (!a || !b || !!a.now !== !!b.now) return false; if (a.now) return a.bk === b.bk; if (a.it || b.it) return !!a.it && !!b.it && (a.grid === b.grid) && same1(a.it, b.it); const p = a.info && a.info.dex, q = b.info && b.info.dex; if (p || q) return p === q; return a.x === b.x && a.y === b.y; };
 drawCraft = function () {
   g.fillStyle = 'rgba(4,4,10,.72)'; g.fillRect(0, 0, VW, VH);
   const X0 = 8, Y0 = 26, W = VW - 16, H = VH - 34;
@@ -1003,21 +1006,22 @@ drawCraft = function () {
   g.fillStyle = '#0a0810'; g.fillRect(0, 0, VW, 25);
   let mx = X0 + 6; for (const m of MATS) { icon(m, mx, 6); digitsC(matN(m), mx + 18, 15, '#ffe29a'); mx += 44; }
   g.fillStyle = '#2a2230'; g.fillRect(VW - 52, 3, 48, 20); g.strokeStyle = '#a8752e'; g.lineWidth = 1; g.strokeRect(VW - 51.5, 3.5, 47, 19); g.strokeStyle = '#efe6d2'; g.lineWidth = 2; g.beginPath(); g.moveTo(VW - 46, 8); g.lineTo(VW - 36, 18); g.moveTo(VW - 36, 8); g.lineTo(VW - 46, 18); g.stroke(); keycap(VW - 30, 5, 'Q');
-  const cells = [], sel = i => i === craftSel, bench = S.atBench; craftNew = cells;
+  const cells = [], bench = S.atBench, want = selWant || craftCells[craftSel], keep = !!confirmD && !confirmD.init; let found = -1; craftNew = cells; selWant = null;
+  const sel = i => { if (keep) return false; if (found < 0 && sameCell(cells[i], want)) found = i; return i === found; };
   const box = (x, y, w, h, on, tint) => { g.fillStyle = tint || 'rgba(255,255,255,.05)'; g.fillRect(x, y, w, h); g.strokeStyle = on ? '#ffd27a' : 'rgba(255,255,255,.12)'; g.lineWidth = on ? 2 : 1; g.strokeRect(x + .5, y + .5, w - 1, h - 1); };
   // ---- 左：装備中の4枠 ----
   [['melee', 'Z'], ['right', 'X'], ['left', 'C'], ['fam', 'Q']].forEach(([slot, key], r) => {
     const y = Y0 + 8 + r * 50, x = X0 + 30;
     keycap(X0 + 8, y + 12, key);
     const ci = cells.length, w = slot === 'fam' ? null : wOf(slot), cf = slot === 'fam' ? curFam() : null, E = w || cf;
-    cells.push({ x, y, w: 40, h: 40, info: w ? { w, eq: true } : slot === 'fam' && cf ? { fam: cf.t, fo: cf } : null, act: () => { if (slot === 'right' || slot === 'left') S.eq[slot] = -1; } });
+    cells.push({ x, y, w: 40, h: 40, info: w ? { w, eq: true } : slot === 'fam' && cf ? { fam: cf.t, fo: cf } : null, it: w ? { w } : cf ? { f: cf } : null, grid: 'slot' + slot, act: () => { if (slot === 'right' || slot === 'left') S.eq[slot] = -1; } });
     box(x, y, 40, 40, sel(ci), 'rgba(255,210,122,.08)');
     if (cf) { glyph(g, 'f:' + cf.t, x + 4, y + 4, 2); if (cf.lv) { g.fillStyle = '#9fe08a'; g.fillRect(x + 30, y + 4, 5, 1); g.fillRect(x + 32, y + 2, 1, 5); digitsC(cf.lv, x + 30, y + 12, '#9fe08a'); } }
     else if (w) { glyph(g, w.id, x + 4, y + 4, 2); if (w.lv) { g.fillStyle = '#9fe08a'; g.fillRect(x + 30, y + 4, 5, 1); g.fillRect(x + 32, y + 2, 1, 5); digitsC(w.lv, x + 30, y + 12, '#9fe08a'); } }
     if (E) {
       for (let k = 0; k < 2; k++) {
         const cx = x + 48 + k * 30, ci2 = cells.length, c = E.ench[k];
-        cells.push({ x: cx, y: y + 2, w: 26, h: 36, info: c ? { card: c, onFam: !!cf } : null, act: () => { const old = E.ench[k]; E.ench[k] = held; held = old; SFX.pick(); } });
+        cells.push({ x: cx, y: y + 2, w: 26, h: 36, info: c ? { card: c, onFam: !!cf } : null, ench: 1, act: () => { const old = E.ench[k]; E.ench[k] = held; held = old; SFX.pick(); } });
         box(cx, y + 2, 26, 36, sel(ci2), 'rgba(0,0,0,.3)'); if (c) drawCard(g, c, cx + 1, y + 4, 1); else { g.strokeStyle = 'rgba(255,255,255,.15)'; g.setLineDash([2, 2]); g.strokeRect(cx + 4.5, y + 6.5, 17, 27); g.setLineDash([]); }
       }
       if (cf) { // 使い魔：カードによる倍率と、おまけ
@@ -1117,29 +1121,40 @@ drawCraft = function () {
   });
   // 図鑑（4つ目の見出し）：手に入れたものは色つき、まだのものは影、カードは灰色
   let dexR = null; if (etab === 3 && window.drawDex) { dexR = drawDex(cells, sel, box, RX, TY, GB, W, escroll[3]); escroll[3] = dexR.sc; }
+  // 選んでいた物を、いまの並びの中から探し直す。無くなっていたら（捨てた・合成した）すぐ近くの物へ
+  const settle = () => { if (keep) return; if (found < 0) found = cells.findIndex(c => sameCell(c, want));
+    if (found < 0 && want && !want.now && want.it) { found = cells.findIndex(c => !c.now && c.it && same1(c.it, want.it)); if (found < 0) found = cells.findIndex(c => !c.now && typeof want.grid === 'string' && c.x === want.x && c.y === want.y); } // 枠からはずした物は、一覧の同じ物へ
+    if (found < 0 && want && !(want.now)) { const near = (P, L) => { let b = -1, bd = 1e9; L.forEach(i => { const d = Math.hypot(cells[i].x - P.x, cells[i].y - P.y); if (d < bd) { bd = d; b = i; } }); return b; }, all = cells.map((_, i) => i); let L = all.filter(i => cells[i].grid === want.grid && want.grid != null && !cells[i].ghost); if (!L.length) L = all.filter(i => !cells[i].ghost); found = near(want, L); }
+    if (found >= 0) craftSel = found; };
+  settle();
   // スクロールの目印と▲▼（押すと一段ずつ動く。マウスのホイールや、指で上下になぞっても動く）
   { const tot = [rowsW, rowsC, rowsF, dexR && dexR.tot][etab], vis = [visW, visC, visF, dexR && dexR.vis][etab];
     if (tot > vis) { const bx = RX - 6 + (W - 214) - 14, top = TY, bot = GB, th = Math.max(16, (bot - top - 32) * vis / tot), ty = top + 16 + (bot - top - 32 - th) * escroll[etab] / (tot - vis);
       g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(bx + 4, top + 16, 4, bot - top - 32); g.fillStyle = '#ffd27a'; g.fillRect(bx + 4, ty, 4, th);
       for (const [dy, yy] of [[-1, top], [1, bot - 14]]) { const ci = cells.length; cells.push({ x: bx, y: yy, w: 12, h: 14, act: () => { escroll[etab] += dy; SFX.pick(); } }); box(bx, yy, 12, 14, sel(ci), 'rgba(0,0,0,.3)'); g.fillStyle = (dy < 0 ? escroll[etab] > 0 : escroll[etab] < tot - vis) ? '#ffd27a' : '#5a5470'; g.beginPath(); if (dy < 0) { g.moveTo(bx + 6, yy + 4); g.lineTo(bx + 2, yy + 10); g.lineTo(bx + 10, yy + 10); } else { g.moveTo(bx + 6, yy + 10); g.lineTo(bx + 2, yy + 4); g.lineTo(bx + 10, yy + 4); } g.closePath(); g.fill(); } }
     // 矢印キーで見えていない段へ動いたら、そこが見えるまで送る
-    const c1 = cells[craftSel]; if (c1 && c1.grid === etab && c1.row != null) { if (c1.row < escroll[etab]) escroll[etab] = c1.row; else if (c1.row >= escroll[etab] + vis) escroll[etab] = c1.row - vis + 1; } }
-  { const c0 = cells[Math.min(craftSel, cells.length - 1)]; if (c0 && c0.info) drawInfo(c0.info, RX - 2, INY, W - 222); else if (cell1()) drawInfo(cell1().info, RX - 2, INY, W - 222);
-    if (c0 && c0.it) act1 = c0.it; }
+    const c1 = cells[craftSel]; if (!keep && c1 && c1.grid === etab && c1.row != null && !sameCell(c1, selLast)) { if (c1.row < escroll[etab]) escroll[etab] = c1.row; else if (c1.row >= escroll[etab] + vis) escroll[etab] = c1.row - vis + 1; } }
+  { const c0 = keep || (found < 0 && want && want.now) ? null : cells[Math.min(craftSel, cells.length - 1)]; if (c0 && !c0.now) selLast = c0; if (c0 && c0.info) drawInfo(c0.info, RX - 2, INY, W - 222); else if (cell1()) drawInfo(cell1().info, RX - 2, INY, W - 222);
+    if (c0 && c0.it) act1 = c0.it;
+    // 選んでいた物が無くなったとき（ボタンで捨てた・合成した）は、その場所のとなりの物を選び直す
+    const q = cell1(); if (q && typeof q.grid === 'number') itPos = { x: q.x, y: q.y, grid: q.grid }; else if (act1 && !q && itPos && itPos.grid === etab && !(act1.w ? S.inv.w.includes(act1.w) : act1.f ? S.inv.fams.includes(act1.f) : S.inv.cards.some(c => cardKey(c) === act1.c))) { let b = null, bd = 1e9; for (const c of cells) if (c.it && c.grid === etab && !c.ghost) { const d = Math.hypot(c.x - itPos.x, c.y - itPos.y); if (d < bd) { bd = d; b = c; } } if (b) { act1 = b.it; if (want && want.now && !keep) selWant = b; } } }
   // ---- できること：選んだ物の名前と、文字のボタン（キーでも、押しても一回で効く）----
   if (etab < 3) { const cz = cell1(), it = cz && cz.it; let bx = RX - 2; g.fillStyle = 'rgba(10,8,16,.6)'; g.fillRect(RX - 2, ACY, W - 222, 20);
-    const btn = (key, label, act, on = true, col = 'rgba(255,210,122,.2)') => { g.font = '11px sans-serif'; const kw = key && !window.TOUCH ? 17 : 0, w2 = g.measureText(label).width + 12 + kw, x2 = bx, ci = cells.length; cells.push({ x: x2, y: ACY, w: w2, h: 20, now: 1, hot: on ? key : '', it, act: () => on ? act() : SFX.clank() }); box(x2, ACY, w2, 20, sel(ci), on ? col : 'rgba(255,255,255,.03)'); if (kw) keycap(x2 + 3, ACY + 2, key, on ? 1 : .35); txt(label, x2 + 6 + kw, ACY + 14, on ? '#fff4dc' : '#6a6480', 11); bx += w2 + 5; };
+    const btn = (key, label, act, on = true, col = 'rgba(255,210,122,.2)') => { g.font = '11px sans-serif'; const kw = key && !window.TOUCH ? 17 : 0, w2 = g.measureText(label).width + 12 + kw, x2 = bx, ci = cells.length; cells.push({ x: x2, y: ACY, w: w2, h: 20, now: 1, bk: key, hot: on ? key : '', it, act: () => on ? act() : SFX.clank() }); box(x2, ACY, w2, 20, sel(ci), on ? col : 'rgba(255,255,255,.03)'); if (kw) keycap(x2 + 3, ACY + 2, key, on ? 1 : .35); txt(label, x2 + 6 + kw, ACY + 14, on ? '#fff4dc' : '#6a6480', 11); bx += w2 + 5; };
     const RED = 'rgba(224,110,90,.28)', GOLD = 'rgba(255,200,90,.34)';
+    const ce = cells[craftSel];
     if (held) { txt('持っているカードを、左の武器か使い魔の枠に E で挿します', RX + 4, ACY + 14, '#ffe29a', 11); }
-    else if (it) { const nm = it.w ? wName(it.w) : it.c ? cName(it.c) : (FAM_NAME[it.f.t] || '') + (it.f.lv ? ' +' + it.f.lv : ''), fav = isFav(it), favBtn = () => btn('R', fav ? '★守り中' : '☆守る', () => toggleFav(it), true, fav ? 'rgba(255,210,58,.34)' : 'rgba(255,255,255,.08)'); txt(nm, RX + 4, ACY + 14, '#ffffff', 11); g.font = '11px sans-serif'; bx = Math.max(RX + 78, RX + 12 + g.measureText(nm).width);
+    else if (ce && ce.ench && !keep) { txt(ce.info ? cName(ce.info.card.t + ':' + ce.info.card.lv) + '（挿してあるカード。E で外して手に持つ）' : 'カードの枠（空き）。カードを手に持って E で挿す', RX + 4, ACY + 14, '#ffe29a', 11); }
+    else if (it) { const nm = it.w ? wName(it.w) : it.c ? cName(it.c) : (FAM_NAME[it.f.t] || '') + (it.f.lv ? ' +' + it.f.lv : ''), fav = isFav(it), favBtn = () => btn('R', fav ? '★お気に入り' : '☆お気に入り', () => toggleFav(it), true, fav ? 'rgba(255,210,58,.34)' : 'rgba(255,255,255,.08)'); txt(nm, RX + 4, ACY + 14, '#ffffff', 11); g.font = '11px sans-serif'; bx = Math.max(RX + 78, RX + 12 + g.measureText(nm).width);
       if (it.w) { const i = S.inv.w.indexOf(it.w), eq = [S.eq.melee, S.eq.right, S.eq.left].includes(i); btn('E', eq && WEAPONS[it.w.id].t !== 'melee' ? 'はずす' : eq ? '装備中' : '装備する', cz.act, !(eq && WEAPONS[it.w.id].t === 'melee')); favBtn(); btn('G', '捨てて素材にする', () => askDiscard('w:' + it.w.id, salvageGain(it.w), () => salvage(S.inv.w.indexOf(it.w))), bench && !eq && !fav, RED); }
-      else if (it.c) { const st = stacks.find(q => q.k === it.c); if (st) { btn('E', '挿す', cz.act); const full = st.lv >= fuseTop(st.t); btn('F', full ? '合成はここまで' : canFuse(st) ? '3枚→' + cName(st.t + ':' + (st.lv + 1)) : st.n < 3 ? '合成 あと' + (3 - st.n) + '枚' : '合成', () => fuse(st.k), canFuse(st), GOLD); btn('G', '1枚捨てる', () => askDiscard('c:' + st.t + ':' + st.lv, cardGain(st), () => dropCard(st.k)), bench && !fav, RED); favBtn(); } }
+      else if (it.c) { const st = stacks.find(q => q.k === it.c); if (st) { btn('E', '挿す', cz.act); const full = st.lv >= fuseTop(st.t); btn('F', full ? '合成はここまで' : canFuse(st) ? '3枚→' + cName(st.t + ':' + (st.lv + 1)) : st.n < 3 ? '合成まで' + (3 - st.n) + '枚' : '合成', () => fuse(st.k), canFuse(st), GOLD); btn('G', '捨てる', () => askDiscard('c:' + st.t + ':' + st.lv, cardGain(st), () => dropCard(st.k)), bench && !fav, RED); favBtn(); } }
       else if (it.f) { const f = it.f, on = f === curFam(); btn('E', on ? '連れている' : '連れていく', cz.act, !on); favBtn(); if (f.t !== 'bird') btn('G', '手放して素材にする', () => askDiscard('f:' + f.t, famGain(f), () => dropFam(f)), bench && !on && !fav, RED); } }
     if (!held && !it) txt('一覧から選ぶと、ここに「できること」が出ます', RX + 4, ACY + 14, '#8a8098', 11);
     // まとめて合成：見出しの右
-    if (etab === 1 && bench && !held) { const fs = stacks.filter(canFuse), n = fs.reduce((a, q) => a + (q.n / 3 | 0), 0); if (n) { const x2 = RX + 284, ci = cells.length, w2 = W - 214 - 296; cells.push({ x: x2, y: Y0 + 6, w: w2, h: 22, now: 1, act: () => { confirmD = { ic: 'fuse', gain: {}, n, init: 1, title: '同じカード3枚ずつを、上のカード1枚にまとめますか？', yes: 'まとめる', ok: fuseAll }; SFX.pick(); } }); box(x2, Y0 + 6, w2, 22, sel(ci), 'rgba(255,200,90,.3)'); txt('まとめて合成（' + n + '回）', x2 + 6, Y0 + 21, '#fff4dc', 11); } } }
+    if (etab === 1 && bench && !held) { const fs = stacks.filter(canFuse), n = fs.reduce((a, q) => a + (q.n / 3 | 0), 0); if (n) { const x2 = RX + 284, ci = cells.length, w2 = W - 214 - 296; cells.push({ x: x2, y: Y0 + 6, w: w2, h: 22, now: 1, bk: 'all', act: () => { confirmD = { ic: 'fuse', gain: {}, n, init: 1, title: '同じカード3枚ずつを、上のカード1枚にまとめますか？', yes: 'まとめる', ok: fuseAll }; SFX.pick(); } }); box(x2, Y0 + 6, w2, 22, sel(ci), 'rgba(255,200,90,.3)'); txt('まとめて合成（' + n + '回）', x2 + 6, Y0 + 21, '#fff4dc', 11); } } }
   craftCells = cells;
-  if (craftSel >= cells.length) craftSel = cells.length - 1;
+  if (!keep) { if (found < 0 && want) { found = cells.findIndex(c => sameCell(c, want)); if (found < 0 && want.now) { const q = cell1(); found = q ? cells.indexOf(q) : Math.max(0, cells.findIndex(c => !c.now && selLast && c.x === selLast.x && c.y === selLast.y)); } } if (found >= 0) craftSel = found; if (craftSel >= cells.length) craftSel = cells.length - 1; }
+  const backC = cells[craftSel];
   // 捨てる前の確かめ：捨てるものの絵 → 手に入る素材。✓で捨てる、✕（はじめはこちらを選んでいる）でやめる
   if (confirmD) {
     cells.length = 0; g.fillStyle = 'rgba(8,6,14,.72)'; g.fillRect(0, 0, VW, VH);
@@ -1149,8 +1164,8 @@ drawCraft = function () {
     trashIcon(bx + 56, by + 22, 20, 20); g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(bx + 84, by + 24); g.lineTo(bx + 94, by + 30); g.lineTo(bx + 84, by + 36); g.closePath(); g.fill();
     { let xx = bx + 104; for (const [k, n] of Object.entries(confirmD.gain)) { icon(k, xx, by + 22); g.fillStyle = '#9fe08a'; g.fillRect(xx + 17, by + 29, 4, 1); g.fillRect(xx + 18.5, by + 27.5, 1, 4); digitsC(n, xx + 23, by + 31, '#9fe08a'); xx += 23 + String(n).length * 5 + 8; } } } }
     const B = [{ ok: 1, x: bx + 40, col: fu ? 'rgba(255,200,90,.3)' : 'rgba(224,122,106,.3)', t: confirmD.yes || '捨てる' }, { ok: 0, x: bx + 180, col: 'rgba(255,255,255,.08)', t: 'やめる' }];
-    B.forEach(o => { const ci = cells.length; cells.push({ x: o.x, y: by + 92, w: 120, h: 32, now: 1, act: () => { const d = confirmD; confirmD = null; craftSel = d.back || 0; if (o.ok) d.ok(); else SFX.pick(); } }); box(o.x, by + 92, 120, 32, sel(ci), o.col); txt(o.t, o.x + 60, by + 113, sel(ci) ? '#ffffff' : '#c8c0d8', 14, 'center'); });
-    if (confirmD.init) { confirmD.init = 0; confirmD.back = craftSel; craftSel = fu ? 0 : 1; } craftSel = Math.min(craftSel, 1);
+    if (confirmD.init) { confirmD.init = 0; confirmD.back = backC; craftSel = fu ? 0 : 1; } craftSel = Math.min(craftSel, 1);
+    B.forEach(o => { const ci = cells.length; cells.push({ x: o.x, y: by + 92, w: 120, h: 32, now: 1, bk: 'cf' + o.ok, act: () => { const d = confirmD; confirmD = null; selWant = d.back; if (o.ok) d.ok(); else SFX.pick(); } }); const on = ci === craftSel; box(o.x, by + 92, 120, 32, on, o.col); txt(o.t, o.x + 60, by + 113, on ? '#ffffff' : '#c8c0d8', 14, 'center'); });
   }
   const c = cells[craftSel]; if (c && !c.ghost && !c.now) { keycap(c.x + c.w - 12, c.y + c.h - 12, 'E'); if (held) drawCard(g, held, c.x + c.w - 10, c.y - 18, .8); }
 };
@@ -1161,7 +1176,7 @@ craftKey = function (k) {
   else if (k === 'arrowup' || k === 'w') mv(0, -1); else if (k === 'arrowdown' || k === 's') mv(0, 1);
   else if (k === 'e' || k === ' ' || k === 'enter') { if (cur) cur.act(); }
   else if ((k === 'f' || k === 'g' || k === 'r') && !confirmD) { const b = craftCells.find(c => c.hot === k.toUpperCase()); if (b) b.act(); else SFX.clank(); }
-  else if (['escape', 'q', 'i', 'tab'].includes(k)) { if (confirmD) { confirmD = null; craftSel = 0; SFX.pick(); return; } if (held && k === 'q') { S.inv.cards.push(held); held = null; SFX.pick(); return; } closeEquip(); } // カードを持っていたら、Qはまずカードを戻す
+  else if (['escape', 'q', 'i', 'tab'].includes(k)) { if (confirmD) { selWant = confirmD.back; confirmD = null; SFX.pick(); return; } if (held && k === 'q') { S.inv.cards.push(held); held = null; SFX.pick(); return; } closeEquip(); } // カードを持っていたら、Qはまずカードを戻す
 };
 
 // 体力のランプ：数が増えたら間隔を詰め、12個を超えたら2段、24個を超えたら「ランプ×数字」にする（上の真ん中のボスの体力の帯に重ならないように）
@@ -1275,7 +1290,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v20.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v20.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
