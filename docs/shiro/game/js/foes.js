@@ -63,7 +63,7 @@ function flyMove(n, dx, dy) {
   let hit = false; if (ok(n.x + dx, n.y)) n.x += dx; else hit = true; if (ok(n.x, n.y + dy)) n.y += dy; else hit = true; return hit;
 }
 const seesGirl = (n, R) => Math.hypot(girl.x - n.x, girl.y - n.y) < R && los(n.x, n.y - 20, girl.x, girl.y - 18);
-function famDrop(n, t, p) { if (Math.random() < p && !S.inv.fams.includes(t) && !pickups.some(q => q.kind === 'f:' + t)) drop('f:' + t, n.x, n.y + 12, 1); }
+function famDrop(n, t, p) { if (Math.random() < p && !pickups.some(q => q.kind === 'f:' + t)) drop('f:' + t, n.x, n.y + 12, 1); }
 // ふだんの敵の落とすカードは控えめに（半分）
 function cardDrop(n, p) { if (Math.random() < p * .5) drop(rollCard(), n.x + 10, n.y + 14, 1); }
 

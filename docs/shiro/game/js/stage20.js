@@ -5,8 +5,10 @@
 //           最後の箱だけは空で、赤い頭巾の絵が貼ってある
 //   組み立て路：図面どおりの頭・胴・足を棚から選び、台で組むと、小さなからくり（ネジ坊）が生まれる。ネジ坊が扉の鍵になる
 //   中ボス：溶接蜘蛛。大プレスの下に誘い込み、レバーで落とすと装甲が割れる
-// ボス：1 背負い椅子の四本腕と作業台 → 2 回る床と天井の腕（腕をボスに当てると目を回す）
-//       → 3 外側の床が落ち、天井が破れる。カラクリ師は「王の体」に乗り込む。四隅の動力栓を全部抜くと、王が膝をつく
+// ボス：体力の帯は二本。それぞれの途中で二回ずつ姿を変える
+//   前半 カラクリ師：1 背負い椅子の四本腕と作業台 → 2 歯車の光輪（回る床と天井の腕。腕をボスに当てると目を回す）→ 3 蜘蛛の脚（椅子が立ち上がり、腕を二本同時に使う）
+//   体力が尽きると、後ろに吊られた「王の体」に乗り込む。体力は満タンに戻り、受けるダメージは半分。外側の床が落ちる
+//   後半 からくりの王：1 籠手と骨の腕 → 2 溶けた大砲（骨の腕が砲になる）→ 3 歯車の翼（胸の炉が青白く燃える）。四隅の動力栓を全部抜くと、王が膝をつく
 'use strict';
 const S20 = { wb: [], arm: null, pic: null, press: [], pick: [-1, -1, -1], want: [0, 0, 0], doll: null, cases: [], lamps: [], plugs: [], ph: 1, rot: 0, fallT: -1, king: 'hang', saved: null };
 const ARENA20 = [69, 3, 103, 35], BOX20 = [68, 2, 104, 36];
@@ -133,7 +135,7 @@ function dollUpdate20(dt) {
   else if (d.st === 'go') { if (go(TC(6), d.y > TC(24) && Math.abs(d.x - TC(6)) > 8 ? d.y - 1 : TC(23) + 4, 70) < 8) { d.st = 'turn'; d.t = 0; } }
   else if (d.st === 'turn') { if (d.t > .5 && !d.c) { d.c = 1; SFX.clank(); } if (d.t > 1.2) { d.st = 'lock'; d.t = 0; dirty = true; if (typeof reachT !== 'undefined') reachT = -1; SFX.gate(); shake = 5; } }
   // ボス戦：王が動き出すと、扉から駆けてきて足に飛びつき、歯車をかみ止める（一度だけ）
-  else if (d.st === 'run') { const n = enemies.find(e => e.kind === 'tinkerer'); if (!n || n.hp <= 0) { d.st = 'after'; return; } if (go(n.x - 34, n.y + 4, 260) < 14) { d.st = 'bite'; d.t = 0; n.st = 'kneel'; n.t = 0; n.kd = 5; SFX.clank(); SFX.slam(); shake = 10; for (let k = 0; k < 20; k++) sparks(n.x - 30, n.y - 14, '#ffd27a', 1); } }
+  else if (d.st === 'run') { const n = enemies.find(e => e.kind === 'tinkerer'); if (!n || n.hp <= 0) { d.st = 'after'; return; } if (go(n.x - 34, n.y + 4, 260) < 14 && n.st !== 'kmorph') { d.st = 'bite'; d.t = 0; n.st = 'kneel'; n.t = 0; n.kd = 5; SFX.clank(); SFX.slam(); shake = 10; for (let k = 0; k < 20; k++) sparks(n.x - 30, n.y - 14, '#ffd27a', 1); } }
   else if (d.st === 'bite') { const n = enemies.find(e => e.kind === 'tinkerer'); if (n) { d.x = n.x - 34; d.y = n.y + 4; } if (d.t > 5) { d.st = 'thrown'; d.t = 0; d.fx = d.x; d.fy = d.y; const a = Math.atan2(CY20 - d.y, CX20 - d.x) + .6; d.tx = Math.max(CX20 - 250, Math.min(CX20 + 250, d.x + Math.cos(a) * 200)); d.ty = Math.max(CY20 - 170, Math.min(CY20 + 200, d.y + Math.sin(a) * 130)); SFX.squeak(); } }
   else if (d.st === 'thrown') { const k = Math.min(1, d.t / .7); d.x = d.fx + (d.tx - d.fx) * k; d.y = d.fy + (d.ty - d.fy) * k; d.h = Math.sin(k * Math.PI) * 70; if (k >= 1) { d.st = 'down'; d.h = 0; SFX.clank(); } }
   else if (d.st === 'after') { const n = enemies.find(e => e.kind === 'tinkerer'); if (n) go(n.x - 46, n.y + 14, 60); }
@@ -195,18 +197,22 @@ function startAsm20(n) { const free = S20.wb.filter(w => !w.broken && !w.asm); i
 const ARMS20 = ['saw', 'flame', 'magnet', 'shield'];
 window.makeTinkerer = (x, y) => mk('tinkerer', x, y, 140000, { st: 'sleep', combo: 0, arm: 0, sw: 0, giant: 0, asmT: 6, armT: 0, fa: 0 });
 FOES.tinkerer = {
-  boss: 1, chapter: 1, kb: 0, cfg: { on: n => SK.bossOn && n.hp > 0 && n.giant > 0, sum: [[0], [0], [12, ['chimera', 'protodrone']]] },
-  hit: n => n.giant ? ({ x: n.x, y: n.y - 58 + (n.kn || 0) * 14, r: 50 }) : ({ x: n.x, y: n.y - 54, r: 34 }),
-  armor: n => n.st === 'transform' ? { mul: 0, armored: true } : n.giant ? (n.st === 'kneel' ? { mul: 2.8, armored: false } : n.st === 'vent' ? { mul: 1.7, armored: false } : { mul: [1.2, .95, .7, .5, .35][plugsOn20()], armored: plugsOn20() > 1 }) : n.st === 'dizzy' ? { mul: 2.6, armored: false } : n.st === 'swap' || n.st === 'recover' ? { mul: 2.2, armored: false } : (ARMS20[n.arm] === 'shield' && !n.giant && Math.abs(Math.atan2(Math.sin(Math.atan2(girl.y - n.y, girl.x - n.x) - n.fa), Math.cos(Math.atan2(girl.y - n.y, girl.x - n.x) - n.fa))) < 1.1) ? { mul: .15, armored: true } : { mul: .8, armored: false },
+  boss: 1, chapter: 1, kb: 0, bars: bars20, cfg: { on: n => SK.bossOn && n.hp > 0 && n.giant > 0, sum: [[0], [0], [12, ['chimera', 'protodrone']]] },
+  hit: n => n.giant ? ({ x: n.x, y: n.y - 58 + (n.kn || 0) * 14, r: 50 }) : ({ x: n.x, y: n.y - 54 - (n.h || 0), r: (n.h || 0) > 60 ? 0 : 34 }),
+  armor: n => busy20(n) ? { mul: 0, armored: true } : n.giant ? (n.st === 'kneel' ? { mul: 1.4, armored: false } : n.st === 'vent' ? { mul: .85, armored: false } : { mul: [.6, .48, .35, .25, .18][plugsOn20()], armored: plugsOn20() > 1 }) /* 王の体：受けるダメージは半分 */ : n.st === 'dizzy' ? { mul: 2.6, armored: false } : n.st === 'swap' || n.st === 'recover' ? { mul: 2.2, armored: false } : (ARMS20[n.arm] === 'shield' && !n.giant && Math.abs(Math.atan2(Math.sin(Math.atan2(girl.y - n.y, girl.x - n.x) - n.fa), Math.cos(Math.atan2(girl.y - n.y, girl.x - n.x) - n.fa))) < 1.1) ? { mul: .15, armored: true } : { mul: .8, armored: false },
   update(n, dt, dx, dy, d) {
     if (n.hp <= 0) return;
     if (n.st === 'sleep') { if (SK.bossOn) { n.st = 'wake'; n.t = 0; SFX.alert(); for (let k = 0; k < 6; k++) tone(150 + k * 60, 100, .25, 'sawtooth', .05, k * .15); } return; }
     if (n.st === 'wake') { n.sw += dt * 8; if (n.t > 2.2) { n.st = 'idle'; n.cd = .6; } return; }
-    const p = PH20(n), A = ARENA20; n.face = dx >= 0 ? 1 : -1;
+    const p = n.giant ? 3 : form20(n), A = ARENA20; n.face = dx >= 0 ? 1 : -1;
     { const ta = Math.atan2(dy, dx); let da = ta - n.fa; da = Math.atan2(Math.sin(da), Math.cos(da)); n.fa += Math.max(-1, Math.min(1, da)) * 2 * dt; }
-    // 第3段階へ：椅子が砕け、王の体へ
-    if (p >= 3 && !n.giant && n.st !== 'transform') { n.st = 'transform'; n.t = 0; n.tx0 = n.x; n.ty0 = n.y; n.landed = n.sit = 0; n.lift = 0; S20.arm.on = 1; S20.arm.up = 0; fshots.length = 0; hazards.length = 0; pend.length = 0; for (const e of enemies) if (e.minion && e.hp > 0) _damage(e, e.maxHp * 9, n.x, n.y, 'heavy'); SFX.boom(); shake = 14; tone(80, 40, 2, 'sawtooth', .08); for (let k = 0; k < 40; k++) parts.push({ x: n.x, y: n.y - 40, vx: (Math.random() - .5) * 300, vy: -Math.random() * 200, life: 1.2, col: k % 2 ? '#5a5a66' : '#c8a050', g: 300, s: 3 }); }
+    // 変身：次の姿の境目まで減ったら、そこで止めて姿を変える（一気に削っても飛ばさない）
+    n.form = n.form || 1; if (!n.giant && n.st !== 'transform' && n.st !== 'morph' && !n.zero && p > n.form) { n.hp = Math.max(n.hp, n.maxHp * FORM20[n.form] - 1); n.form++; n.st = 'morph'; n.t = 0; n.h = 0; morph20(n); }
+    if (n.st === 'morph') { if (Math.random() < .5) sparks(n.x + (Math.random() - .5) * 70, n.y - 40 - Math.random() * 50, n.form === 3 ? '#ff6a3d' : '#ffd27a', 1); if (n.t > 1.9) { n.st = 'idle'; n.cd = .3; n.combo = 0; shockwave(n.x, n.y, 240, 190, 1); if (n.form === 3) later(.45, () => shockwave(n.x, n.y, 240, 190, 1)); SFX.slam(); shake = 10; } return; }
+    // 体力が尽きた：椅子が砕け、王の体へ
+    if (n.zero && !n.giant && n.st !== 'transform') { n.h = 0; n.burn = n.psn = 0; n.st = 'transform'; n.t = 0; n.tx0 = n.x; n.ty0 = n.y; n.landed = n.sit = 0; n.lift = 0; S20.arm.on = 1; S20.arm.up = 0; fshots.length = 0; hazards.length = 0; pend.length = 0; for (const e of enemies) if (e.minion && e.hp > 0) _damage(e, e.maxHp * 9, n.x, n.y, 'heavy'); SFX.boom(); shake = 14; tone(80, 40, 2, 'sawtooth', .08); for (let k = 0; k < 40; k++) parts.push({ x: n.x, y: n.y - 40, vx: (Math.random() - .5) * 300, vy: -Math.random() * 200, life: 1.2, col: k % 2 ? '#5a5a66' : '#c8a050', g: 300, s: 3 }); }
     if (n.st === 'transform') { transform20(n, dt); return; }
+    n.orb = (n.orb || 0) + dt * 2.6; if (n.form === 3 && !(n.h > 0) && n.st !== 'dizzy') for (let k = 0; k < 4; k++) { const [ox, oy] = saw20(n, k); if (Math.hypot(girl.x - ox, girl.y - 14 - oy) < 17) hurtGirl(1, ox, oy); }
     if (n.st === 'dizzy') { if (n.t > 3.2) { n.st = 'idle'; n.cd = .4; } return; }
     // 作業台：ときどき組み立てを始める（第1・第2段階）
     if (!n.giant && p === 1) { n.asmT -= dt; if (n.asmT <= 0) { n.asmT = 9; startAsm20(n); } }
@@ -214,10 +220,15 @@ FOES.tinkerer = {
     // 磁石の腕：少女の弾を引き寄せて呑みこむ
     if (ARMS20[n.arm] === 'magnet' && n.st !== 'swap') for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i], ex = n.x - b.x, ey = n.y - 50 - b.y, e = Math.hypot(ex, ey); if (e < 280) { const sp = Math.hypot(b.vx, b.vy) || 1; b.vx += ex / e * 900 * dt; b.vy += ey / e * 900 * dt; const s2 = Math.hypot(b.vx, b.vy); b.vx *= sp / s2; b.vy *= sp / s2; if (e < 30) { bolts.splice(i, 1); sparks(n.x, n.y - 50, '#9fd8ff', 2); } } }
     if (n.st === 'idle') { n.cd -= dt; if (d > 120) move(n, dx / d * 48 * dt, dy / d * 48 * dt, 28);
-      if (n.cd <= 0) { n.t = 0; n.did = 0; n.combo++; if (n.combo % 3 === 0) { n.st = 'swap'; n.next = (n.arm + 1 + (Math.random() * 3 | 0)) % 4; tone(400, 800, .4, 'square', .04); } else n.st = 'attack'; } }
+      if (n.cd <= 0) { n.t = 0; n.did = 0; n.combo++; if (n.combo % 3 === 0) { n.st = 'swap'; n.next = (n.arm + 1 + (Math.random() * 3 | 0)) % 4; tone(400, 800, .4, 'square', .04); } else if (n.form >= 2 && n.combo % 4 === 0) { n.st = 'storm'; SFX.alert(); } else if (n.form >= 3 && n.combo % 4 === 1) { n.st = 'pounce'; SFX.hiss(); } else n.st = 'attack'; } }
+    // 歯車の嵐（第2の姿から）：光輪の歯車を渦に放つ。第3の姿では二重の渦
+    else if (n.st === 'storm') { n.sp = (n.sp || 0) + dt; if (n.t > .6 && n.t < 2.8 && n.sp > .11) { n.sp = 0; const N = n.form >= 3 ? 4 : 3; for (let k = 0; k < N; k++) { const a = n.t * (n.form >= 3 && k % 2 ? -2.4 : 2.4) + k * 6.283 / N; fshot(n.x + Math.cos(a) * 30, n.y - 50, Math.cos(a) * 150, Math.sin(a) * 150, { col: k % 2 ? '#c8a050' : '#ff9a4d', r: 5 }); } } if (n.t > 3.2) { n.st = 'idle'; n.cd = .5; } }
+    // 跳びかかり（第3の姿）：影が追い、二度つづけて落ちる
+    else if (n.st === 'pounce') { if (n.t < .45) n.h = n.t / .45 * 210; else if (n.t < 1.35) { n.h = 210; const e = Math.min(1, dt * 4.5); n.x += dx * e; n.y += dy * e; if (n.t > 1 && !n.wr) { n.wr = 1; rings.push({ x: n.x, y: n.y, r: 58, t: 0, dur: .45, warn: true }); } } else if (n.t < 1.47) n.h = 210 * (1 - (n.t - 1.35) / .12); else if (!n.hitG) { n.hitG = 1; n.h = 0; SFX.slam(); shake = 11; if (d < 56) hurtGirl(2, n.x, n.y); shockwave(n.x, n.y, 260, 190, 1); n.did++; } else if (n.t > 1.75) { n.hitG = n.wr = 0; n.t = 0; if (n.did >= 2) { n.st = 'idle'; n.cd = .9; } } }
     // 付け替え：がら空き
     else if (n.st === 'swap') { n.sw += dt * 6; if (n.t > 1.4) { n.arm = n.next; n.st = 'idle'; n.cd = .3; SFX.clank(); } }
-    else if (n.st === 'attack') { const W = ARMS20[n.arm], a = Math.atan2(girl.y - 16 - (n.y - 50), girl.x - n.x);
+    else if (n.st === 'attack') { if (n.form >= 3) { n.s2 = (n.s2 || 0) - dt; if (n.s2 <= 0) { n.s2 = .85; const b = Math.atan2(girl.y - 16 - (n.y - 60), dx); for (const o of [-.22, 0, .22]) fshot(n.x, n.y - 64, Math.cos(b + o) * 215, Math.sin(b + o) * 215, { col: '#ff6a3d', r: 4 }); tone(700, 300, .1, 'square', .02); } } // 二本目の腕も同時に撃つ
+      const W = ARMS20[n.arm], a = Math.atan2(girl.y - 16 - (n.y - 50), girl.x - n.x);
       if (W === 'saw') { // 回る丸のこを投げる（壁で跳ね返る）、近いと薙ぐ
         if (d < 90 && !n.did) { n.did = 1; n.t = .6; sweepBeam(n.x, n.y - 40, 110, a - 1.4, 2.8, .7, 2); SFX.swing(); }
         if (n.t > .5 && n.did < 2 + p) { n.did = Math.max(n.did, 1) + 1; n.t = .2; for (const o of p >= 2 ? [-.3, .3] : [0]) fshot(n.x, n.y - 50, Math.cos(a + o) * 190, Math.sin(a + o) * 190, { col: '#d8dce8', r: 7 }); SFX.swing(); } if (n.did >= 2 + p && n.t > .6) { n.st = 'idle'; n.cd = .7; } }
@@ -232,16 +243,21 @@ FOES.tinkerer = {
   draw(n) {
     const x = n.x, y = n.y, dead = n.hp <= 0;
     if (dead) return drawFinale20(n);
-    if (n.giant || (n.st === 'transform' && n.sit)) { g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x, y, 92, 22, 0, 0, 7); g.fill(); if (n.st === 'kfist' && n.t < 1.05) { g.fillStyle = `rgba(0,0,0,${.2 + .3 * Math.min(1, n.t)})`; g.beginPath(); g.ellipse(n.fx, n.fy, 50, 30, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,80,50,.85)'; g.lineWidth = 2; g.stroke(); } flashDraw(() => drawKing20(x, y - (n.jump || 0), { rider: 1, pow: n.st === 'transform' ? Math.min(1, Math.max(0, (n.t - 2.4) / 1.2)) : .3 + .175 * plugsOn20(), kneel: n.kn || 0, fist: n.fist || 0, step: n.kstep || 0, eye: n.st === 'kneel' || n.st === 'vent' ? '#6a6a70' : n.st === 'keyes' ? '#ffffff' : '#ff5a3a' }), n.flash > 0); if (n.st === 'kneel' || n.st === 'vent') stars(x, y - 200); return; }
+    if (n.giant || (n.st === 'transform' && n.sit)) { g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x, y, 92, 22, 0, 0, 7); g.fill(); if (n.st === 'kfist' && n.t < 1.05) { g.fillStyle = `rgba(0,0,0,${.2 + .3 * Math.min(1, n.t)})`; g.beginPath(); g.ellipse(n.fx, n.fy, 50, 30, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,80,50,.85)'; g.lineWidth = 2; g.stroke(); } if (n.st === 'kmorph') { g.globalAlpha = .5 + .3 * Math.sin(time * 20); g.strokeStyle = n.gform === 3 ? '#8ad8ff' : '#ff8a3d'; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y, 60 + n.t * 40 % 90, 18 + n.t * 12 % 27, 0, 0, 7); g.stroke(); g.globalAlpha = 1; } flashDraw(() => drawKing20(x, y - (n.jump || 0), { rider: 1, form: n.giant ? n.gform || 1 : 1, pow: n.st === 'transform' ? Math.min(1, Math.max(0, (n.t - 2.4) / 1.2)) : .3 + .175 * plugsOn20(), kneel: n.kn || 0, fist: n.fist || 0, step: n.kstep || 0, eye: n.st === 'kneel' || n.st === 'vent' ? '#6a6a70' : n.st === 'keyes' ? '#ffffff' : (n.gform || 1) >= 3 ? '#9ae4ff' : '#ff5a3a' }), n.flash > 0); if (n.st === 'kneel' || n.st === 'vent') stars(x, y - 200); return; }
     if (n.st === 'transform') { const ly = y - (n.lift || 0); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y, 16, 6, 0, 0, 7); g.fill(); const kx = Math.sin(time * 9) * 3; g.fillStyle = '#2e2620'; g.fillRect(x - 7 + kx, ly - 30, 5, 18); g.fillRect(x + 2 - kx, ly - 30, 5, 18); g.fillStyle = '#4a3a30'; g.fillRect(x - 9, ly - 56, 18, 28); g.fillStyle = '#6a5a48'; g.fillRect(x - 9, ly - 56, 18, 3); g.fillStyle = '#3a3a44'; g.fillRect(x - 10, ly - 73, 20, 17); g.fillStyle = '#ff5a3a'; g.fillRect(x - 6, ly - 66, 12, 3); if (n.t < 1.6) { g.fillStyle = '#4a4a56'; g.fillRect(n.tx0 - 30, n.ty0 - 12, 26, 12); g.fillStyle = '#5a3a24'; g.fillRect(n.tx0 + 2, n.ty0 - 9, 28, 9); } return; }
     if (n.st === 'dizzy') stars(x, y - 124);
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(x, y, 34, 11, 0, 0, 7); g.fill();
-    g.save(); g.translate(x, y); g.scale(1.3, 1.3); g.translate(-x, -y); flashDraw(() => {
+    const fm = n.form || 1, up = (n.h || 0) / 1.3 + (fm >= 3 ? 14 : 0), mk0 = n.st === 'morph' ? Math.min(1, n.t / 1.2) : 1;
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(x, y, fm >= 3 ? 52 : 34, fm >= 3 ? 16 : 11, 0, 0, 7); g.fill();
+    g.save(); g.translate(x, y); g.scale(1.3, 1.3); g.translate(-x, -y); if (n.st === 'morph') g.translate((Math.random() - .5) * 4, 0); flashDraw(() => {
+      if (fm >= 3) { // 蜘蛛の脚：椅子の下から六本。踏みかえながら立つ
+        for (const s2 of [-1, 1]) for (let k = 0; k < 3; k++) { const ph = Math.sin(time * 8 + k * 2 + s2) * (n.st === 'idle' ? 4 : 1), bx = x + s2 * (10 + k * 6), by = y - up - 16, kx = x + s2 * (30 + k * 9) * mk0, ky = by - 20 + k * 9 + ph, ex = x + s2 * (38 + k * 9) * mk0 + ph, ey = y - (n.h || 0) / 1.3 - 3 + k * 5; g.strokeStyle = '#17181e'; g.lineWidth = 7; g.beginPath(); g.moveTo(bx, by); g.lineTo(kx, ky); g.lineTo(ex, ey); g.stroke(); g.strokeStyle = '#7a8096'; g.lineWidth = 3.5; g.stroke(); g.fillStyle = '#ff7a3a'; g.beginPath(); g.arc(kx, ky, 3, 0, 7); g.fill(); } }
+      g.translate(0, -up);
+      if (fm >= 2) { const cx = x, cy = y - 66, R = 40 * mk0; g.fillStyle = `rgba(255,${fm >= 3 ? 90 : 190},60,.16)`; g.beginPath(); g.arc(cx, cy, R + 12, 0, 7); g.fill(); g.save(); g.translate(cx, cy); g.rotate(time * (fm >= 3 ? 3 : 1.4)); g.strokeStyle = '#3a2a14'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.strokeStyle = fm >= 3 ? '#e07a3a' : '#c8a050'; g.lineWidth = 6; g.stroke(); g.fillStyle = fm >= 3 ? '#ffb060' : '#f0d488'; for (let k = 0; k < 12; k++) { g.rotate(6.2832 / 12); g.beginPath(); g.moveTo(R - 1, -5); g.lineTo(R + 11, 0); g.lineTo(R - 1, 5); g.fill(); } g.restore(); }
       // 背負い椅子：車輪と、背もたれから生えた機械の腕
-      for (const s2 of [-1, 1]) { g.fillStyle = '#2a2a34'; g.beginPath(); g.arc(x + s2 * 22, y - 10, 10, 0, 7); g.fill(); g.fillStyle = '#6a6a7a'; g.save(); g.translate(x + s2 * 22, y - 10); g.rotate(time * 2); g.fillRect(-1, -8, 2, 16); g.fillRect(-8, -1, 16, 2); g.restore(); }
+      if (fm < 3) for (const s2 of [-1, 1]) { g.fillStyle = '#2a2a34'; g.beginPath(); g.arc(x + s2 * 22, y - 10, 10, 0, 7); g.fill(); g.fillStyle = '#6a6a7a'; g.save(); g.translate(x + s2 * 22, y - 10); g.rotate(time * 2); g.fillRect(-1, -8, 2, 16); g.fillRect(-8, -1, 16, 2); g.restore(); }
       g.fillStyle = '#5a3a24'; g.fillRect(x - 26, y - 30, 52, 14); g.fillStyle = '#7a5a34'; g.fillRect(x - 26, y - 30, 52, 3); g.fillStyle = '#4a4a56'; g.fillRect(x - 20, y - 80, 40, 52); g.fillStyle = '#6a6a78'; g.fillRect(x - 20, y - 80, 40, 4);
       // 男：やせた体、溶接の面
-      g.fillStyle = '#4a3a30'; g.fillRect(x - 9, y - 58, 18, 28); g.fillStyle = '#6a5a48'; g.fillRect(x - 9, y - 58, 18, 3); g.fillStyle = '#3a3a44'; g.fillRect(x - 10, y - 74, 20, 17); g.fillStyle = '#1a1a20'; g.fillRect(x - 7, y - 68, 14, 4); g.fillStyle = n.st === 'swap' ? '#ffffff' : '#ff9a4d'; g.fillRect(x - 5 + n.face, y - 67, 10, 2);
+      g.fillStyle = '#4a3a30'; g.fillRect(x - 9, y - 58, 18, 28); g.fillStyle = '#6a5a48'; g.fillRect(x - 9, y - 58, 18, 3); g.fillStyle = '#3a3a44'; g.fillRect(x - 10, y - 74, 20, 17); g.fillStyle = '#1a1a20'; g.fillRect(x - 7, y - 68, 14, 4); g.fillStyle = n.st === 'swap' ? '#ffffff' : fm >= 3 ? '#ff3a2a' : '#ff9a4d'; g.fillRect(x - 5 + n.face, y - 67, 10, 2);
       // 腕：四本。今の腕が前に出る
       const W = ARMS20[n.arm], sw = n.st === 'swap' ? Math.sin(n.sw) : 0;
       for (let k = 0; k < 4; k++) { const side = k % 2 ? 1 : -1, up = k < 2, ax = x + side * 22, ay = y - (up ? 72 : 52); g.strokeStyle = '#6a6a7a'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + side * 16, y - (up ? 70 : 50)); g.quadraticCurveTo(ax + side * 10, ay - 16, ax + side * 22 + (k === 0 ? sw * 10 : 0), ay - 4); g.stroke(); g.fillStyle = '#c8a050'; g.beginPath(); g.arc(ax + side * 22, ay - 4, 4, 0, 7); g.fill(); }
@@ -253,7 +269,8 @@ FOES.tinkerer = {
       else if (W === 'magnet') { g.save(); g.translate(hx, hy); g.rotate(n.fa); g.strokeStyle = '#c83a2a'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 10, -1.4, 1.4); g.stroke(); g.fillStyle = '#e8e8f0'; g.fillRect(6, -12, 5, 5); g.fillRect(6, 7, 5, 5); g.restore(); for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(160,200,255,${.3 - k * .08})`; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 18 + k * 10 + (time * 30 % 10), 0, 7); g.stroke(); } }
       else { g.save(); g.translate(hx, hy); g.rotate(n.fa); g.fillStyle = '#6a6a7a'; g.fillRect(-4, -20, 10, 40); g.fillStyle = '#c8a050'; g.fillRect(-4, -20, 10, 3); g.fillRect(-4, 17, 10, 3); g.restore(); }
     }, n.flash > 0); g.restore();
-    if (n.st === 'swap') stars(x, y - 122);
+    if (fm >= 3 && !(n.h > 0)) for (let k = 0; k < 4; k++) { const [ox, oy] = saw20(n, k); g.save(); g.translate(ox, oy); g.rotate(time * 18); g.fillStyle = '#17181e'; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = '#d8dce8'; g.beginPath(); for (let q = 0; q < 16; q++) { const b = q / 16 * 6.283, r = q % 2 ? 12 : 9; g.lineTo(Math.cos(b) * r, Math.sin(b) * r); } g.closePath(); g.fill(); g.fillStyle = '#ff7a3a'; g.beginPath(); g.arc(0, 0, 3.5, 0, 7); g.fill(); g.restore(); }
+    if (n.st === 'swap') stars(x, y - 122 - up);
   },
   defeat(n) {
     S.kills = S.kills || {}; const first = !S.kills.tinkerer;
@@ -269,8 +286,13 @@ function drawKing20(x, y, o = {}) {
   const pw = o.pow ?? 0, kn = o.kneel || 0, st = o.step || 0, eye = o.eye || (pw > .05 ? '#ff5a3a' : '#2a2a30'), I0 = '#1b1d26', I1 = '#363a48', I2 = '#565c70', I3 = '#868da4', G1 = '#7a5a24', G2 = '#c8a050', G3 = '#f0d488';
   g.save(); g.translate(x, y); const dy = kn * 34;
   const box = (a, b, w, h, c1, c2, c3) => { g.fillStyle = c1; g.fillRect(a, b, w, h); g.fillStyle = c2; g.fillRect(a, b, w, Math.max(2, h * .12)); g.fillRect(a, b, 2, h); g.fillStyle = c3; g.fillRect(a + w - 3, b, 3, h); g.fillRect(a, b + h - 3, w, 3); };
+  const fm = o.form || 1;
+  // 第3の姿：背中に大きな歯車と、刃の翼
+  if (fm >= 3) { g.save(); g.translate(0, -140 + dy); g.fillStyle = `rgba(120,200,255,${.12 + .05 * Math.sin(time * 5)})`; g.beginPath(); g.arc(0, 0, 132, 0, 7); g.fill();
+    for (const s2 of [-1, 1]) for (let k = 0; k < 6; k++) { g.save(); g.scale(s2, 1); g.rotate(-1.15 + k * .3 + Math.sin(time * 2 + k * .4) * .06); g.fillStyle = I0; g.beginPath(); g.moveTo(30, -8); g.lineTo(150 - k * 9, -3); g.lineTo(164 - k * 9, 4); g.lineTo(30, 10); g.fill(); g.fillStyle = k % 2 ? I2 : I3; g.beginPath(); g.moveTo(32, -5); g.lineTo(148 - k * 9, -1); g.lineTo(158 - k * 9, 3); g.lineTo(32, 5); g.fill(); g.fillStyle = '#8ad8ff'; g.fillRect(40, -1, 88 - k * 8, 2); g.restore(); }
+    g.rotate(time * .7); g.strokeStyle = G1; g.lineWidth = 16; g.beginPath(); g.arc(0, 0, 84, 0, 7); g.stroke(); g.strokeStyle = G2; g.lineWidth = 11; g.stroke(); g.fillStyle = G3; for (let k = 0; k < 16; k++) { g.rotate(.3927); g.fillRect(88, -7, 14, 14); } g.restore(); }
   // 破れた赤いマント（背中）
-  g.fillStyle = '#3c0f18'; g.beginPath(); g.moveTo(-58, -158 + dy); g.lineTo(58, -158 + dy); g.lineTo(78 + Math.sin(time * 1.3) * 4, -22); for (let k = 0; k < 8; k++) g.lineTo(66 - k * 19, -10 - (k % 2) * 16 + Math.sin(time * 2 + k) * 2); g.lineTo(-78 + Math.sin(time * 1.1) * 4, -22); g.closePath(); g.fill(); g.fillStyle = '#5c1824'; for (let k = 0; k < 5; k++) g.fillRect(-56 + k * 26, -150 + dy, 5, 118 - dy);
+  g.fillStyle = fm >= 3 ? '#1a2c50' : '#3c0f18'; g.beginPath(); g.moveTo(-58, -158 + dy); g.lineTo(58, -158 + dy); g.lineTo(78 + Math.sin(time * 1.3) * 4, -22); for (let k = 0; k < 8; k++) g.lineTo(66 - k * 19, -10 - (k % 2) * 16 + Math.sin(time * 2 + k) * 2); g.lineTo(-78 + Math.sin(time * 1.1) * 4, -22); g.closePath(); g.fill(); g.fillStyle = '#5c1824'; for (let k = 0; k < 5; k++) g.fillRect(-56 + k * 26, -150 + dy, 5, 118 - dy);
   // 脚
   for (const s2 of [-1, 1]) { const up = Math.max(0, Math.sin(st + (s2 > 0 ? Math.PI : 0))) * 12, lx = s2 * 26; box(lx - 13, -66 + dy - up, 26, 40 - dy * .6, I1, I2, I0); g.fillStyle = G2; g.beginPath(); g.arc(lx, -40 + dy * .7 - up, 9, 0, 7); g.fill(); g.fillStyle = G1; g.beginPath(); g.arc(lx, -40 + dy * .7 - up, 4, 0, 7); g.fill(); box(lx - 15, -32 + dy * .6 - up, 30, 24 - dy * .4, I1, I2, I0); box(lx - 19 + s2 * 3, -11 - up, 38, 11, I2, I3, I0); g.fillStyle = G2; g.fillRect(lx - 19 + s2 * 3, -11 - up, 38, 2); }
   g.translate(0, dy);
@@ -278,13 +300,16 @@ function drawKing20(x, y, o = {}) {
   box(-34, -82, 68, 20, I1, I2, I0); g.fillStyle = '#7a1e2e'; g.fillRect(-15, -78, 30, 40 - dy * .5); g.fillStyle = G2; g.fillRect(-15, -78, 30, 3); g.fillRect(-15, -41 - dy * .5, 30, 3); g.fillStyle = G3; g.beginPath(); g.arc(0, -60, 5, 0, 7); g.fill();
   // 骨組みの腕（右）：むき出しの棒と歯車と管
   { const ex = 82, ey = -112 + Math.sin(time * 1.7) * 3, hx = 86, hy = -64 + Math.sin(time * 1.7) * 5; g.strokeStyle = I0; g.lineWidth = 9; g.beginPath(); g.moveTo(58, -146); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke(); g.strokeStyle = I3; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#a84a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(54, -138); g.quadraticCurveTo(96, -130, hx + 5, hy); g.stroke(); g.save(); g.translate(ex, ey); g.rotate(time * (1 + pw * 3)); g.fillStyle = G2; for (let k = 0; k < 8; k++) { g.rotate(Math.PI / 4); g.fillRect(-3, -14, 6, 6); } g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.fillStyle = I0; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill(); g.restore(); g.strokeStyle = I2; g.lineWidth = 4; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + k * 9, hy + 13); g.lineTo(hx + k * 7, hy + 22); g.stroke(); } }
+  // 第2の姿から：骨の腕が溶けた鉄の大砲になる
+  if (fm >= 2) { const ax = 84, ay = -92 + Math.sin(time * 1.7) * 3; g.save(); g.translate(ax, ay); g.rotate(.32); g.fillStyle = I0; g.fillRect(-21, -46, 42, 84); g.fillStyle = I1; g.fillRect(-18, -44, 36, 80); g.fillStyle = I2; g.fillRect(-18, -44, 11, 80); g.fillStyle = G2; for (const q of [-40, -10, 22]) g.fillRect(-21, q, 42, 6); g.fillStyle = I0; g.beginPath(); g.ellipse(0, 40, 21, 8, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,${120 + 60 * Math.sin(time * 6) | 0},50,.95)`; g.beginPath(); g.ellipse(0, 40, 14, 5, 0, 0, 7); g.fill(); g.fillStyle = '#ff9a3d'; for (let q = 0; q < 3; q++) g.fillRect(-6 + q * 5, -30 + q * 14, 3, 11); g.restore(); if (Math.random() < .12) parts.push({ x: x + 72, y: y + dy - 50, vx: (Math.random() - .5) * 20, vy: 30, life: .6, col: '#ff9a3d', g: 90 }); }
   // 胴：樽のような胸当て
   g.fillStyle = I0; g.beginPath(); g.moveTo(-56, -152); g.lineTo(56, -152); g.lineTo(48, -84); g.lineTo(34, -72); g.lineTo(-34, -72); g.lineTo(-48, -84); g.closePath(); g.fill();
   g.fillStyle = I1; g.beginPath(); g.moveTo(-53, -149); g.lineTo(53, -149); g.lineTo(45, -86); g.lineTo(32, -75); g.lineTo(-32, -75); g.lineTo(-45, -86); g.closePath(); g.fill(); g.fillStyle = I2; g.beginPath(); g.moveTo(-53, -149); g.lineTo(-10, -149); g.lineTo(-26, -78); g.lineTo(-45, -86); g.closePath(); g.fill(); g.fillStyle = I3; g.fillRect(-50, -149, 100, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(-46, -142, 5, 48);
+  if (fm >= 2) { g.strokeStyle = fm >= 3 ? `rgba(140,220,255,${.7 + .3 * Math.sin(time * 6)})` : `rgba(255,140,50,${.7 + .3 * Math.sin(time * 6)})`; g.lineWidth = 2; g.beginPath(); g.moveTo(-44, -140); g.lineTo(-30, -122); g.lineTo(-38, -102); g.moveTo(42, -138); g.lineTo(31, -120); g.lineTo(39, -100); g.stroke(); }
   g.fillStyle = G2; g.fillRect(-49, -92, 98, 4); g.fillStyle = G1; g.fillRect(-49, -88, 98, 2); g.fillStyle = G3; for (let k = 0; k < 9; k++) g.fillRect(-46 + k * 11, -145, 3, 3);
   // 胸の穴：炉の口。中にカラクリ師
   g.fillStyle = G1; g.beginPath(); g.arc(0, -117, 27, 0, 7); g.fill(); g.fillStyle = G2; g.beginPath(); g.arc(0, -118, 26, 0, 7); g.fill(); g.fillStyle = '#0c0a10'; g.beginPath(); g.arc(0, -117, 21, 0, 7); g.fill();
-  if (pw > 0) { g.fillStyle = `rgba(255,${110 + 40 * Math.sin(time * 7) | 0},40,${.25 + .4 * pw})`; g.beginPath(); g.arc(0, -117, 21, 0, 7); g.fill(); }
+  if (pw > 0) { g.fillStyle = fm >= 3 ? `rgba(150,225,255,${.55 + .3 * Math.sin(time * 7)})` : `rgba(255,${110 + 40 * Math.sin(time * 7) | 0},40,${.25 + .4 * pw})`; g.beginPath(); g.arc(0, -117, 21, 0, 7); g.fill(); }
   if (o.rider) { g.fillStyle = '#4a3a30'; g.fillRect(-9, -114, 18, 16); g.fillStyle = '#6a5a48'; g.fillRect(-9, -114, 18, 3); g.fillStyle = '#2e2e38'; g.fillRect(-10, -131, 20, 17); g.fillStyle = '#57575f'; g.fillRect(-10, -131, 20, 4); g.fillStyle = '#0c0c12'; g.fillRect(-7, -125, 14, 5); g.fillStyle = kn > .3 ? '#8a8a8a' : '#ff5a3a'; g.fillRect(-6, -124, 12, 3); for (const s2 of [-1, 1]) { g.strokeStyle = '#a84a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(s2 * 9, -108); g.lineTo(s2 * 19, -114); g.stroke(); } }
   else { g.save(); g.translate(0, -117); g.rotate(time * .6); g.fillStyle = '#3a3440'; for (let k = 0; k < 8; k++) { g.rotate(Math.PI / 4); g.fillRect(-2, -14, 4, 5); } g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill(); g.restore(); }
   g.strokeStyle = 'rgba(200,160,80,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-15, -132); g.lineTo(-15, -102); g.moveTo(15, -132); g.lineTo(15, -102); g.stroke();
@@ -312,14 +337,19 @@ const plugsOn20 = () => S20.plugs.filter(p => p.on).length;
 const clampKing20 = n => { const e = ell20(n.x, n.y), m2 = .72; if (e > m2) { n.x = CX20 + (n.x - CX20) * m2 / e; n.y = CY20 + (n.y - CY20) * m2 / e; return true; } return false; };
 // 王に乗り込んだカラクリ師
 function king20(n, dt, dx, dy, d) {
-  const rage = n.hp < n.maxHp * .14, q = rage ? 1.35 : 1; n.kstep = n.kstep || 0;
+  const G = n.gform = n.gform || 1, rage = n.hp < n.maxHp * .12, q = [1, 1, 1.15, 1.3][G] * (rage ? 1.15 : 1); n.kstep = n.kstep || 0;
   const rest2 = c => { n.st = 'gidle'; n.t = 0; n.cd = c / q; n.did = 0; };
   n.fist = (n.fist || 0) * Math.pow(.02, dt); n.kn = (n.kn || 0) + ((n.st === 'kneel' ? 1 : 0) - (n.kn || 0)) * Math.min(1, dt * 5);
+  // 変身：境目で止まり、姿を変える
+  if (n.st !== 'kmorph' && gform20(n) > G) { n.hp = Math.max(n.hp, n.maxHp * FORM20[G] - 1); n.gform = G + 1; n.st = 'kmorph'; n.t = 0; n.fist = 0; hazards.length = 0; fshots.length = 0; for (const p of S20.plugs) { p.on = true; p.off = 0; } SFX.boom(); shake = 18; tone(40, G === 1 ? 200 : 420, 1.8, 'sawtooth', .09); }
+  if (n.st === 'kmorph') { const c = n.gform === 3 ? '#8ad8ff' : '#ff8a3d'; shake = Math.max(shake, 3); for (let k = 0; k < 2; k++) sparks(n.x + (Math.random() - .5) * 150, n.y - 30 - Math.random() * 150, c, 1); if (n.t > 2.3) { SFX.slam(); shake = 20; for (let k = 0; k < 3; k++) later(k * .4, () => { if (n.hp > 0) shockwave(n.x, n.y, 250, 230, 1); }); n.last = null; rest2(1.2); } return; }
+  // 第3の姿：戦いのあいだ、青い雷が降りつづける
+  if (G === 3 && n.st !== 'kneel') { n.bolt = (n.bolt || 3) - dt; if (n.bolt <= 0) { n.bolt = 3.6; const pts = [[girl.x, girl.y]]; for (let k = 0; k < 4; k++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * .85; pts.push([CX20 + Math.cos(a) * RX20 * r, CY20 + Math.sin(a) * RY20 * r]); } eruptAt(pts, 32, 1, 2, '#8ad8ff'); tone(1800, 500, .3, 'square', .03); } }
   // 四隅の動力栓が全部抜けると、膝をつく
   if (n.st !== 'kneel' && S20.plugs.length && !plugsOn20()) { n.st = 'kneel'; n.t = 0; n.kd = 7; hazards.length = 0; SFX.slam(); SFX.hiss(); shake = 14; tone(300, 40, 1.6, 'sawtooth', .06); shockwave(n.x, n.y, 200, 220, 0); }
   if (n.st === 'kneel') { if (Math.random() < .4) steam(n.x + (Math.random() - .5) * 90, n.y - 80); if (n.t > (n.kd || 7)) { for (const p of S20.plugs) { if (!p.on) sparks(p.x, p.y - 10, '#8ad8ff', 12); p.on = true; p.off = 0; } tone(60, 300, 1, 'sawtooth', .06); shake = 6; rest2(.8); } return; }
   if (n.st === 'gidle') { n.cd -= dt; if (d > 90) { move(n, dx / d * 58 * q * dt, dy / d * 58 * q * dt, 30); n.kstep += dt * 5; if ((n.kstep / Math.PI | 0) !== ((n.kstep - dt * 5) / Math.PI | 0)) { SFX.stomp(); shake = Math.max(shake, 2.5); } }
-    if (n.cd <= 0) { n.t = 0; n.did = 0; n.cnt = (n.cnt || 0) + 1; if (n.cnt % 5 === 0) { n.st = 'vent'; SFX.hiss(); } else { const o = ['kfist', 'kstride', 'keyes', 'kgear', 'krain'].filter(s => s !== n.last); n.st = n.last = o[Math.random() * o.length | 0]; if (n.st === 'kstride') { n.dd = [dx / d, dy / d]; lineShot(n.x, n.y - 14, Math.atan2(dy, dx), 520, .85, 0); SFX.alert(); } if (n.st === 'kfist') { n.fx = girl.x; n.fy = girl.y; } if (n.st === 'keyes') tone(300, 1800, .9, 'sine', .04); } } }
+    if (n.cd <= 0) { n.t = 0; n.did = 0; n.cnt = (n.cnt || 0) + 1; if (n.cnt % 5 === 0) { n.st = 'vent'; SFX.hiss(); } else { const o = [...['kfist', 'kstride', 'keyes', 'kgear', 'krain'], ...(G >= 2 ? ['kcannon', 'kcannon', 'kslag'] : []), ...(G >= 3 ? ['kcross', 'kcross', 'knova'] : [])].filter(s => s !== n.last); n.st = n.last = o[Math.random() * o.length | 0]; if (n.st === 'kstride') { n.dd = [dx / d, dy / d]; lineShot(n.x, n.y - 14, Math.atan2(dy, dx), 520, .85, 0); SFX.alert(); } if (n.st === 'kfist') { n.fx = girl.x; n.fy = girl.y; } if (n.st === 'keyes') tone(300, 1800, .9, 'sine', .04); } } }
   // 籠手の三連打：影が追い、止まってから落ちる
   else if (n.st === 'kfist') { if (n.t < .75) { n.fist = Math.min(1, n.t / .4); n.fx += (girl.x - n.fx) * Math.min(1, dt * 5); n.fy += (girl.y - n.fy) * Math.min(1, dt * 5); } else if (n.t < 1.05) n.fist = 1; else { n.fist = 0; n.did++; n.t = n.did < 3 ? .1 : 5; SFX.slam(); shake = 12; rings.push({ x: n.fx, y: n.fy, r: 50, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - n.fx, (girl.y - n.fy) / .7) < 50) hurtGirl(2, n.fx, n.fy); shockwave(n.fx, n.fy, 150, 190, 1); for (let k = 0; k < 14; k++) parts.push({ x: n.fx, y: n.fy - 4, vx: (Math.random() - .5) * 260, vy: -Math.random() * 180, life: .8, col: k % 2 ? '#6a6458' : '#c8a050', g: 420, s: 3 }); if (n.did >= 3) rest2(1); } }
   // 踏み込み：円の縁まで一直線。勢い余って縁でよろける
@@ -330,19 +360,39 @@ function king20(n, dt, dx, dy, d) {
   else if (n.st === 'kgear') { n.sp = (n.sp || 0) + dt; if (n.t > .5 && n.t < 2.7 && n.sp > .1 / q) { n.sp = 0; for (let k = 0; k < 3; k++) { const a = n.t * 2.3 + k * 2.094; fshot(n.x + Math.cos(a) * 34, n.y - 60, Math.cos(a) * 155, Math.sin(a) * 155, { col: k ? '#c8a050' : '#ff9a4d', r: 5, gear20: 1 }); } } if (n.t > 3.1) rest2(.7); }
   // 天井の瓦礫
   else if (n.st === 'krain') { if (n.t > .4 && n.did < 3) { n.did++; n.t = 0; debris20(3 + n.did); n.fist = .6; } if (n.did >= 3 && n.t > 1) rest2(.8); }
+  // 大砲（第2の姿から）：三筋の予告のあと、まっすぐ撃ち抜く。狙いなおして三度
+  else if (n.st === 'kcannon') { if (n.t > .2 && n.did < 3 && !n.shot) { n.shot = 1; const X = n.x + 78, Y = n.y - 56, a = Math.atan2(girl.y - 14 - Y, girl.x - X); for (const o of [-.24, 0, .24]) lineShot(X, Y, a + o, 760, .75 / q, 2); tone(300, 900, .5, 'sawtooth', .03); } if (n.shot && n.t > .2 + .8 / q) { n.shot = 0; n.did++; n.t = 0; SFX.boom(); shake = 9; } if (n.did >= 3) rest2(.8); }
+  // 溶けた鉄（第2の姿から）：足もとから外へ、輪になって噴き上がる
+  else if (n.st === 'kslag') { if (n.t > .35 && n.did < 4) { n.did++; n.t = .35 - .42 / q; const R = 60 + n.did * 62, N = 5 + n.did * 3, o = Math.random() * 6; const pts = []; for (let k = 0; k < N; k++) { const a = o + k / N * 6.283; pts.push([n.x + Math.cos(a) * R, n.y + Math.sin(a) * R * .7]); } eruptAt(pts, 27, .8, 2, '#ff8a3d'); SFX.stomp(); } if (n.did >= 4 && n.t > 1.1) rest2(.7); }
+  // 十字の光（第3の姿）：四本の光がゆっくり回る。回る向きへ一緒に走る
+  else if (n.st === 'kcross') { if (n.t > .9 && !n.did) { n.did = 1; const v = (Math.random() < .5 ? -1 : 1) * .55, a = Math.atan2(dy, dx) + .7; for (let k = 0; k < 4; k++) sweepBeam(n.x, n.y - 60, 620, a + k * 1.5708, v, 3.4, 2); noise(3, .05, 3000); } if (n.t < .9) for (let k = 0; k < 2; k++) sparks(n.x, n.y - 117, '#8ad8ff', 1); if (n.t > 4.5) rest2(.7); }
+  // 新星（第3の姿）：広がる輪を重ね、すきまのある弾の輪を放つ
+  else if (n.st === 'knova') { if (n.t > .55 && n.did < 4) { n.did++; n.t = 0; shockwave(n.x, n.y, 235, 200, 1); const N = 22, gap = Math.random() * N | 0; for (let k = 0; k < N; k++) { if ((k - gap + N) % N < 5) continue; const a = k / N * 6.283; fshot(n.x + Math.cos(a) * 40, n.y - 40, Math.cos(a) * 130, Math.sin(a) * 130, { col: '#8ad8ff', r: 5 }); } tone(1200, 200, .3, 'triangle', .04); } if (n.did >= 4 && n.t > 1) rest2(.9); }
   // 蒸気を吐いて止まる
   else if (n.st === 'vent') { if (Math.random() < .5) steam(n.x + (Math.random() - .5) * 80, n.y - 120); if (n.t > 2.3 / q) rest2(.5); }
   if (d < 34 && n.st === 'gidle') hurtGirl(1, n.x, n.y); clampKing20(n);
 }
 function debris20(N) { const pts = [[girl.x, girl.y]]; for (let k = 0; k < N; k++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * .85; pts.push([CX20 + Math.cos(a) * RX20 * r, CY20 + Math.sin(a) * RY20 * r]); } eruptAt(pts, 36, 1.2, 2, '#9a94a0'); for (const [x, y] of pts) S20.rocks.push({ x, y, t: 0, s: 8 + Math.random() * 7, a: Math.random() * 6 }); }
-const PH20 = n => n.hp > n.maxHp * .68 ? 1 : n.hp > n.maxHp * .38 ? 2 : 3;
+// 姿の境目（体力の割合）。前半・後半とも、三分の一ずつで姿を変える
+const FORM20 = [1, .66, .33, 0], form20 = n => n.hp > n.maxHp * .66 ? 1 : n.hp > n.maxHp * .33 ? 2 : 3, gform20 = form20;
+const busy20 = n => ['transform', 'morph', 'kmorph'].includes(n.st);
+const saw20 = (n, k) => { const a = (n.orb || 0) + k * 1.5708; return [n.x + Math.cos(a) * 92, n.y - 26 + Math.sin(a) * 52]; };
+// 部屋の段階：1 作業台 → 2 回る床 → 3 王の体（外の床が落ちる）
+const PH20 = n => n.giant || n.zero ? 3 : (n.form || 1) > 1 ? 2 : 1;
+// 倒れてよいか：王の体の最後の姿だけ。それまでは次の姿（または王の体）へ
+function hold20(n) { if (n.giant && (n.gform || 1) >= 3) return true; const F = n.giant ? n.gform || 1 : n.form || 1; if (!n.giant && F >= 3) { n.hp = 1; n.zero = 1; } else n.hp = Math.max(1, n.maxHp * FORM20[F] - 1); return false; }
+function morph20(n) { SFX.boom(); shake = 13; hazards.length = 0; tone(90, n.form === 3 ? 500 : 300, 1.5, 'sawtooth', .07); for (let k = 0; k < 5; k++) tone(300 + k * 150, 200, .15, 'square', .03, .2 + k * .2); for (let k = 0; k < 30; k++) parts.push({ x: n.x, y: n.y - 50, vx: (Math.random() - .5) * 280, vy: -Math.random() * 200, life: 1, col: k % 2 ? '#c8a050' : '#8a8e9e', g: 320, s: 3 }); }
+// 体力の帯：姿の境目の刻みと、残りの帯の数
+function bars20(n) { for (const f of [.33, .66]) { g.fillStyle = 'rgba(255,226,154,.8)'; g.fillRect(VW / 2 - 100 + 200 * f, 11, 1, 6); } for (let k = 0; k < 2; k++) { const on = k === 0 || !n.giant; g.fillStyle = '#17121c'; g.fillRect(VW / 2 + 108 + k * 10, 9, 8, 10); g.fillStyle = on ? '#e8485a' : '#4a4450'; g.fillRect(VW / 2 + 109 + k * 10, 10, 6, 8); } }
 // 第3段階への変わり目：椅子が砕け、天井の腕がカラクリ師をつかんで王の胸へ運ぶ → 王が降り立ち、外の床が落ちる
 function transform20(n, dt) {
   const t = n.t, sx = n.tx0, sy = n.ty0, X = CX20, Y = CY20 - 40;
   if (t < 2.4) { const k = Math.max(0, Math.min(1, (t - .7) / 1.5)), e = k * k * (3 - 2 * k); n.x = sx + (X - sx) * e; n.y = sy + (6 * TS - sy) * e; n.lift = Math.sin(Math.min(1, k * 1.2) * Math.PI / 2) * 104; }
   else if (!n.landed) { if (!n.sit) { n.sit = 1; S20.king = 'on'; SFX.gate(); tone(50, 240, 1.4, 'sawtooth', .08); shake = 8; for (let k = 0; k < 30; k++) sparks(X, 6 * TS - 110, '#ffb25a', 1); }
     if (t > 3.6) { const k = Math.min(1, (t - 3.6) / .55); n.x = X; n.y = 6 * TS + (Y - 6 * TS) * k; n.jump = Math.sin(k * Math.PI) * 90; if (k >= 1) { n.landed = 1; n.jump = 0; S20.king = 'out'; fillM(MAP, 83, 3, 89, 5, '.'); dirty = true; SFX.slam(); SFX.boom(); shake = 22; shockwave(n.x, n.y, 420, 240, 1); S20.fallT = 0; debris20(4); if (Math.hypot(girl.x - n.x, girl.y - n.y) < 60) hurtGirl(2, n.x, n.y); } } }
-  if (t > 6.2) { n.giant = 1; n.st = 'gidle'; n.cd = .6; n.lift = 0; for (const p of S20.plugs) p.on = true; const D0 = S20.doll; if (D0 && D0.st === 'lock' && !D0.used) { D0.used = 1; later(5, () => { if (n.hp > 0) { D0.st = 'run'; D0.x = 69 * TS; D0.y = TC(19); tone(1200, 1700, .2, 'triangle', .05); } }); } }
+  // 体力の帯がもう一度、満ちていく
+  if (t > 3.7) n.hp = n.maxHp * Math.max(.01, Math.min(1, (t - 3.7) / 2.2)); if (t > 3.7 && t < 5.9 && (t * 8 | 0) !== ((t - dt) * 8 | 0)) tone(200 + t * 90, 260 + t * 90, .1, 'triangle', .04);
+  if (t > 6.2) { n.hp = n.maxHp; n.gform = 1; n.giant = 1; n.st = 'gidle'; n.cd = .6; n.lift = 0; for (const p of S20.plugs) p.on = true; const D0 = S20.doll; if (D0 && D0.st === 'lock' && !D0.used) { D0.used = 1; later(5, () => { if (n.hp > 0) { D0.st = 'run'; D0.x = 69 * TS; D0.y = TC(19); tone(1200, 1700, .2, 'triangle', .05); } }); } }
 }
 // 外側の床が落ちる：縁が赤く光って3秒後、外から順に。乗っていたら落ちて即死
 const keep20 = (x, y) => (Math.abs(x - 86) <= 2 && y < 19) || (Math.abs(y - 19) <= 1 && x < 86) || ell20(TC(x), TC(y)) < 1.06;
@@ -445,7 +495,7 @@ defineStage(20, {
   },
   onStart() {
     // 大実験場では少し上まで映す。王の体へ乗り込む間は、カメラが王を見上げる
-    HOOK.camY = ty => { const b = Math.max(0, Math.min(MH * TS - VH, girl.y - 20 - VH / 2)); if (girl.x < 66 * TS) return b; const n = enemies.find(e => e.kind === 'tinkerer'); if (n && n.st === 'transform' && n.t > .4 && n.t < 3.9) return 0; if (!SK.bossOn && girl.y < 24 * TS) return Math.max(0, b - 90); return Math.max(0, b - (S20.king === 'out' ? 58 : 34)); };
+    HOOK.camY = ty => { const b = Math.max(0, Math.min(MH * TS - VH, girl.y - 20 - VH / 2)); if (girl.x < 66 * TS) return b; const n = enemies.find(e => e.kind === 'tinkerer'); if (n && n.st === 'transform' && n.t > .4 && n.t < 3.9) return 0; if (!SK.bossOn && girl.y < 24 * TS) return Math.max(0, b - 90); return Math.max(0, b - (S20.king === 'out' ? 82 : 34)); };
     S20.time = 0; S20.pick = [-1, -1, -1]; S20.want = [0, 1, 2].map(() => Math.random() * 3 | 0); S20.doll = null; S20.cases = CASES20.map(([x, y, k]) => ({ x, y, k, open: 0 })); S20.lamps = [{ x: TC(16), y: TC(49), row: 49, v: 62, ph: 0, cd: 0 }, { x: TC(36), y: TC(50), row: 50, v: -54, ph: 2, cd: 0 }]; S20.saved = MAP.map(r => r.slice()); reset20(true); },
   onRespawn() { reset20(false); },
   interact(L) {
@@ -531,7 +581,7 @@ function armUpdate20(dt, n) {
   if (R.st === 'idle') { R.cd -= dt; R.x += (CX20 - R.x) * Math.min(1, dt * 2); R.y += (CY20 - R.y) * Math.min(1, dt * 2); if (R.cd <= 0) { R.st = Math.random() < .65 ? 'slam' : 'grab'; R.t = 0; R.did = 0; } }
   else if (R.st === 'slam') { if (R.t < 1.1) { R.x += (girl.x - R.x) * Math.min(1, dt * 5); R.y += (girl.y - R.y) * Math.min(1, dt * 5); }
     if (R.t > 1.3 && !R.did) { R.did = 1; SFX.slam(); shake = 12; rings.push({ x: R.x, y: R.y, r: 56, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - R.x, girl.y - R.y) < 50) hurtGirl(2, R.x, R.y); shockwave(R.x, R.y, 220, 170, 1);
-      for (const e of enemies) if (e.hp > 0 && Math.hypot(e.x - R.x, e.y - R.y) < 78) { if (e === n) { if (n.st !== 'transform') { n.st = 'dizzy'; n.t = 0; _damage(n, n.maxHp * .02, R.x, R.y, 'heavy'); } } else if (!isBig(e)) _damage(e, e.maxHp * 2, R.x, R.y, 'heavy'); } }
+      for (const e of enemies) if (e.hp > 0 && Math.hypot(e.x - R.x, e.y - R.y) < 78) { if (e === n) { if (!busy20(n) && !n.zero && !(n.h > 0)) { n.st = 'dizzy'; n.t = 0; _damage(n, n.maxHp * .02, R.x, R.y, 'heavy'); } } else if (!isBig(e)) _damage(e, e.maxHp * 2, R.x, R.y, 'heavy'); } }
     if (R.t > 2.2) { R.st = 'idle'; R.cd = 2.2; R.did = 0; } }
   else if (R.st === 'grab') { if (R.t < 1.5) { R.x += (girl.x - R.x) * Math.min(1, dt * 2.2); R.y += (girl.y - R.y) * Math.min(1, dt * 2.2); } if (R.t > 1.7 && !R.did) { R.did = 1; SFX.clank(); if (Math.hypot(girl.x - R.x, girl.y - R.y) < 34 && !(girl.inv > 0)) { hurtGirl(2, R.x, R.y); const a = Math.random() * 6.28; girl.kx = Math.cos(a) * 700; girl.ky = Math.sin(a) * 500; } } if (R.t > 2.4) { R.st = 'idle'; R.cd = 2.2; R.did = 0; } }
 }

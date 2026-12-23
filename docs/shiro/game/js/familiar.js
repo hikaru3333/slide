@@ -21,6 +21,22 @@ Object.assign(FAMDEF, {
 for (const [t, p] of [['bird', 1], ['firefly', 1.2], ['weaver', 1.2], ['moth', 1.4], ['frostmoth', 1.5]]) FAMDEF[t].prc = p;
 for (const t in FAMDEF) if (!FAM_T.includes(t)) { FAM_T.push(t); FAM_CD[t] = FAMDEF[t].cd; }
 
+// ================= 使い魔に挿したカード =================
+// FAMF：いま攻撃している使い魔のカードの効き目。これがあるあいだに当たった敵へ、武器と同じ属性の効果（onHit）をかける
+let FAMF = null, FAMN = 0, famBusy = 0;
+// 使い魔はカードなしでも武器に並ぶ強さなので、弾数の倍率は威力ではやわらかく効かせる（合計 n 倍 → 威力は n の 0.3 乗倍。例：5倍→1.6、49倍→3.2）。属性の効き目も武器の半分
+const famSoft = n => Math.pow(n, .3);
+const famFx = () => fx(curFam()), famShots = f => Math.max(1, Math.round(f.para * f.fan * f.vol));
+function withFam(f, X, fn) { const a = FAMF, b = FAMX, t = S.eq.fam, D = FAMDEF[t]; FAMF = f; FAMX = X * (1 + .12 * f.giant); FAMN = 0; if (D && (f.giant || f.homing)) FAMDEF[t] = Object.assign({}, D, { R: D.R * (1 + .15 * f.giant), pR: (D.pR || 0) * (1 + .15 * f.homing) }); try { fn(); } finally { FAMF = a; FAMX = b; FAMDEF[t] = D; } }
+{ const _dF = damage; damage = function (n, a, x, y, kind) {
+  _dF(n, a, x, y, kind); const F = FAMF; if (!F || famBusy) return; famBusy = 1; const h = enemyHitbox(n);
+  try { onHit(n, h, F, a * .5); if (F.blast && FAMN < 4) explodeAt(h.x, h.y + 10, 24 + 8 * Math.min(8, F.blast), a * (.15 + .05 * F.blast), { quiet: true });
+    if ((F.split || F.reflect) && !FAMN) { const L = nearFoes(h.x, h.y, 130).filter(m => m !== n), go = (m, k) => { if (!m) return; const q = enemyHitbox(m); zaps.push({ x0: h.x, y0: h.y, x1: q.x, y1: q.y, t: 0 }); damage(m, a * k, h.x, h.y, 'bolt'); }; if (F.split) for (let k = 0; k <= F.split; k++) go(L[k], .35); if (F.reflect) for (let k = 0; k < F.reflect; k++) go(L[k], .5); }
+    FAMN++; } finally { famBusy = 0; } }; }
+// 防御の使い魔：カードを挿しておくと、守ったときにまわりの敵へ反撃する
+let famGT = 0;
+window.famGuarded = () => { const c = curFam(); if (!c || time < famGT || !(c.ench.some(Boolean) || c.bonus.length)) return; famGT = time + .8; const f = famFx(), D = FAMDEF[c.t]; withFam(f, famSoft(famShots(f)), () => { rings.push({ x: girl.x, y: girl.y - 6, r: 72, t: 0, dur: .3, wave: true }); for (const m of famTargets(girl.x, girl.y - 14, 72).slice(0, 8)) damage(m, D.pow * .5 * famPow(c.t) * famMul(c.t), girl.x, girl.y, 'heavy'); }); };
+
 // ================= 動き =================
 const quills = []; // 飛んでいく羽・火の玉・砲弾（当たるまで追う）
 function quill(kind, x, y, n, dmg, o = {}) { const h = enemyHitbox(n), a = Math.atan2(h.y - y, h.x - x) + (o.sp || 0); quills.push({ kind, x, y, n, dmg, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, t: 0, ...o }); }
@@ -51,7 +67,7 @@ function fireRing2(x, y, R, c1, c2) { rings.push({ x, y: y + 10, r: R, t: 0, dur
 const _famPassiveF = famPassive;
 famPassive = function (dt) {
   const t = S.eq.fam, D = FAMDEF[t]; if (!D || !D.from) return _famPassiveF(dt);
-  if (bird.st !== 'shoulder' || !S.inv.fams.includes(t)) return;
+  if (bird.st !== 'shoulder' || !curFam()) return;
   if (D.heal) { if (girl.hp >= girl.maxHp || girl.hp <= 0) { S.famH = 0; return; } S.famH = (S.famH || 0) + dt * (1 + .04 * famLv(t)); if (S.famH >= D.heal) { S.famH = 0; girl.hp = Math.min(girl.maxHp, girl.hp + 1); SFX.heal(); for (let k = 0; k < 8; k++) parts.push({ x: bird.x + (Math.random() - .5) * 20, y: bird.y, vx: (Math.random() - .5) * 20, vy: 18, life: .9, col: '#ffffff', g: 0 }); } return; }
   if (D.cat !== 'attack') return;
   S.famT = (S.famT || 0) - dt; if (S.famT > 0) return; const L = nearFoes(girl.x, girl.y - 16, D.pR); if (!L.length) { S.famT = .2; return; }
@@ -67,14 +83,15 @@ const _updBoltsF = updateBolts;
 updateBolts = function (dt) {
   _updBoltsF(dt);
   for (let i = roots.length - 1; i >= 0; i--) { roots[i].t += dt; if (roots[i].t > roots[i].life) roots.splice(i, 1); }
-  for (let i = quills.length - 1; i >= 0; i--) { const q = quills[i]; q.t += dt; if (q.t > 2.2 || STAGE !== (q.s || (q.s = STAGE))) { quills.splice(i, 1); continue; }
+  for (let i = quills.length - 1; i >= 0; i--) { FAMF = null; const q = quills[i]; q.t += dt; if (q.t > 2.2 || STAGE !== (q.s || (q.s = STAGE))) { quills.splice(i, 1); continue; }
     if (!(q.n.hp > 0)) { const L = nearFoes(q.x, q.y, 140); if (!L.length) { quills.splice(i, 1); continue; } q.n = L[0]; }
     const h = enemyHitbox(q.n), a = Math.atan2(h.y - q.y, h.x - q.x), c = Math.atan2(q.vy, q.vx); let da = a - c; da = Math.atan2(Math.sin(da), Math.cos(da)); const na = c + Math.max(-1, Math.min(1, da)) * (6 + q.t * 14) * dt, sp = 230 + q.t * 200; q.vx = Math.cos(na) * sp; q.vy = Math.sin(na) * sp; q.x += q.vx * dt; q.y += q.vy * dt;
     if (q.kind !== 'feather' && Math.random() < .7) parts.push({ x: q.x, y: q.y, vx: 0, vy: -10, life: .3, col: q.kind === 'frost' ? '#bfe8ff' : q.kind === 'shell' ? 'rgba(170,160,160,.6)' : Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 });
-    if (Math.hypot(h.x - q.x, h.y - q.y) < h.r + 6) { quills.splice(i, 1);
+    if (Math.hypot(h.x - q.x, h.y - q.y) < h.r + 6) { quills.splice(i, 1); FAMF = q.f || null; FAMN = 0; // 撃ったときのカードの効き目で当たる
       if (q.kind === 'feather') { damage(q.n, q.dmg, q.x, q.y, 'bolt'); sparks(q.x, q.y, '#efe0c0', 2); }
       else if (q.kind === 'shell') explodeAt(q.x, q.y + 10, q.R, q.dmg, { quiet: 1 });
       else { const ice = q.kind === 'frost'; for (const m of famTargets(q.x, q.y, q.R)) { damage(m, q.dmg, q.x, q.y, ice ? 'ice' : 'fire'); if (ice) { ccMark(m, 5); m.chill = Math.max(m.chill || 0, 1.5); } } for (let k = 0; k < 10; k++) sparks(q.x, q.y, ice ? '#e8fbff' : '#ffb060', 1); } } }
+  FAMF = null;
 };
 const _drawShotsF = drawShots;
 drawShots = function () { _drawShotsF();
@@ -141,3 +158,16 @@ drawBird = function () {
   g.save(); if (bird.cd > 0 && bird.st === 'shoulder') g.globalAlpha = .6; g.translate(bx, 0); g.scale(dir, 1); g.imageSmoothingEnabled = false; g.drawImage(im, -W / 2, by, W, W); g.restore();
   if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
 };
+
+// ---- カードの効き目を、体当たり（Q）と肩からの攻撃にかける。回数・数は倍率どおり（多すぎる分は一回の威力にまとめる）----
+{ const fh = famHit; famHit = function (n) {
+  const t = S.eq.fam, f = famFx(), K = Math.max(1, Math.round(f.para * f.fan)), V = Math.max(1, Math.round(f.vol)), k = Math.min(K, 5), v = Math.min(V, 4);
+  const shot = m0 => { const h = enemyHitbox(m0), L = [m0, ...nearFoes(h.x, h.y, 170).filter(m => m !== m0)], X = famSoft(K * V) / v * Math.min(k, L.length) / k; for (let i = 0; i < k; i++) { const m = L[i % L.length]; if (m.hp > 0) withFam(f, X, () => fh(m)); } };
+  shot(n); if (f.inf) bird.cd *= .5;
+  for (let j = 1; j < v; j++) later(j * .13, () => { if (S.eq.fam !== t) return; const h = enemyHitbox(n), m = n.hp > 0 ? n : nearFoes(h.x, h.y, 200)[0], c = bird.cd; if (m) shot(m); bird.cd = c; }); };
+  const fp = famPassive; famPassive = function (dt) {
+    const c = curFam(); if (!c || famCat(c.t) !== 'attack') return fp(dt); const f = famFx(), M = famShots(f), m = Math.min(M, 5), X = famSoft(M) / m, was = S.famT || 0;
+    withFam(f, X, () => fp(dt)); if (was - dt > 0 || S.famT === .2) return; if (f.inf) S.famT *= .5;
+    for (let j = 1; j < m; j++) later(j * .08, () => { if (S.eq.fam !== c.t) return; const T = S.famT; S.famT = 0; withFam(f, X, () => fp(0)); S.famT = T; }); };
+  const ff = window.famFlySpeed; window.famFlySpeed = () => ff() * (1 + .3 * famFx().ghost); }
+{ const q0 = quill; quill = function (kind, x, y, n, dmg, o = {}) { return q0(kind, x, y, n, dmg, { ...o, f: FAMF }); }; }

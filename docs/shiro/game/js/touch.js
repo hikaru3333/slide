@@ -77,7 +77,7 @@
     { k: 'z', ic: 1, r: 18, b: 26, s: 70, ok: () => true, icx: () => (wOf('melee') || {}).id || 'wrench' },
     { k: 'x', ic: 1, r: 98, b: 12, s: 58, ok: () => !!wOf('right'), icx: () => (wOf('right') || {}).id || '' },
     { k: 'c', ic: 1, r: 104, b: 82, s: 52, ok: () => !!wOf('left'), icx: () => (wOf('left') || {}).id || '' },
-    { k: 'q', ic: 1, r: 26, b: 110, s: 54, ok: () => bird.st !== 'broken' && bird.st !== 'wind' && S.inv.fams.includes(S.eq.fam), icx: () => 'f:' + S.eq.fam },
+    { k: 'q', ic: 1, r: 26, b: 110, s: 54, ok: () => bird.st !== 'broken' && bird.st !== 'wind' && !!curFam(), icx: () => 'f:' + S.eq.fam },
     { k: 'e', ic: null, r: 170, b: 22, s: 52, ok: () => true },
   ];
   for (const d of B) {

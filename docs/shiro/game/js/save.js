@@ -23,7 +23,7 @@ const loadSlots = () => { SLOTSV = []; for (let n = 1; n <= SLOTS_N; n++) SLOTSV
 function snapshot() {
   const d = SAVE || { v: 1, cleared: {}, last: 1 };
   d.inv = JSON.parse(JSON.stringify(S.inv)); d.eq = { ...S.eq }; d.grow = { ...S.grow };
-  d.mats = { ...S.mats }; d.gears = S.gears; d.playT = S.playT; d.seen = { ...S.seen }; d.known = { ...S.known }; d.famLv = { ...(S.famLv || {}) }; d.kills = { ...(S.kills || {}) }; d.dex = { ...(S.dex || {}) };
+  d.mats = { ...S.mats }; d.gears = S.gears; d.playT = S.playT; d.seen = { ...S.seen }; d.known = { ...S.known }; delete d.famLv; d.kills = { ...(S.kills || {}) }; d.dex = { ...(S.dex || {}) };
   d.bird = d.bird || bird.st !== 'broken'; d.t = Date.now();
   return d;
 }
@@ -35,11 +35,14 @@ function applySave(d) {
     const remap = i => { const w = old[i]; const j = keep.indexOf(w); return j; };
     if (keep.length) S.inv.w = keep.map(w => ({ ...w, ench: (w.ench || [null, null]).map(c => c && typeof c === 'object' && CARD_T.includes(c.t) ? c : null), bonus: (w.bonus || []).filter(c => c && typeof c === 'object' && CARD_T.includes(c.t)) }));
     S.inv.cards = (d.inv.cards || []).filter(c => c && typeof c === 'object' && CARD_T.includes(c.t));
-    S.inv.fams = (d.inv.fams || []).filter(f => typeof f === 'string');
+    const okC = c => c && typeof c === 'object' && CARD_T.includes(c.t);
+    // 使い魔：前の版（種類の名前だけ）の記録は、強化の段をそのまま引き継いで一匹ずつの形に直す
+    S.inv.fams = (d.inv.fams || []).map(f => typeof f === 'string' ? (FAMDEF[f] ? newFam(f, { lv: (d.famLv && d.famLv[f]) || 0 }) : null) : f && FAMDEF[f.t] ? { ...f, lv: f.lv || 0, ench: [0, 1].map(k => f.ench && okC(f.ench[k]) ? f.ench[k] : null), bonus: (f.bonus || []).filter(okC) } : null).filter(Boolean);
+    S.inv.favC = { ...(d.inv.favC || {}) };
     if (d.eq) { for (const k of ['melee', 'right', 'left']) if (typeof d.eq[k] === 'number' && d.eq[k] >= 0) d.eq[k] = remap(d.eq[k]); if (!(d.eq.melee >= 0)) d.eq.melee = 0; }
   }
   if (d.eq) Object.assign(S.eq, d.eq); if (d.grow) Object.assign(S.grow, d.grow); if (d.mats) Object.assign(S.mats, d.mats);
-  S.famLv = { ...(d.famLv || {}) }; S.dex = { ...(d.dex || {}) };
+  S.dex = { ...(d.dex || {}) };
   // 倒した数の記録が無い古い記録では、クリア済みの面のボスと中ボスは倒したことにする
   S.kills = d.kills ? { ...d.kills } : {}; if (!d.kills) { const K = { 1: ['boss', 'hound'], 2: ['pboss', 'crab'], 3: ['tboss', 'knight'], 4: ['colossus', 'sawbot'], 5: ['driller', 'drillmole'], 6: ['frostworks', 'yeti'], 7: ['priest', 'graveknight'], 8: ['brewer', 'barrelgolem'], 9: ['winch'], 10: ['marionette', 'pierrot'], 11: ['chef', 'cauldron'], 12: ['washer', 'tub'], 13: ['owl', 'tome'], 14: ['gardener', 'vineflower'], 15: ['vaultlord', 'mimic'], 16: ['mirrorwitch', 'mirrorling'], 17: ['ballerina', 'dancer'], 18: ['warmachine', 'pikeman'], 19: ['protoking', 'chimera'], 20: ['tinkerer', 'chimera'] }; for (const st in (d.cleared || {})) for (const k of (K[st] || [])) S.kills[k] = 1; }
   S.gears = d.gears || 0; S.playT = d.playT || 0; Object.assign(S.seen, d.seen || {}); Object.assign(S.known, d.known || {});

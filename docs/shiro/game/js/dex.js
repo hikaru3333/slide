@@ -52,7 +52,7 @@ S.dex = S.dex || {};
 function dexMark(k) { if (!S.dex[k]) S.dex[k] = 1; }
 const dexHas = k => {
   if (k.startsWith('m:')) return !!S.seen[k.slice(2)];
-  if (k.startsWith('f:')) return !!S.dex[k] || S.inv.fams.includes(k.slice(2));
+  if (k.startsWith('f:')) return !!S.dex[k] || hasFam(k.slice(2));
   if (k.startsWith('c:')) { const t = k.slice(2); return !!S.dex[k] || S.inv.cards.some(c => c.t === t) || S.inv.w.some(w => w.ench.some(c => c && c.t === t)); }
   if (k.startsWith('w:')) { const id = k.slice(2); return !!S.dex[k] || S.inv.w.some(w => w.id === id); }
   return false;
@@ -68,7 +68,7 @@ famDrop = function () {};
 function favorItem(k) {
   if (k.startsWith('w:')) { const fam = k.slice(2), hi = tierMax(STAGE); let ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1 && wAvail(id)); if (!ids.length) ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi); if (!ids.length) return null; return 'w:' + ids[Math.random() * ids.length | 0]; }
   if (k.startsWith('c:')) { const t = k.slice(2), top = cardTopT(t, STAGE); return 'c:' + t + ':' + Math.max(1, top - (Math.random() < .6 ? 1 : 0)); }
-  if (k.startsWith('f:')) { const t = k.slice(2); return S.inv.fams.includes(t) || pickups.some(q => q.kind === k) ? null : k; }
+  if (k.startsWith('f:')) { const t = k.slice(2); return pickups.some(q => q.kind === k) || (hasFam(t) && Math.random() > .45) ? null : k; } // 二匹目からは半分ほどの確率
   return k;
 }
 { const df = defeat;
