@@ -136,10 +136,12 @@ FOES.cagebot = {
 
 // ================= ボス：巻き上げ機の主 =================
 // 部屋の両端の発電機が、巻き上げ機の主に電気を送っている。発電機が一つでも動いている間、主は電気の膜に守られて傷つかない
-// 発電機は壊せるが、しばらくすると動き直す。二つとも止めている間に叩く
+// 発電機は壊せる。片方だけ壊した間は、壊れたまま待っている（動き直さない）。二つとも止めると守りが消え、それから数えて動き直す
+// 動き直すたびに体力が減り、三度目に両方を壊すと、もう動かない（どんな武器でも、続ければ必ず倒せる）
+const DYN9 = B => B.hp < B.maxHp * .3 ? 16 : B.hp < B.maxHp * .6 ? 18 : 20;
 const dynamos9 = n => enemies.filter(e => e.kind === 'dynamo' && e.owner === n);
 const shielded9 = n => dynamos9(n).some(e => e.hp > 0);
-function makeDynamos(B) { for (const [tx, ty] of [[14, 8], [36, 8]]) enemies.push({ kind: 'dynamo', owner: B, x: TC(tx), y: TC(ty) + 8, hx: TC(tx), hy: TC(ty) + 8, hp: 2600, maxHp: 2600, st: 'on', t: 0, stun: 0, flash: 0, vx: 0, vy: 0, sc: true, unique: true, bossPart: true, regrow: 0, fire: 2 + Math.random() * 2 }); }
+function makeDynamos(B) { for (const [tx, ty] of [[14, 8], [36, 8]]) enemies.push({ kind: 'dynamo', owner: B, x: TC(tx), y: TC(ty) + 8, hx: TC(tx), hy: TC(ty) + 8, hp: 1400, maxHp: 1400, st: 'on', t: 0, stun: 0, flash: 0, vx: 0, vy: 0, sc: true, unique: true, bossPart: true, regrow: 0, fire: 2 + Math.random() * 2 }); }
 FOES.dynamo = {
   kb: 0, hit: n => ({ x: n.x, y: n.y - 22, r: 18 }),
   update(n, dt) {
@@ -155,13 +157,13 @@ FOES.dynamo = {
       g.fillStyle = '#3a3a46'; g.fillRect(x - 16, y - 34, 32, 34); g.fillStyle = '#5a5a66'; g.fillRect(x - 16, y - 34, 32, 4);
       g.fillStyle = on ? '#a8752e' : '#4a3a2a'; for (let k = 0; k < 5; k++) g.fillRect(x - 10, y - 28 + k * 5, 20, 3);
       g.fillStyle = on ? ((time * 12 | 0) % 2 ? '#9fe8ff' : '#e8fbff') : '#2a2a32'; g.fillRect(x - 4, y - 44, 8, 10);
-      if (!on) { g.fillStyle = '#ffd27a'; g.fillRect(x - 14, y - 6, 28 * (1 - Math.max(0, n.regrow) / 16), 3); if (Math.random() < .2) parts.push({ x: x + (Math.random() - .5) * 20, y: y - 30, vx: 0, vy: -20, life: .8, col: 'rgba(120,120,130,.6)', g: 0 }); }
+      if (!on) { g.fillStyle = '#ffd27a'; if (B.dynT > 0 && !(B.downs >= 3)) { g.fillStyle = '#2a2436'; g.fillRect(x - 14, y - 6, 28, 3); g.fillStyle = B.dynT < 4 && (time * 6 | 0) % 2 ? '#ff6a3d' : '#ffd27a'; g.fillRect(x - 14, y - 6, 28 * (1 - B.dynT / (B.dynM || 20)), 3); } if (Math.random() < .2) parts.push({ x: x + (Math.random() - .5) * 20, y: y - 30, vx: 0, vy: -20, life: .8, col: 'rgba(120,120,130,.6)', g: 0 }); }
     }, n.flash > 0);
     // 主へ伸びる電気の線（動いている間だけ、ぎざぎざに光る）
     if (on && B.hp > 0 && B.st !== 'sleep') { g.strokeStyle = `rgba(159,232,255,${.5 + .4 * Math.random()})`; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 44); const ex = B.x, ey = B.y - 72, N = 10; for (let k = 1; k <= N; k++) { const f = k / N; g.lineTo(x + (ex - x) * f + (k < N ? (Math.random() - .5) * 14 : 0), y - 44 + (ey - (y - 44)) * f - Math.sin(f * Math.PI) * 30 + (k < N ? (Math.random() - .5) * 14 : 0)); } g.stroke(); }
     if (on) { g.fillStyle = '#2a2436'; g.fillRect(x - 14, y - 52, 28, 3); g.fillStyle = '#9fe8ff'; g.fillRect(x - 14, y - 52, 28 * n.hp / n.maxHp, 3); }
   },
-  defeat(n) { SFX.boom(); shake = 5; n.regrow = n.owner.hp < n.owner.maxHp * .3 ? 8 : n.owner.hp < n.owner.maxHp * .6 ? 10 : 12; for (let k = 0; k < 20; k++) sparks(n.x, n.y - 24, k % 2 ? '#9fe8ff' : '#ffd27a', 1); if (!shielded9(n.owner)) { tone(600, 100, .8, 'sawtooth', .07); rings.push({ x: n.owner.x, y: n.owner.y - 60, r: 70, t: 0, dur: .6, wave: true }); } },
+  defeat(n) { SFX.boom(); shake = 5; n.st = 'off'; { const B = n.owner; if (!shielded9(B) && B.hp > 0) { B.downs = (B.downs || 0) + 1; B.dynT = B.dynM = DYN9(B); } } for (let k = 0; k < 20; k++) sparks(n.x, n.y - 24, k % 2 ? '#9fe8ff' : '#ffd27a', 1); if (!shielded9(n.owner)) { tone(600, 100, .8, 'sawtooth', .07); rings.push({ x: n.owner.x, y: n.owner.y - 60, r: 70, t: 0, dur: .6, wave: true }); } },
 };
 window.makeWinch = (x, y) => ({ kind: 'winch', x, y, hx: x, hy: y, hp: 32000, maxHp: 32000, st: 'sleep', t: 0, cd: 2, stun: 0, flash: 0, vx: 0, vy: 0, face: 1, cx: x, cy: y, a: 0, slams: 0 });
 FOES.winch = {
@@ -174,7 +176,7 @@ FOES.winch = {
     if (n.st === 'wake') { if (n.t > 1.5) { n.st = 'idle'; n.cd = 1; } return; }
     const p = n.hp > n.maxHp * .6 ? 1 : n.hp > n.maxHp * .3 ? 2 : 3; n.a += dt;
     // 止めた発電機は、しばらくすると動き直す（倒れた敵は動かないので、主がここで数える）
-    for (const e of dynamos9(n)) if (e.hp <= 0) { e.regrow -= dt; if (e.regrow <= 0) { e.hp = e.maxHp; e.st = 'on'; e.flash = .3; SFX.wind(); tone(200, 900, .6, 'square', .05); for (let k = 0; k < 12; k++) sparks(e.x, e.y - 24, '#9fe8ff', 1); } }
+    if (n.dynT > 0 && !(n.downs >= 3)) { n.dynT -= dt; if (n.dynT <= 0) for (const e of dynamos9(n)) { e.hp = e.maxHp * (n.downs >= 2 ? .5 : .75); e.st = 'on'; e.flash = .3; SFX.wind(); tone(200, 900, .6, 'square', .05); for (let k = 0; k < 12; k++) sparks(e.x, e.y - 24, '#9fe8ff', 1); } }
     if (n.st !== 'stuck' && n.st !== 'claw' && n.st !== 'magnet') { const tx = Math.max(10 * TS, Math.min(40 * TS, girl.x + Math.cos(n.a * .7) * 80)), ty = Math.max(3 * TS, Math.min(7 * TS, girl.y - 70)); n.x += (tx - n.x) * Math.min(1, dt * .8); n.y += (ty - n.y) * Math.min(1, dt * .8); n.cx = n.x; n.cy = n.y; }
     if (n.st === 'idle') { n.cd -= dt; if (n.cd <= 0) { n.t = 0; n.did = 0; const r = Math.random(); n.st = r < .32 ? 'claw' : r < .52 ? 'cables' : r < .7 ? 'grid' : r < .86 ? 'hail' : 'magnet'; if (n.st === 'claw') { n.slams = p; n.tx = girl.x; n.ty = girl.y; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: p >= 3 ? .7 : .85, warn: true }); } } }
     else if (n.st === 'claw') { const T = p >= 3 ? .7 : .85; const k = Math.min(1, n.t / T); n.cx = n.x + (n.tx - n.x) * k; n.cy = (n.y - 40) + (n.ty - (n.y - 40)) * k * k; if (n.t > T && !n.did) { n.did = 1; SFX.slam(); shake = 10; rings.push({ x: n.tx, y: n.ty, r: 48, t: 0, dur: .3, wave: true }); if (Math.hypot(girl.x - n.tx, (girl.y - n.ty) / .7) < 48) hurtGirl(2, n.tx, n.ty); shockwave(n.tx, n.ty, 220, 170, 1); n.st = 'stuck'; n.t = 0; n.cx = n.tx; n.cy = n.ty; } }
@@ -208,7 +210,7 @@ FOES.winch = {
     if (st && !dead) stars(n.cx, n.cy - 40);
     if (!dead && n.st !== 'sleep' && shielded9(n)) { g.strokeStyle = `rgba(159,232,255,${.45 + .25 * Math.sin(time * 9)})`; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 70, 58, 40, 0, 0, 7); g.stroke(); g.fillStyle = 'rgba(159,232,255,.08)'; g.fill(); }
   },
-  defeat(n) { bossDown(n); n.cx = n.x; n.cy = n.y; for (const e of dynamos9(n)) e.hp = 0, e.regrow = 1e9; },
+  defeat(n) { bossDown(n); n.cx = n.x; n.cy = n.y; for (const e of dynamos9(n)) e.hp = 0; },
 };
 
 defineStage(9, {
