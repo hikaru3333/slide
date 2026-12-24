@@ -2,7 +2,6 @@
 //  妨害 … くらげ（12）・根の精（14）・鏡ぎつね（16）・時の蝶（20）
 //  攻撃 … 火とかげ（11）・羽ふくろう（13）・砲台鷹（18）・双頭竜（19）・暁の竜（20）
 //  防御 … 金の獅子鷲（15）・白鳥（17）
-// cap：その面までは敵の硬さに合わせて強くなる。その先は伸びがゆるくなる（強化4段ごとに、1面ぶん先まで付いてくる）
 // prc：妨害の貫き。敵の耐性をどれだけ押し切れるか
 'use strict';
 Object.assign(FAMDEF, {
@@ -16,9 +15,16 @@ Object.assign(FAMDEF, {
   hawk:       { cat: 'attack', eff: 'bomb',  R: 85,  pow: 20, spd: 300, cd: 3,   pR: 190, pPow: 5,  pCd: 1.5, cap: 20, from: 18 },
   hydra:      { cat: 'attack', eff: 'duo',   R: 85,  pow: 22, spd: 200, cd: 3,   pR: 150, pPow: 6,  pCd: 1.1, cap: 99, from: 19 },
   timemoth:   { cat: 'hinder', eff: 'time',  R: 170, dur: 3,   spd: 280, cd: 6,   prc: 8, pow: 8, cap: 99, from: 20 },
+  bellbat:    { cat: 'hinder', eff: 'shock', R: 150, dur: 2.6, spd: 270, cd: 3.6, prc: 9.5, pow: 9, cap: 99, from: 22 },
   dawndragon: { cat: 'attack', eff: 'dawn',  R: 90,  pow: 26, spd: 260, cd: 3,   pR: 210, pPow: 7.5,  pCd: 1.3, cap: 99, from: 20 },
 });
 for (const [t, p] of [['bird', 1], ['firefly', 1.2], ['weaver', 1.2], ['moth', 1.4], ['frostmoth', 1.5]]) FAMDEF[t].prc = p;
+// P：使い魔の強さ（どの面でも同じ）。同じころに手に入る武器と、だいたい同じ1秒あたりのダメージになるように決めてある。
+//  攻撃系が一番高く、防御系・妨害系の体当たりはその半分以下。格が一つ上がるごとの伸びは、武器の段階の伸び（2.2倍）に合わせる
+for (const [t, P] of Object.entries({
+  bat: 7.5, wyvern: 5.5, thunderbird: 20, icedrake: 26, salamander: 160, owlet: 470, hawk: 1900, hydra: 2400, dawndragon: 4000,
+  beetle: 5.5, stag: 6, scarab: 10, pillbug: 7.5, griffin: 380, swan: 1100,
+  bird: 4, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 2600, bellbat: 3400 })) FAMDEF[t].P = P;
 for (const t in FAMDEF) if (!FAM_T.includes(t)) { FAM_T.push(t); FAM_CD[t] = FAMDEF[t].cd; }
 
 // ================= 使い魔に挿したカード =================
@@ -52,6 +58,7 @@ famHit = function (n) {
     const L = famTargets(h.x, h.y, D.R); if (!L.includes(n)) L.push(n); rings.push({ x: h.x, y: h.y + 10, r: D.R, t: 0, dur: .4, wave: true });
     for (const m of L) { damage(m, pw, bird.x, bird.y, t === 'jelly' ? 'shock' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, D.eff === 'time' ? 'ice' : D.eff, famDur(t)); } }
     if (t === 'jelly') { for (const m of L.slice(0, 8)) { const q = enemyHitbox(m); zaps.push({ x0: h.x, y0: h.y - 14, x1: q.x, y1: q.y, t: 0 }); } tone(1800, 500, .25, 'square', .03); }
+    else if (t === 'bellbat') { for (let k = 0; k < 3; k++) later(.02 + k * .1, () => rings.push({ x: h.x, y: h.y + 10, r: D.R * (.5 + k * .28), t: 0, dur: .35, wave: true })); tone(660, 650, .7, 'sine', .06); tone(1320, 1310, .5, 'sine', .03); tone(1980, 1960, .3, 'triangle', .015); }
     else if (t === 'mandrake') { for (const m of L) for (let k = 0; k < 5; k++) roots.push({ x: m.x + (k - 2) * 7, y: m.y + 3, t: -k * .03, life: 1 + famDur(t) * .3, s: Math.random() * 6 }); tone(140, 70, .4, 'sawtooth', .05); }
     else if (t === 'mirrorfox') { for (let k = 0; k < 18; k++) { const a = k / 18 * 6.28; parts.push({ x: h.x, y: h.y, vx: Math.cos(a) * D.R * 2, vy: Math.sin(a) * D.R * 1.6, life: .45, col: k % 3 ? '#c0f0ff' : '#ffb0e0', g: 0 }); } tone(1200, 2200, .3, 'sine', .04); }
     else if (t === 'timemoth') { TSTOP = Math.max(TSTOP, 1.6 * ccRate(n, famPrc(t)) + .02 * famLv(t)); tone(1200, 200, .7, 'sine', .06); tone(600, 100, .8, 'triangle', .04, .1); }
@@ -135,6 +142,7 @@ const FA = (() => {
     hawk(c, f) { const u = f * 6; P(c, '#4a5468', 14, 14, 9, 7 - u, 0, 6 - u, 2, 10 - u * .7, 1, 13 - u * .5, 5, 15 - u * .2, 5, 18, 12, 19); P(c, '#8a96ac', 14, 14, 9, 7 - u, 2, 7 - u, 8, 12 - u * .4); R(c, '#c83a2a', 4, 9 - u * .7, 3, 2); P(c, '#3a4254', 9, 20, 1, 24, 3, 27, 12, 23); E(c, '#5a667c', 15, 19, 7, 5); for (let k = 0; k < 3; k++) R(c, '#c8a050', 11 + k * 3, 18, 1.4, 1.4); R(c, '#2a2e3a', 12, 22, 13, 4); R(c, '#7a8498', 12, 22, 13, 1.4); R(c, '#14141c', 24, 21.5, 3, 5); E(c, '#6a768c', 22, 12, 4.4, 4); R(c, '#c83a2a', 19, 8, 6, 2); P(c, '#e0a83a', 25, 11, 31, 14, 27, 16, 25, 14.5); R(c, '#14141c', 21, 11, 5, 2.4); R(c, '#ff5a3a', 23, 11, 2, 2); },
     hydra(c, f) { wing(c, 13, 16, 1, f, '#3a5a3a', '#7ab86a', '#4a8a4c'); L(c, '#3a7a4a', 3, 11, 23, 5, 27, 2, 24); E(c, '#4a9a5a', 14, 21, 7, 5); E(c, '#d8f0a0', 15, 23.5, 4.5, 2.2); L(c, '#c8502c', 3.8, 16, 19, 18, 13, 17, 8); L(c, '#4a9ac8', 3.8, 19, 20, 24, 18, 25, 14); E(c, '#d85a34', 18, 6, 4, 3.2); R(c, '#d85a34', 19, 6, 6, 3); P(c, '#ffd166', 15, 5, 12, 1, 18, 3); eye(c, 18, 4, '#fff06a'); R(c, '#ffd166', 24, 9, 2, 1.5); E(c, '#5ab0dc', 26, 12.5, 3.8, 3); R(c, '#5ab0dc', 26, 12.5, 5.5, 3); P(c, '#ffffff', 23, 11, 21, 7, 26, 10); eye(c, 26, 10.5, '#ffffff'); L(c, '#2a5a34', 2, 11, 25, 10, 29); L(c, '#2a5a34', 2, 18, 25, 18, 29); },
     timemoth(c, f) { const w = 1 - Math.abs(f) * .28; for (const s of [-1, 1]) { P(c, '#c8963a', 16, 14, 16 + s * 5 * w, 2, 16 + s * 14 * w, 1, 16 + s * 15 * w, 11, 16 + s * 8 * w, 17); P(c, '#fff0c8', 16, 14, 16 + s * 6 * w, 4, 16 + s * 12.5 * w, 3, 16 + s * 13 * w, 10, 16 + s * 8 * w, 15); P(c, '#6a5ab8', 16, 16, 16 + s * 11 * w, 17, 16 + s * 12 * w, 25, 16 + s * 8 * w, 29, 16 + s * 4 * w, 23); P(c, '#b0a0f0', 16, 17, 16 + s * 9 * w, 18, 16 + s * 9 * w, 24, 16 + s * 5 * w, 21); E(c, '#2a2438', 16 + s * 9.5 * w, 8, 3.4 * w, 3.4); E(c, '#fffbe8', 16 + s * 9.5 * w, 8, 2.6 * w, 2.6); L(c, '#2a2438', .9, 16 + s * 9.5 * w, 8, 16 + s * 9.5 * w, 6); L(c, '#2a2438', .9, 16 + s * 9.5 * w, 8, 16 + s * 11 * w, 8.7); } E(c, '#8a6420', 16, 17, 2.2, 7.5); for (let k = 0; k < 3; k++) R(c, '#ffe29a', 14, 14 + k * 3, 4, 1); E(c, '#ffe29a', 16, 9, 2.6, 2.3); L(c, '#ffe29a', 1, 15, 8, 12, 3, 10, 3); L(c, '#ffe29a', 1, 17, 8, 20, 3, 22, 3); },
+    bellbat(c, f) { const u = f * 6; for (const s of [-1, 1]) { P(c, '#2e2a4a', 16, 13, 16 + s * 6, 7 - u, 16 + s * 15, 5 - u, 16 + s * 14, 15 - u * .3, 16 + s * 11, 13 - u * .3, 16 + s * 9, 18, 16 + s * 5, 16); P(c, '#5a5488', 16, 13, 16 + s * 6, 8 - u, 16 + s * 11, 9 - u * .7, 16 + s * 7, 15); } E(c, '#3e3a62', 16, 14, 4.6, 5); P(c, '#3e3a62', 12, 11, 11, 4, 15, 8); P(c, '#3e3a62', 20, 11, 21, 4, 17, 8); P(c, '#e0a0b8', 12.6, 9, 12, 5.5, 14.4, 8); P(c, '#e0a0b8', 19.4, 9, 20, 5.5, 17.6, 8); eye(c, 13, 12); eye(c, 18, 12); R(c, '#6a4a1a', 15, 18, 2, 3); P(c, '#c8963a', 11, 28, 12.4, 22, 16, 20, 19.6, 22, 21, 28); P(c, '#ffe29a', 12.6, 27, 13.6, 22.6, 15, 21.4, 14.6, 27); R(c, '#8a6020', 10, 27.5, 12, 1.8); E(c, '#5a3c14', 16 + f, 30, 1.6, 1.4); },
     dawndragon(c, f) { wing(c, 14, 13, 1.05, f, '#c8782a', '#ffc070', '#f07a5a'); L(c, '#e8a850', 3.4, 12, 21, 6, 26, 2, 24, 3, 20); P(c, '#fff4c8', 3, 21, 0, 17, 4, 15, 6, 19); E(c, '#f0c060', 15, 19.5, 6.8, 5.2); E(c, '#fff4d8', 16.5, 21.5, 4.6, 2.8); for (let k = 0; k < 3; k++) P(c, '#ff7a6a', 9 + k * 3, 16, 9 + k * 3, 11, 12 + k * 3, 15); L(c, '#f0c060', 4.6, 19, 17, 22, 12, 23, 9); E(c, '#ffd87a', 24, 8, 4.6, 3.6); R(c, '#ffd87a', 25, 8, 6, 3.6); P(c, '#ffffff', 22, 6, 17, 2, 24, 4); P(c, '#ffffff', 25, 5, 24, 0, 28, 5); eye(c, 25, 6, '#80f0ff'); R(c, '#a85a1c', 27, 10.5, 4, 1); wing(c, 19, 15, -.6, f, '#c8782a', '#ffd890', '#ff9a70'); E(c, '#80f0ff', 19, 18, 1.8, 1.8); L(c, '#c88a34', 2.2, 12, 24, 11, 28); L(c, '#c88a34', 2.2, 18, 24, 19, 28); },
   };
   const cache = {}, FR = [0, 1, .3, -1];
@@ -156,7 +164,7 @@ drawBird = function () {
   let dir = girl.dir === 'left' ? -1 : 1; if (bird.st === 'fly' && bird.target) { const T = bird.target.enemy || bird.target; dir = T.x < bird.x ? -1 : 1; } else if (bird.st === 'back') dir = girl.x < bird.x ? -1 : 1;
   const bx = Math.round(bird.x + (bird.st === 'shoulder' && D.from ? -dir * 16 : 0)), by = Math.round(bird.y + 4 - W + (hover ? Math.sin(time * 4) * 2 : 0) + (D.from ? 1 : 0));
   g.save(); if (bird.cd > 0 && bird.st === 'shoulder') g.globalAlpha = .6; g.translate(bx, 0); g.scale(dir, 1); g.imageSmoothingEnabled = false; g.drawImage(im, -W / 2, by, W, W); g.restore();
-  if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
+  if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070', bellbat: '#ffd890' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
 };
 
 // ---- カードの効き目を、体当たり（Q）と肩からの攻撃にかける。回数・数は倍率どおり（多すぎる分は一回の威力にまとめる）----

@@ -28,7 +28,7 @@ const PATHS = {
   '14-17.5': [[540, 572], [540, 468]], '17.5-18.5': [[424, 468], [424, 392], [440, 366]], '18.5-20': [[436, 366], [436, 250], [436, 221]],
 };
 // 部屋の広さ（暗闇を晴らす範囲）
-const AREA = { 1: [166, 988, 132, 70], 2: [106, 1088, 390, 56], 3: [446, 984, 128, 124], 4: [344, 858, 118, 78], 5: [384, 1224, 202, 88], 6: [152, 1254, 166, 90], 7: [22, 1112, 130, 100], 8: [26, 900, 130, 90], 9: [188, 742, 54, 196], 10: [228, 656, 186, 74],
+const AREA = { 21: [14, 226, 84, 62], 22: [58, 96, 76, 92], 23: [488, 40, 84, 92], 1: [166, 988, 132, 70], 2: [106, 1088, 390, 56], 3: [446, 984, 128, 124], 4: [344, 858, 118, 78], 5: [384, 1224, 202, 88], 6: [152, 1254, 166, 90], 7: [22, 1112, 130, 100], 8: [26, 900, 130, 90], 9: [188, 742, 54, 196], 10: [228, 656, 186, 74],
   11: [44, 614, 156, 80], 12: [226, 562, 150, 80], 13: [44, 492, 150, 102], 14: [398, 500, 150, 84], 15: [230, 452, 144, 80], 16: [44, 394, 162, 80], 17: [238, 354, 156, 84], 18: [44, 298, 156, 78], 19: [226, 254, 160, 82], 20: [176, 134, 236, 99],
   7.5: [478, 716, 146, 74], 8.5: [470, 612, 150, 76], 17.5: [408, 398, 156, 82], 18.5: [400, 308, 176, 78] };
 // 第2章の部屋：元の絵（nw×nh）のどこを、どの大きさで切り抜くか。top は天井の形
@@ -107,7 +107,7 @@ function drawMapScene() {
     for (let n = 11; n <= 20; n++) if (!LIVE.includes(n) && vis(AREA[n][1], AREA[n][1] + AREA[n][3])) { f.save(); f.translate(0, -cy); roomPath(f, n, 2); f.globalCompositeOperation = 'destination-out'; f.fillStyle = '#000'; f.fill(); f.globalCompositeOperation = 'source-over'; f.fillStyle = NEXT.includes(n) ? 'rgba(6,5,16,.55)' : 'rgba(8,7,20,.9)'; f.fill(); f.restore(); } }
   f.globalCompositeOperation = 'destination-out';
   const hole = (x, y, rx, ry, a) => { if (!vis(y - ry, y + ry)) return; f.save(); f.translate(x, y - cy); f.scale(1, ry / rx); const gr = f.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.6, `rgba(0,0,0,${a * .85})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = gr; f.fillRect(-rx, -rx, rx * 2, rx * 2); f.restore(); };
-  const roomHole = (n, a) => { const A = AREA[n]; if (n > 10) { if (a < 1 || !vis(A[1], A[1] + A[3])) return; f.save(); f.translate(0, -cy); f.fillStyle = '#000'; if (VIEW[n]) { roomPath(f, n, 7); f.fill(); } else f.fillRect(A[0], A[1], A[2], A[3]); f.restore(); return; } if (A) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .72 + 20, A[3] * .72 + 20, a); hole(NODES[n].x, NODES[n].y, 60, 50, a); };
+  const roomHole = (n, a) => { const A = AREA[n]; if (n > 20) { if (a === 1) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .8, A[3] * .8, .9); return; } if (n > 10) { if (a < 1 || !vis(A[1], A[1] + A[3])) return; f.save(); f.translate(0, -cy); f.fillStyle = '#000'; if (VIEW[n]) { roomPath(f, n, 7); f.fill(); } else f.fillRect(A[0], A[1], A[2], A[3]); f.restore(); return; } if (A) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .72 + 20, A[3] * .72 + 20, a); hole(NODES[n].x, NODES[n].y, 60, 50, a); };
   for (const n of LIVE) roomHole(n, 1);
   const EOPEN = EDGES.filter(([a, b]) => LIVE.includes(a) && LIVE.includes(b)); for (const [a, b] of EOPEN) for (const [x, y] of alongPts(routePts(a, b), 14)) if (a < 10 || y > 700) hole(x, y, 30, 30, .9);
   for (const n of NEXT) if (n <= 10) { roomHole(n, .45); for (const [x, y] of alongPts(routePts(n - 1, n), 16)) hole(x, y, 22, 22, .4); }

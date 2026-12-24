@@ -89,6 +89,7 @@
     17.5: { bed: () => bed(500, 2200, .004, .6, .1), ev: [[3, 7, () => creak(260)], [3, 7, leaves], [5, 11, insect]] }, // 天井裏：床板のきしみ・葉ずれ
     18.5: { bed: () => bed(350, 2000, .014, .7, .1), ev: [[5, 11, () => { ping(560, 380, .18, 'sawtooth', .006); ping(540, 360, .18, 'sawtooth', .006, .25); }], [3, 7, leaves], [10, 20, owl]] }, // 屋根の上：強い風・からす
   };
+  window.AMB_KIT = { bed, hum, chain, creak, squeak, chime, clink, tick, leaves, owl, R, burst, ping };
   window.AMB_SCN = SCN; let evCount = 0; window.AMB_STATE = () => ({ key: curKey, beds: bedNodes.length, ev: evCount });
 
   function stop() { for (const n of bedNodes) { try { n.stop(); } catch (e) { } } bedNodes = []; }

@@ -3,7 +3,7 @@
 // まっさらな状態から始める（前の面の仕掛けや敵が残らないように）。
 'use strict';
 const SAVE_KEY = 'yoake-no-shiro-save-v1';
-const STAGES_NOW = 20; // 遊べる面の数（面を増やしたらここを上げる）
+const STAGES_NOW = 23; // 遊べる面の数（面を増やしたらここを上げる）
 let SAVE = null;      // 読み込んだセーブ（無ければ null）
 
 // セーブは3枠。1枠目は前の版と同じ場所（前の版の記録がそのまま1枠目になる）。いま遊んでいる枠の番号も覚えておく
@@ -194,7 +194,7 @@ function drawTitle() {
     if (del) { g.fillText('もう一度で、この記録を消す', b.x + 64, b.y + 25); }
     else if (!d) { g.fillStyle = '#a49cb8'; g.fillText('空き ― はじめから', b.x + 64, b.y + 25); }
     else { g.fillText(clearedOf(d) + '面クリア　' + fmtT(d.playT || 0), b.x + 64, b.y + 17);
-      for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = d.cleared && d.cleared[n] ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + 64 + (n - 1) * 9, b.y + 25, 6, 6); }
+      for (let n = 1; n <= STAGES_NOW; n++) { g.fillStyle = d.cleared && d.cleared[n] ? '#ffd27a' : '#3a3450'; g.fillRect(b.x + 64 + (n - 1) * 8, b.y + 25, 6, 6); }
       for (const [i, n] of [7.5, 8.5, 17.5, 18.5].entries()) if (d.open && Object.keys(d.open).length || d.cleared && d.cleared[n]) { const X = b.x + 64 + 184 + i * 9, Y = b.y + 28; g.fillStyle = d.cleared && d.cleared[n] ? '#9fd8ff' : '#33425e'; g.beginPath(); g.moveTo(X, Y - 4); g.lineTo(X + 4, Y); g.lineTo(X, Y + 4); g.lineTo(X - 4, Y); g.fill(); }
       if (d.t) { const dt = new Date(d.t); g.font = '10px sans-serif'; g.fillStyle = '#8a84a0'; g.textAlign = 'end'; g.fillText((dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + dt.getHours() + ':' + String(dt.getMinutes()).padStart(2, '0'), b.x + b.w - 8, b.y + 15); g.textAlign = 'start'; } }
     if (d) { const x = X[i]; g.fillStyle = del ? 'rgba(160,40,40,.85)' : 'rgba(8,8,14,.7)'; g.fillRect(x.x, x.y, x.w, x.h); g.strokeStyle = '#6a4a50'; g.lineWidth = 1; g.strokeRect(x.x + .5, x.y + .5, x.w - 1, x.h - 1); g.fillStyle = '#e0a0a0'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText('消す', x.x + x.w / 2, x.y + 16); g.textAlign = 'start'; }
@@ -226,7 +226,7 @@ addEventListener('keydown', e => {
     if (k.startsWith('arrow') || k === ' ' || k === 'tab') e.preventDefault();
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) mapMove(k);
     else if (['e', 'enter', ' ', 'z'].includes(k)) enterStage(mapSel);
-    else if (k === 'p' && window.openAlbum) openAlbum();
+    else if ((k === 'p' || k === 'h') && !e.repeat) openHint(mapSel, 'map'); // 攻略ヒント（hint.js）
     else if (k === 'i' || k === 'tab') setTimeout(mapEquip, 0);
     else if (k === 'q' || k === 'escape') { saveNow(); toTitle(); }
   }

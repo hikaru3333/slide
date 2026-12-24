@@ -15,7 +15,7 @@
 'use strict';
 const NEW_FAM2 = {
   scatter:    { b: 'blunder',  t: 'gun',   from: 14, base: { dmg: 19 * 4.84 * 1.1, cd: .78, cost: { nail: 1, powder: 1 }, per: 2, pellets: 10 }, innate: T => ({ knock: Math.min(4, 1 + ((T - 7) >> 1)) }) },
-  rocket:     { b: 'bombgun',  t: 'gun',   from: 15, base: { dmg: 62 * 4.84 * 1.9, cd: .8, cost: { powder: 1 }, per: 2, R: 84, rocket: 1 }, innate: T => ({ homing: Math.min(4, 1 + ((T - 7) >> 1)), blast: 1 }) },
+  rocket:     { b: 'bombgun',  t: 'gun',   from: 15, base: { dmg: 468.5 * 1.9 /* 同じ段階の爆弾の1.9倍 */, cd: .8, cost: { powder: 1 }, per: 2, R: 84, rocket: 1 }, innate: T => ({ homing: Math.min(4, 1 + ((T - 7) >> 1)), blast: 1 }) },
   prism:      { b: 'laser',    t: 'gun',   from: 16, base: { dmg: 95 * 4.84 * .9, cd: .95, cost: { gear: 2, nail: 1 }, per: 1 }, innate: T => ({ reflect: Math.min(3, 1 + ((T - 7) >> 1)), fan: 2, prism: 1 }) },
   repeater:   { b: 'crossbow', t: 'gun',   from: 17, base: { dmg: 40 * 4.84 * .75, cd: .26, cost: { nail: 1, gear: 1 }, per: 3 }, innate: T => ({ vol: T >= 12 ? 3 : 2 }) },
   rifle:      { b: 'crossbow', t: 'gun',   from: 18, base: { dmg: 40 * 4.84 * 8.4, cd: .9, cost: { nail: 1, powder: 1 }, per: 2, rifle: 1 }, innate: T => ({ knock: 2 }) },

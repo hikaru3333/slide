@@ -79,6 +79,8 @@ const TIER_TOP = 17;
   const top = {}; for (const [id, W] of Object.entries(WEAPONS)) if (id !== 'wrench' && (!top[W.g] || WEAPONS[top[W.g]].tier < W.tier)) top[W.g] = id;
   // 段階6より上：一段上がるごとに威力2.2倍（強化10段ぶん＝1+0.12×10）。間隔は少しずつ短く
   for (const [gname, id] of Object.entries(top)) { const B = WEAPONS[id]; for (let T = B.tier + 1; T <= TIER_TOP; T++) { const k = T - B.tier, W = Object.assign({}, B, { tier: T, dmg: +(B.dmg * Math.pow(2.2, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); if (B.R) W.R = Math.round(B.R * (1 + .02 * k)); if (B.quake) W.quake = Math.round(B.quake * (1 + .02 * k)); if (B.pierce) W.pierce = B.pierce + (k / 3 | 0); WEAPONS[gname + '_' + T] = W; } }
+  // 爆弾銃は「まっすぐ飛ぶ爆弾」：一発の威力と爆発の広さは、同じ段階の爆弾とまったく同じ（撃つ間隔だけ少し短い）
+  for (const W of Object.values(WEAPONS)) if (W.g === 'bombgun') { const B = Object.values(WEAPONS).find(b => b.g === 'bomb' && b.tier === W.tier); if (B) { W.dmg = B.dmg; W.R = B.R; } }
 })();
 // ================= 上位の新しい種類（第2章から）=================
 // 元の系統の動き（b）を受け継ぎ、素で効果を纏う（innate：段階が上がると効果のLvも上がる）。from の面から出るようになる。
@@ -542,7 +544,7 @@ function emit(w, dir, mul = 1) {
   let nF = Math.min(wF, 9), nP = Math.min(wP, 6); while (nF * nP > capT) { if (nP > 1 && nP >= nF) nP--; else nF--; }
   // 左右対称：本数を減らしても、元の数の両端の間に等間隔で並べる（奇数なら真ん中も残る）
   const stepW = wF > 4 ? Math.min(.16, 2.6 / (wF - 1)) : .22, span = (wF - 1) * stepW, step = nF > 1 ? span / (nF - 1) : 0, spanP = (wP - 1) * 7, stepP = nP > 1 ? spanP / (nP - 1) : 0;
-  const bundle = (wF / nF) * (wP / nP), dmgC = dmg0 * bundle; BUNDLE = bundle;
+  const bundle = (wF / nF) * (wP / nP), dmgC = dmg0 * bundle; BUNDLE = bundle; const BT = B0 === 'bomb' ? bombTarget(...DV[dir || girl.dir], f.ghost > 0) : null;
   for (let i = 0; i < nF; i++) {
     const a = (i - (nF - 1) / 2) * step, c = Math.cos(a), s = Math.sin(a), ux = dx * c - dy * s, uy = dx * s + dy * c, px = -uy, py = ux, dmg = a ? dmgC * .85 : dmgC;
     for (let j = 0; j < nP; j++) {
@@ -553,7 +555,7 @@ function emit(w, dir, mul = 1) {
       else if (WB(W) === 'blunder') { const np = Math.max(2, Math.min(W.pellets, Math.floor(40 / (nF * nP)))), pd = dmg * W.pellets / np; /* 粒を減らした分は1粒の威力に */ for (let k = 0; k < np; k++) { const b = (Math.random() - .5) * .62, sp = 300 + Math.random() * 60, c2 = Math.cos(b), s2 = Math.sin(b); bolts.push(mkShot('pellet', sx, sy, (ux * c2 - uy * s2) * sp, (ux * s2 + uy * c2) * sp, pd, f, { life: .42 })); } /* 粒を減らした分も威力に上乗せ */ }
       else if (WB(W) === 'beam') bolts.push(mkShot('orb', sx, sy, ux * 380, uy * 380, dmg, f, { life: 1, pierce: W.pierce + (f.ghost >= 2 ? 2 : 0) }));
       else if (WB(W) === 'laser') laserShot(sx, sy, ux, uy, dmg, f);
-      else if (WB(W) === 'bomb') lobBomb(ux, uy, dmg, f, W.R, off);
+      else if (WB(W) === 'bomb') lobBomb(ux, uy, dmg, f, W.R, off, a, BT);
     }
   }
   BUNDLE = 1;
@@ -572,23 +574,44 @@ function laserShot(x, y, ux, uy, dmg, f) {
   if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast));
   if (!ghost) { const tx = x1 / TS | 0, ty = (y1 + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
 }
-function lobBomb(ux, uy, dmg, f, R0, off) {
-  let tx = girl.x + ux * 112 - uy * off * 3, ty = girl.y + uy * 112 + ux * off * 3, best = null, bd = 1e9; const ghost = f.ghost > 0;
-  if (!off) { for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const ex = n.x - girl.x, ey = n.y - girl.y, d = Math.hypot(ex, ey); if (d < 190 && d > 20 && (ex * ux + ey * uy) / d > .75 && d < bd) { bd = d; best = n; } } if (best) { tx = best.x; ty = best.y; } }
-  if (!ghost) { const L = Math.hypot(tx - girl.x, ty - girl.y); let s = 0; for (; s < L; s += 6) if (solidAt((girl.x + (tx - girl.x) * s / L) / TS | 0, (girl.y + (ty - girl.y) * s / L) / TS | 0)) break; if (s < L) { tx = girl.x + (tx - girl.x) * Math.max(0, s - 10) / L; ty = girl.y + (ty - girl.y) * Math.max(0, s - 10) / L; } }
-  bombs.push({ sx: girl.x, sy: girl.y, tx, ty, x: girl.x, y: girl.y, h: 20, t: 0, landed: false, R: (R0 || 40) + 10 * Math.min(8, f.blast), dmg, f });
+// 爆弾の狙い：届く範囲（約6マス）で、向いている側にいる一番近い敵。くっついている敵も狙う
+function bombTarget(dx, dy, ghost, skip) {
+  let best = null, bd = 1e9; const see = n => { if (ghost) return true; const L = Math.hypot(n.x - girl.x, n.y - girl.y); for (let q = 6; q < L - 6; q += 6) if (blocksSight((girl.x + (n.x - girl.x) * q / L) / TS | 0, (girl.y - 4 + (n.y - girl.y) * q / L) / TS | 0)) return false; return true; };
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || n === skip) continue; const h = enemyHitbox(n); if (h.x < -999) continue; const ex = n.x - girl.x, ey = n.y - girl.y, d = Math.hypot(ex, ey), e = Math.max(0, d - h.r * .6); if (e < 190 && e < bd && (d < 34 || (ex * dx + ey * dy) / d > .5) && see(n)) { bd = e; best = n; } }
+  return best;
+}
+// T：狙った敵。個数が増えても、全部その敵のまわりに落とす（扇の外側は、同じ距離で少しずつ横へ。その先に別の敵がいればそちらへ）
+function lobBomb(ux, uy, dmg, f, R0, off, a, T) {
+  const ghost = f.ghost > 0, R = (R0 || 40) + 10 * Math.min(8, f.blast); let tx, ty, hit = null;
+  if (T) {
+    const lead = n => [n.x + Math.max(-40, Math.min(40, (n.evx || 0) * .5)), n.y + Math.max(-40, Math.min(40, (n.evy || 0) * .5))]; hit = a ? null : T; [tx, ty] = lead(T);
+    if (a) { const ex = tx - girl.x, ey = ty - girl.y, c = Math.cos(a), s = Math.sin(a); tx = girl.x + ex * c - ey * s; ty = girl.y + ex * s + ey * c; for (const n of enemies) if (n !== T && n.hp > 0 && n.st !== 'sleep' && Math.hypot(n.x - tx, n.y - ty) < 60) { hit = n; [tx, ty] = lead(n); break; } }
+    const o = Math.max(-R * .55, Math.min(R * .55, off * 3)); tx -= uy * o; ty += ux * o;
+  } else { tx = girl.x + ux * 112 - uy * off * 3; ty = girl.y + uy * 112 + ux * off * 3; }
+  // 途中の壁で止まる（敵を狙うときは、水や穴の上は越える）
+  const stop = hit ? blocksSight : solidAt; if (!ghost) { const L = Math.hypot(tx - girl.x, ty - girl.y) || 1; let s = 0; for (; s < L; s += 6) if (stop((girl.x + (tx - girl.x) * s / L) / TS | 0, (girl.y - (hit ? 4 : 0) + (ty - girl.y) * s / L) / TS | 0)) break; if (s < L) { tx = girl.x + (tx - girl.x) * Math.max(0, s - 10) / L; ty = girl.y + (ty - girl.y) * Math.max(0, s - 10) / L; } }
+  bombs.push({ sx: girl.x, sy: girl.y, tx, ty, x: girl.x, y: girl.y, h: 20, t: 0, landed: false, R, dmg, f });
 }
 updateBombs = function (dt) {
   for (let i = bombs.length - 1; i >= 0; i--) {
     const b = bombs[i]; b.t += dt;
     if (!b.landed) { const k = Math.min(1, b.t / .55); b.x = b.sx + (b.tx - b.sx) * k; b.y = b.sy + (b.ty - b.sy) * k; b.h = 20 + Math.sin(k * Math.PI) * 46 - 20 * k; if (k >= 1) { b.landed = true; b.t = 0; b.h = 0; SFX.thunk(); } }
-    else if (b.t > .35) {
+    else if (b.t > .35 || (b.t > .05 && enemies.some(n => { if (n.hp <= 0 || n.st === 'sleep') return false; const h = enemyHitbox(n); return Math.hypot(n.x - b.x, (n.y - b.y) / .8) < (b.R || 40) * .6 + h.r * .5; }))) { // 落ちた所に敵がいれば、逃げられる前にすぐ爆発
       explodeAt(b.x, b.y, b.R || 40, b.dmg || 6, { f: b.f });
-      const f = b.f || {}; if (f.fire) for (let k = 0; k < 4 + f.fire * 2; k++) { const a = k / (4 + f.fire * 2) * 6.28; flame(b.x + Math.cos(a) * 26, b.y + Math.sin(a) * 16, f.fire); }
+      fireBlast(b.x, b.y, b.R || 40, b.dmg || 6, b.f);
       bombs.splice(i, 1);
     }
   }
 };
+// 炎のカード：爆発のあとに爆風（炎の輪）が広がり、床がしばらく燃える。爆弾・爆弾銃・ロケット砲で共通
+function fireBlast(x, y, R, dmg, f) {
+  if (!f || !f.fire) return; const N = 4 + Math.min(8, f.fire) * 2, rx = Math.max(26, R * .5);
+  for (let k = 0; k < N; k++) { const a = k / N * 6.28; flame(x + Math.cos(a) * rx, y + Math.sin(a) * rx * .62, f.fire, Math.max(f.fire * (1 + .6 * (STAGE - 1)), dmg * .01)); }
+  fireRing2(x, y - 6, R * 1.15, '#ff8a3d', '#ffd166');
+}
+// 爆弾銃・ロケット砲の弾がはじける
+let shellT = -9; // 続けざまの爆発では、画面が一瞬止まる演出・音・揺れを0.2秒に1回だけにする（連射すると止まってばかりになるのを防ぐ）
+function shellBoom(b, x, y) { const q = time >= shellT && time - shellT < .2, hs = hitStop; if (!q) shellT = time; explodeAt(x, y, b.R, b.dmg, { f: b.f, quiet: q }); if (q) hitStop = hs; fireBlast(x, y, b.R, b.dmg, b.f); }
 function explodeAt(x, y, Rr, dmg, o = {}) {
   if (!o.quiet) { SFX.boom(); shake = Math.max(shake, 6); hitStop = .03; }
   rings.push({ x, y, r: Rr, t: 0, dur: .35, wave: true });
@@ -613,19 +636,22 @@ updateBolts = function (dt) {
     if (b.fire) { b.fd += Math.hypot(b.vx, b.vy) * dt; if (b.fd > 24) { b.fd = 0; flame(b.x, b.y + 14, b.fire); } }
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     let gone = false;
-    for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || b.hits.has(n)) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + (b.kind === 'slash' ? 15 : b.kind === 'orb' ? 6 : 3)) { /* 斬撃は見た目の弧と同じ幅で当たる */
-      if (b.kind === 'shell') { explodeAt(b.x, b.y + 12, b.R, b.dmg, { f: b.f }); gone = true; break; }
+    for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || b.hits.has(n)) continue; const h = enemyHitbox(n);
+      // 爆弾銃・ロケット砲：直撃しなくても、敵のすぐ脇を通りすぎるところで爆発する
+      if (b.kind === 'shell' && (h.x - b.x) * b.vx + (h.y - b.y) * b.vy <= 0 && Math.hypot(h.x - b.x, h.y - b.y) < h.r + b.R * .55) { shellBoom(b, b.x, b.y + 12); gone = true; break; }
+      if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + (b.kind === 'slash' ? 15 : b.kind === 'orb' ? 6 : 3)) { /* 斬撃は見た目の弧と同じ幅で当たる */
+      if (b.kind === 'shell') { shellBoom(b, b.x, b.y + 12); gone = true; break; }
       b.hits.add(n); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); onHit(n, h, b.f || {}, b.dmg);
       if (b.split && !b.frag) splitShot(b, n);
       if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
     if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at(b.x / TS | 0, (b.y + 14) / TS | 0)))) {
-      gone = true; if (b.kind === 'shell') explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, b.R, b.dmg, { f: b.f }); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
+      gone = true; if (b.kind === 'shell') shellBoom(b, b.x - b.vx * .03, b.y + 12 - b.vy * .03); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
       const tx = b.x / TS | 0, ty = (b.y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, b.kind === 'slash' ? 2 : 1);
       if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
     }
-    if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) { if (!gone && b.kind === 'shell') explodeAt(b.x, b.y + 12, b.R, b.dmg, { f: b.f }); gone = true; }
+    if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) { if (!gone && b.kind === 'shell') shellBoom(b, b.x, b.y + 12); gone = true; }
     if (gone) bolts.splice(i, 1);
   }
   for (let i = shocks.length - 1; i >= 0; i--) { shocks[i].t += dt; if (shocks[i].t > .25) shocks.splice(i, 1); }
@@ -679,16 +705,15 @@ updateEnemy = function (n, dt) {
 };
 
 // ================= 使い魔（Q） =================
-// 敵の硬さ（体力の倍率）に合わせて強くなる。種類ごとの限界の面（cap）から先は、一面ごとに1.35倍しか伸びない。強化4段で限界が1面のびる
+// 威力は種類ごとに決まった値（FAMDEF の P）で、どの面でも同じ。強くするのは強化とカードだけ。値の表は familiar.js
 const foeHard = st => (HPMUL[st] || 1) * (EHP[st] || 1);
-const famCap = t => ((FAMDEF[t] || {}).cap || 10) + Math.floor(famLv(t) / 4);
-const famPow = (t = S.eq.fam || 'bird') => { const c = Math.min(STAGE, famCap(t)); return Math.min(foeHard(STAGE), foeHard(c) * Math.pow(1.35, STAGE - c)) * FAMX; };
+const famPow = (t = S.eq.fam || 'bird') => ((FAMDEF[t] || {}).P || 1) * FAMX;
 const famPrc = t => ((FAMDEF[t] || {}).prc || 1) * (1 + .08 * famLv(t));
 // 使い魔の強化（作業台）。系統ごとに伸びるものがちがう（FAMDEF の説明を参照）
-const famLv = t => { if (FAMV && FAMV.t === t) return FAMV.lv; const c = curFam(); return c && c.t === t ? c.lv : S.inv.fams.reduce((m, f) => f.t === t ? Math.max(m, f.lv) : m, 0); }, famMul = t => 1 + .25 * famLv(t);
+const famLv = t => { if (FAMV && FAMV.t === t) return FAMV.lv; const c = curFam(); return c && c.t === t ? c.lv : S.inv.fams.reduce((m, f) => f.t === t ? Math.max(m, f.lv) : m, 0); }, famMul = t => 1 + ((FAMDEF[t] || {}).from ? .12 : .25) * famLv(t); // 第2章の使い魔は、武器と同じ1段12%
 const famCat = t => (FAMDEF[t] || FAMDEF.bird).cat;
 // 攻撃の間隔：攻撃系だけ強化で短くなる
-const famSpd = t => famCat(t) === 'attack' ? 1 + .06 * famLv(t) : 1;
+const famSpd = t => famCat(t) === 'attack' ? 1 + (FAMDEF[t].from ? .03 : .06) * famLv(t) : 1;
 const famFly = t => (FAMDEF[t] || FAMDEF.bird).spd * (1 + .03 * famLv(t));
 const famDur = t => (FAMDEF[t].dur || 0) * (1 + .08 * famLv(t));
 // 防御：格（出会う面の早さ）ごとに、はじめの守り base と上限 max がちがう。強化40段で上限に届く。最高の90%は第3章の使い魔のために空けてある
@@ -849,7 +874,7 @@ collect = function (p) {
   if (p.kind === 'card') { const [, t, lv] = rollCard().split(':'); return addCard({ t, lv: +lv }); }
   return _collect(p);
 };
-for (const [k, v] of Object.entries({ '15,4': 'card', '22,14': 'w:bomb', '34,4': 'w:dagger', '17,22': 'card', '17,13': 'goldgear', '54,2': 'card', '50,22': 'goldgear' })) FIXED_LOOT[k] = v;
+for (const [k, v] of Object.entries({ '15,4': 'card', '22,14': 'w:bomb', '34,4': 'w:dagger', '17,21': 'card', '17,13': 'goldgear', '54,2': 'card', '50,22': 'goldgear' })) FIXED_LOOT[k] = v;
 
 // ================= 倒した雑魚は、離れていれば少しずつ戻る =================
 const NO_RESPAWN = ['boss', 'pboss', 'valve', 'tboss', 'cboss'];
@@ -981,11 +1006,11 @@ function stackCards() { // 同じカードはまとめて表示する
 // ---- 名前と、文字の道具 ----
 const txt = (t, x, y, col = '#e4dcf0', sz = 11, al = 'start') => { g.font = sz + 'px sans-serif'; g.textAlign = al; g.fillStyle = col; g.fillText(t, x, y); g.textAlign = 'start'; };
 const CARD_NAME = { multi: '連射', para: '平行', fan: '扇', blast: '爆風', ghost: '壁抜け', fire: '炎', shock: '雷', ice: '氷', homing: '追尾', knock: 'はじき', poison: '毒', split: '分裂', giant: '巨大化', reflect: '反射', gravity: '重力', timestop: '時止め', vamp: '回復', inf: '無限' };
-const FAM_NAME = { bird: 'カラクリ鳥', firefly: '雷蛍', weaver: '糸繰り蜘蛛', moth: '惑わし蛾', frostmoth: '霜蝶', bat: 'コウモリ', wyvern: '飛竜', thunderbird: '雷鳥', icedrake: '氷竜', beetle: '甲虫', stag: 'クワガタ', scarab: '黄金虫', pillbug: '鉄ダンゴ', salamander: '火とかげ', jelly: '雷くらげ', owlet: '羽ふくろう', mandrake: '根の精', griffin: '金の獅子鷲', mirrorfox: '鏡ぎつね', swan: '白鳥', hawk: '砲台鷹', hydra: '双頭竜', timemoth: '時の蝶', dawndragon: '暁の竜' };
+const FAM_NAME = { bird: 'カラクリ鳥', firefly: '雷蛍', weaver: '糸繰り蜘蛛', moth: '惑わし蛾', frostmoth: '霜蝶', bat: 'コウモリ', wyvern: '飛竜', thunderbird: '雷鳥', icedrake: '氷竜', beetle: '甲虫', stag: 'クワガタ', scarab: '黄金虫', pillbug: '鉄ダンゴ', salamander: '火とかげ', jelly: '雷くらげ', owlet: '羽ふくろう', mandrake: '根の精', griffin: '金の獅子鷲', mirrorfox: '鏡ぎつね', swan: '白鳥', hawk: '砲台鷹', hydra: '双頭竜', timemoth: '時の蝶', dawndragon: '暁の竜', bellbat: '鐘つき蝙蝠' };
 const W_NAME = { wrench: 'スパナ', dagger: 'ダガー', sword: '長剣', spear: '槍', whip: '鞭', axe: '斧', hammer: '鎚', mstar: '星球', crossbow: 'ボウガン', blunder: 'ラッパ銃', beam: '光の杖', laser: '光線銃', bomb: '爆弾', flamer: '火炎放射', twinbow: '二連弓', bombgun: '爆弾銃', flameaxe: '炎の戦斧', thunderblade: '雷の大剣', shadowdagger: '影の短剣', scatter: '散弾銃', rocket: 'ロケット砲', prism: 'プリズム', repeater: '連弩', rifle: 'ライフル', icespear: '氷の槍', blueflamer: '蒼炎放射' };
 const wName = w => (W_NAME[WEAPONS[w.id].g] || '') + ' ★' + WEAPONS[w.id].tier + (w.lv ? ' +' + w.lv : '');
 const cName = k => { const [t, l] = k.split(':'); return (CARD_NAME[t] || t) + (t === 'inf' ? '' : CARD_MULT.includes(t) ? ' ' + (+l + 1) + '倍' : ' Lv' + l); };
-const cDesc = (t, l) => ({ multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '燃えて、しばらく傷を負いつづける。床も燃える', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる' })[t] || '';
+const cDesc = (t, l) => ({ multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '燃えて、しばらく傷を負いつづける。床も燃える', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '三回当てるごとに音の輪が広がり、まわりにも当たる', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる' })[t] || '';
 // 使い魔に挿したときの効き方（武器とちがうものだけ）
 const cDescF = (t, l) => ({ multi: '攻撃を ' + (l + 1) + '回つづける', para: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', fan: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', homing: '肩から、もっと遠くの敵を狙う', ghost: '飛ぶのが速くなる', giant: '攻撃の範囲と威力が増す', split: '当たると、まわりの ' + (l + 1) + '体にも傷が飛び散る', reflect: '当たったあと、次の敵へ ' + l + '回はね返る', inf: '攻撃の間隔が半分になる' })[t] || cDesc(t, l);
 // いま「できること」の相手（ボタンの上へ動いても忘れない）
@@ -1236,8 +1261,8 @@ function famStats(t, x, y, w) {
   const items = [];
   const up = (on) => on;
   if (D.cat === 'hinder') { rangeIcon(D.R, x, y + 17); if (D.R) numTxt(String(D.R), x + 14, y + 25, '#cfeaf4'); items.push(['dur', famDur(t) / 8, 1, '#c8a0ff'], ['prc', famPrc(t) / 12, 1, '#ff9ad8'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', 1 / D.cd / (1 / 1.2), 0, '#ffd27a']); }
-  else if (D.cat === 'attack') items.push(['rng', D.R, 0, 0], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', famSpd(t) / D.cd / (1 / 1.2), 1, '#ffd27a']);
-  else items.push(['def', famDef(t), 1, '#9fe08a'], ['pow', Math.sqrt(Math.min(1, D.pow * famMul(t) / 60)), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ...(D.heal ? [['heal', 6 / (D.heal / (1 + .04 * famLv(t))), 1, '#ff8aa0']] : []));
+  else if (D.cat === 'attack') items.push(['rng', D.R, 0, 0], ['pow', Math.min(1, Math.log10(1 + D.pow * famPow(t) * famMul(t)) / 6), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ['frq', famSpd(t) / D.cd / (1 / 1.2), 1, '#ffd27a']);
+  else items.push(['def', famDef(t), 1, '#9fe08a'], ['pow', Math.min(1, Math.log10(1 + D.pow * famPow(t) * famMul(t)) / 6), 1, '#ff9a4d'], ['spd', famFly(t) / 400, 1, '#9fe08a'], ...(D.heal ? [['heal', 6 / (D.heal / (1 + .04 * famLv(t))), 1, '#ff8aa0']] : []));
   const cw = (w - 34) / 2;
   items.forEach(([k, v, grows, col], i) => {
     const bx = x + 34 + (i % 2) * cw, by = y + (i / 2 | 0) * 16;
@@ -1290,7 +1315,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v20.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v21.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

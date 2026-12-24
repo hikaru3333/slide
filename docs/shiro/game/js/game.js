@@ -349,7 +349,7 @@ function respawn() {
 
 
 // ================= 探索・素材・改造 =================
-const FIXED_LOOT = { '15,4': 'oldlamp', '22,14': 'oldlamp', '34,4': 'tin', '17,22': 'spring2', '17,13': 'magnet', '54,2': 'ratchet', '50,22': 'goldgear' }; // 決まった樽・木箱の中身
+const FIXED_LOOT = { '15,4': 'oldlamp', '22,14': 'oldlamp', '34,4': 'tin', '17,21': 'spring2', '17,13': 'magnet', '54,2': 'ratchet', '50,22': 'goldgear' }; // 決まった樽・木箱の中身
 const COMMON = ['bolt', 'gear', 'wood', 'nail', 'bread', 'powder'];
 // 自動で拾うもの：いつもの小物に加えて、強化素材（金の歯車・炉心・古ランプなど）もすべて
 const AUTO = COMMON.concat(['oldlamp', 'spring2', 'tin', 'ratchet', 'goldgear', 'core', 'magnet', 'can', 'frame', 'spring']);
