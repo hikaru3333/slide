@@ -246,7 +246,7 @@ FOES.brewer = {
 function drawBarrel8(b) {
   if (!b.wide) { // 小さな樽：横から見た丸い樽が転がる
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(b.x, b.y, 12, 4, 0, 0, 7); g.fill();
-    g.save(); g.translate(b.x, b.y - 11); g.rotate(b.t * 10 * (b.vx + b.vy >= 0 ? 1 : -1)); g.fillStyle = '#7a4a28'; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.strokeStyle = '#3a2a1a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.stroke(); g.fillStyle = '#c8a050'; g.fillRect(-1, -11, 2, 22); g.restore(); return;
+    g.save(); g.translate(b.x, b.y - 11); g.rotate(b.t * 10 * (b.vx + b.vy >= 0 ? 1 : -1)); g.fillStyle = '#7a4a28'; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.strokeStyle = '#1c0f08'; g.lineWidth = 1.5; g.stroke(); g.strokeStyle = '#3a2a1a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.stroke(); g.fillStyle = '#c8a050'; g.fillRect(-1, -11, 2, 22); g.restore(); return;
   }
   // 大樽：横倒しで、軸は通路を横切る向き（画面の上下）。手前（南）の鏡板がこちらを向き、胴は奥へのびる。
   // 胴の上面と鏡板はつながった一つの円柱として描く。転がると、鏡板が回り、胴の板の継ぎ目が横へ流れる
@@ -257,6 +257,7 @@ function drawBarrel8(b) {
   const bulge = 5, side = sgn => { g.lineTo(b.x + sgn * R, by); g.quadraticCurveTo(b.x + sgn * (R + bulge * 2), (by + fy) / 2, b.x + sgn * R, fy); };
   const cg = g.createLinearGradient(b.x - R - bulge, 0, b.x + R + bulge, 0); cg.addColorStop(0, '#24150a'); cg.addColorStop(.28, '#6e4222'); cg.addColorStop(.5, '#a8703e'); cg.addColorStop(.72, '#6e4222'); cg.addColorStop(1, '#24150a');
   g.fillStyle = cg; g.beginPath(); g.ellipse(b.x, by, R, R * .42, 0, Math.PI, 0, false); g.quadraticCurveTo(b.x + R + bulge * 2, (by + fy) / 2, b.x + R, fy); g.lineTo(b.x - R, fy); g.quadraticCurveTo(b.x - R - bulge * 2, (by + fy) / 2, b.x - R, by); g.closePath(); g.fill();
+  g.strokeStyle = '#1a0d06'; g.lineWidth = 2.5; g.stroke();
   g.save(); g.clip();
   g.strokeStyle = 'rgba(28,14,6,.6)'; g.lineWidth = 1; for (let k = 0; k < 14; k++) { const a = -ang + k * Math.PI / 7, sn = Math.sin(a); if (sn <= 0) continue; const px = b.x + Math.cos(a) * (R + bulge); g.beginPath(); g.moveTo(px, by - R); g.lineTo(px, fy + 2); g.stroke(); }
   for (const f of [.3, .72]) { const y = by + (fy - by) * f; g.strokeStyle = '#3a3a42'; g.lineWidth = 5; g.beginPath(); g.moveTo(b.x - R - bulge * 2, y + 3); g.quadraticCurveTo(b.x, y - 4, b.x + R + bulge * 2, y + 3); g.stroke(); g.strokeStyle = '#8a8a96'; g.lineWidth = 1; g.beginPath(); g.moveTo(b.x - R - bulge * 2, y + 1); g.quadraticCurveTo(b.x, y - 6, b.x + R + bulge * 2, y + 1); g.stroke(); }
@@ -283,7 +284,11 @@ function drawVat8(v) {
   g.fillStyle = '#c8a050'; g.fillRect(X + 8, Y - 18, 10, 5); g.fillStyle = 'rgba(190,210,110,.7)'; const drip = (time * 1.5) % 1; g.fillRect(X + 16, Y - 13 + drip * 12, 2, 4);
 }
 // もやの一かたまり：中心が濃く、ふちが消える丸いぼかし
-function gasBlob8(x, y, r, a) { if (a <= 0) return; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(160,178,82,${a})`); gr.addColorStop(.55, `rgba(140,160,70,${a * .55})`); gr.addColorStop(1, 'rgba(120,140,60,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+// もやの絵は一度だけ作って使い回す（毎コマ何十回もぼかしを作ると、スマホで重い）
+let GASB8 = null;
+function gasBlob8(x, y, r, a) { if (a <= 0 || x + r < cam.x - 10 || x - r > cam.x + VW + 10 || y + r < cam.y - 10 || y - r > cam.y + VH + 10) return;
+  if (!GASB8) { GASB8 = document.createElement('canvas'); GASB8.width = GASB8.height = 64; const c = GASB8.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(160,178,82,1)'); gr.addColorStop(.55, 'rgba(140,160,70,.55)'); gr.addColorStop(1, 'rgba(120,140,60,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
+  const o = g.globalAlpha; g.globalAlpha = o * a; g.drawImage(GASB8, x - r, y - r, r * 2, r * 2); g.globalAlpha = o; }
 function gasTile8(x, y) {
   const X = TC(x), Y = y * TS + 20, s1 = x * 1.7 + y * 2.3;
   gasBlob8(X + Math.cos(time * .35 + s1) * 10, Y + Math.sin(time * .3 + s1) * 5, 30, .2);
@@ -292,7 +297,7 @@ function gasTile8(x, y) {
 }
 defineStage(8, {
   build: build8, start: [6, 6], cp: [4.5, 4.6], benches: [[3, 3, 4.5, 4.6], [49, 19, 50.5, 20.6]],
-  loot: { '3,43': 'w:hammer3', '17,8': 'card', '47,8': 'w:beam3', '25,16': 'card', '57,20': 'goldgear' },
+  loot: { '3,43': 'w6', '17,8': 'card', '47,8': 'w:beam3', '25,16': 'card', '57,20': 'goldgear' },
   spawn(E) {
     E(makeCorker, [[30, 4], [44, 5], [26, 12], [52, 13], [14, 24], [30, 22], [38, 27], [56, 4]]);
     E(makeTapster, [[41, 12], [10, 26], [36, 20], [21, 4]]); E(makeBat, [[22, 4], [55, 12], [25, 27], [8, 13]]);
@@ -302,13 +307,13 @@ defineStage(8, {
   lantern: 80, tint: 'rgba(90,55,25,.14)', floorTint: 'rgba(90,60,30,.2)',
   solid: s8solid, sight: s8sight, tile: s8tile,
   objs(objs) {
-    for (const b of S8.barrels) objs.push({ y: b.wide ? b.yBot : b.y + 2, d: () => drawBarrel8(b) });
+    for (const b of S8.barrels) if (b.x > cam.x - 70 && b.x < cam.x + VW + 70 && (b.wide ? b.yBot : b.y) > cam.y - 40 && (b.wide ? b.yTop : b.y) < cam.y + VH + 80) objs.push({ y: b.wide ? b.yBot : b.y + 2, raw: 1, d: () => drawBarrel8(b) });
     for (const v of VATS8) objs.push({ y: (v[1] + 1) * TS, d: () => drawVat8(v) });
     for (const f of S8.fuse) objs.push({ y: f.y + 1, d: () => { g.fillStyle = '#3a2418'; g.fillRect(f.x - 4, f.y - 6, 8, 5); g.fillStyle = (time * 16 | 0) % 2 ? '#ffd166' : '#ff6a3d'; g.fillRect(f.x - 1, f.y - 12, 3, 5); } });
   },
   drawGlow() {
     // 発酵ガス：床をはう重たい黄緑のもや。燃えた所はしばらく無い
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (gasAt(x, y)) gasTile8(x, y);
+    const x1 = Math.min(MW - 1, (cam.x + VW) / TS + 2 | 0), y1 = Math.min(MH - 1, (cam.y + VH) / TS + 2 | 0); for (let y = Math.max(0, (cam.y / TS | 0) - 2); y <= y1; y++) for (let x = Math.max(0, (cam.x / TS | 0) - 2); x <= x1; x++) if (gasAt(x, y)) gasTile8(x, y);
     for (const p of S8.puffs) if (!p.boom) { const a = Math.min(1, p.t * 2, (p.life - p.t) / 2); for (let k = 0; k < 5; k++) { const q = k * 1.7 + p.x * .01; gasBlob8(p.x + Math.cos(time * .7 + q) * p.r * .45, p.y - 6 + Math.sin(time * .9 + q) * p.r * .25, p.r * (.7 + .15 * Math.sin(time + q)), .22 * a); } }
     for (const w of S8.wisps) { const k = w.t / w.life; gasBlob8(w.x, w.y, w.r * (1 + k), .14 * Math.sin(k * Math.PI)); }
   },
@@ -331,7 +336,8 @@ defineStage(8, {
     for (const L of S8.lanes) { if (L.arena && !(SK.bossOn && !SK.bossDead)) continue; L.cd -= dt; if (L.cd <= 0) { L.cd = L.arena ? 2.6 : 3.3; rollBarrel(TC(L.x0) + (L.dx ? -L.dx * 10 : 0), (L.cy != null ? L.cy + .5 : L.y0 + .6) * TS + (L.dy ? -10 : 0), L.dx * (L.wide ? 130 : 150), L.dy * 150, null, L); } }
     for (let i = S8.barrels.length - 1; i >= 0; i--) { const b = S8.barrels[i]; b.t += dt; let hit; if (b.wide) { b.x += b.vx * dt; b.y += b.vy * dt; hit = (b.stop != null && (b.vx < 0 ? b.x < b.stop : b.x > b.stop)) || solidAt((b.x + Math.sign(b.vx) * 18) / TS | 0, (b.y - 10) / TS | 0); if (Math.random() < .2) shake = Math.max(shake, 1.5); } else hit = move(b, b.vx * dt, b.vy * dt, 8);
       if (!b.hit && (b.wide ? Math.abs(girl.x - b.x) < 28 && girl.y > b.yTop - 4 && girl.y < b.yBot + 12 : Math.hypot(girl.x - b.x, girl.y - b.y) < 16)) { b.hit = true; hurtGirl(2, b.x - b.vx * .1, b.y - b.vy * .1); }
-      for (const n of enemies) if (n !== b.from && n.hp > 0 && !isBig(n) && n.st !== 'sleep' && (b.wide ? Math.abs(n.x - b.x) < 30 && n.y > b.yTop - 4 && n.y < b.yBot + 12 : Math.hypot(n.x - b.x, n.y - b.y) < 18)) { damage(n, 150, b.x, b.y, 'heavy'); hit || b.wide || (b.t = 99); }
+      // 敵もひく：大樽は一度の通過につき一回だけ、まとめて大ダメージ（前は触れている間ずっと当て続け、そのたびに時間が止まっていた）
+      for (const n of enemies.slice()) if (n !== b.from && n.hp > 0 && !isBig(n) && n.st !== 'sleep' && !(b.done && b.done.has(n)) && (b.wide ? Math.abs(n.x - b.x) < 30 && n.y > b.yTop - 4 && n.y < b.yBot + 12 : Math.hypot(n.x - b.x, n.y - b.y) < 18)) { const hs = hitStop; window.BARREL_KILL = 1; try { sndAt(n.x, n.y, () => damage(n, b.wide ? Math.max(4200, n.maxHp * 4) : 150, b.x, b.y, 'heavy')); } finally { window.BARREL_KILL = 0; hitStop = hs; } if (b.wide) (b.done = b.done || new Set()).add(n); else hit || (b.t = 99); }
       if (hit || b.t > (b.wide ? 12 : 6)) { S8.barrels.splice(i, 1); sndAt(b.x, b.y, SFX.thunk); for (let k = 0; k < 8; k++) sparks(b.x, b.y - 8, '#8a5a32', 1); } }
     // ガスの切れはし：発酵槽や溜まりから、ゆっくり立ちのぼって消える
     S8.wisps = S8.wisps || []; for (let i = S8.wisps.length - 1; i >= 0; i--) { const w = S8.wisps[i]; w.t += dt; w.x += w.vx * dt; w.y -= 8 * dt; if (w.t > w.life) S8.wisps.splice(i, 1); }
@@ -343,5 +349,7 @@ defineStage(8, {
     for (const f of flames) igniteNear(f.x, f.y - 10, 12);
     for (const b of bolts) if (b.kind === 'jet' || b.fire) igniteNear(b.x, b.y + 10, 8);
   },
-  glow(G) { for (const f of S8.fuse) G.push({ x: f.x, y: f.y - 10, r: 30, c: 'rgba(255,140,60,.4)' }); },
+  // 奥の小部屋の宝箱：金色に光る（ランク6の武器が入っている）
+  lights(L) { if (at(3, 43) === 'c') L.push({ x: TC(3), y: TC(43) - 8, r: 78 }); },
+  glow(G) { if (at(3, 43) === 'c') G.push({ x: TC(3), y: TC(43) - 4, r: 40 + Math.sin(time * 3) * 6, c: 'rgba(255,214,110,.42)' }); for (const f of S8.fuse) G.push({ x: f.x, y: f.y - 10, r: 30, c: 'rgba(255,140,60,.4)' }); },
 });

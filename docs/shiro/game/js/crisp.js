@@ -35,6 +35,8 @@ const CRISP = (() => {
   function live(fn, bx0, by0, w, h, key) {
     const lv = PERF.lv; if (!lv || !key) return live0(fn, bx0, by0, w, h);
     const C = typeof key === 'string' ? posC : objC; let c = C.get(key); const now = time * 60; if (c && c.w === w && c.h === h && now < c.next && now >= c.born) { c.seen = now; g.drawImage(c.cv, bx0, by0); return; }
+    // 動く物は毎コマ場所（key）が変わる。初めて見た場所では画像を作らず、その場で描くだけにする（二コマ同じ場所にいたら使い回し用を作る）
+    if (C === posC && (!c || !c.cv)) { if (!c || now - c.seen > 6) { C.set(key, { seen: now }); if (++sweep > 200) { sweep = 0; for (const [q, v] of posC) if (Math.abs(now - v.seen) > 120) posC.delete(q); } return live0(fn, bx0, by0, w, h); } }
     if (!c || c.w !== w || c.h !== h) { const cv = mk2(w, h); c = { cv, cx: cv.getContext('2d'), w, h }; C.set(key, c); }
     const k = C === posC ? (lv > 1 ? 16 : 8) : (lv > 1 ? 6 : 3); c.born = c.seen = now; c.next = now + k - .5 + (turn++ % 3); live0(fn, bx0, by0, w, h, c.cx); g.drawImage(c.cv, bx0, by0);
     if (++sweep > 200) { sweep = 0; for (const [q, v] of posC) if (Math.abs(now - v.seen) > 120) posC.delete(q); } }

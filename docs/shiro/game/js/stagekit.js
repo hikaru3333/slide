@@ -81,7 +81,6 @@ function defineStage(n, D) {
       bolts.length = 0; rings.length = 0; bombs.length = 0; dirty = true; mode = 'intro'; fade = 1;
     };
     HOOK.update = dt => {
-      if (girl.slowT > 0) girl.slowT -= dt;
       if (D.update) D.update(dt);
       if (mode !== 'play') return;
       if (!SK.bossOn && !SK.bossDead && inRect(girl.x, girl.y, D.arena) && (!D.needMid || S.mid[n])) { SK.bossOn = true; if (D.onBoss) D.onBoss(); }

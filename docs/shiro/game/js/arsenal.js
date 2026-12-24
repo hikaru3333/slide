@@ -225,6 +225,8 @@ function rollCard(boss, infP = .25) {
   const lv = Math.min(CARD_MAX[t], low + (Math.random() < .4 ? 1 : 0));
   return 'c:' + t + ':' + Math.min(lv, top);
 }
+// 決まったランクの武器を無作為に（宝箱の 'w6' など）
+function rollRank(t) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].tier === t && id !== 'wrench' && wAvail(id)); return ids.length ? 'w:' + ids[Math.random() * ids.length | 0] : rollWeapon(); }
 function rollWeapon() {
   const hi = tierMax(STAGE), ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1 && id !== 'wrench' && wAvail(id));
   return 'w:' + ids[Math.random() * ids.length | 0];
@@ -1315,7 +1317,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v21.1', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v21.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

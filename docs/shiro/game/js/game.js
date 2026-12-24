@@ -170,6 +170,10 @@ addEventListener('keydown', e => {
   if (k === 'q') sendBird(autoBirdTarget());
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+// 離した信号が届かないとき（別の窓へ切り替えた・日本語入力や Shift で文字が変わった）に、押しっぱなしにならないようにする
+{ const byCode = {}; addEventListener('keydown', e => { if (e.code) byCode[e.code] = e.key.toLowerCase(); }, true);
+  addEventListener('keyup', e => { if (e.code && byCode[e.code]) { keys[byCode[e.code]] = false; delete byCode[e.code]; } }, true);
+  const clr = () => { for (const k in keys) keys[k] = false; }; addEventListener('blur', clr); document.addEventListener('visibilitychange', () => { if (document.hidden) clr(); }); }
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW + cam.x, y = (e.clientY - r.top) / r.height * VH + cam.y;
   if (mode === 'end') { if (endT > 5) { if (window.afterEnd) afterEnd(); else location.reload(); } return; }
@@ -337,7 +341,7 @@ function hurtGirl(amt, fx, fy) {
 function respawn() {
   if (HOOK.respawn && STAGE !== 1) return HOOK.respawn();
   const cp = S.checkpoint === 'bench' ? [24.5, 4.2] : [2.5, 6.0];
-  girl.x = cp[0] * TS; girl.y = cp[1] * TS; girl.maxHp = maxHp(); girl.hp = girl.maxHp; girl.inv = 1.5; girl.dir = 'down'; girl.kx = girl.ky = 0;
+  girl.slowT = 0; girl.x = cp[0] * TS; girl.y = cp[1] * TS; girl.maxHp = maxHp(); girl.hp = girl.maxHp; girl.inv = 1.5; girl.dir = 'down'; girl.kx = girl.ky = 0;
   if (bird.st !== 'broken') { bird.st = 'shoulder'; bird.cd = 0; }
   // 暴走した機械は元の場所に戻る（止めたものは止まったまま）
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].kind === 'boss') enemies.splice(i, 1);
@@ -354,7 +358,12 @@ const COMMON = ['bolt', 'gear', 'wood', 'nail', 'bread', 'powder'];
 // 自動で拾うもの：いつもの小物に加えて、強化素材（金の歯車・炉心・古ランプなど）もすべて
 const AUTO = COMMON.concat(['oldlamp', 'spring2', 'tin', 'ratchet', 'goldgear', 'core', 'magnet', 'can', 'frame', 'spring']);
 const haveSpring2 = () => S.mats.spring2 > 0 || S.up.dmg || pickups.some(p => p.kind === 'spring2');
-function drop(kind, x, y, n = 1) { const p = { kind, x, y, n, t: 0 }; unstick(p); pickups.push(p); }
+// 床の素材が増えすぎたら、近くの同じ素材にまとめる（数は減らない）。樽がひいた敵の武器・カードは、新しい24個まで残す
+function drop(kind, x, y, n = 1) {
+  if (pickups.length > 60 && kind !== 'bread' && AUTO.includes(kind)) { const q = pickups.find(p => p.kind === kind && !p.mag && Math.abs(p.x - x) < 200 && Math.abs(p.y - y) < 200); if (q) { q.n += n; return; } }
+  const p = { kind, x, y, n, t: 0 }; unstick(p); pickups.push(p);
+  if (window.BARREL_KILL && !AUTO.includes(kind)) { p.brl = 1; const L = pickups.filter(q => q.brl); if (L.length > 24) pickups.splice(pickups.indexOf(L[0]), 1); }
+}
 // 落とし物が壁にめり込んだり、壁の向こうに落ちたりしたら、少女が歩いて行ける一番近い床へ移す
 let REACH = null, reachT = -1;
 function reachMap() {
@@ -410,6 +419,7 @@ function hitProp(tx, ty, by = 1) { // by：近接は2（一回で壊れる）、
   const wasKeg = MAP[ty][tx] === '.' && S.kegs && S.kegs[k];
   const cx = tx * TS + 16, cy = ty * TS + 26, f = (STAGE !== 1 && HOOK.loot && HOOK.loot[k]) || (STAGE === 1 && FIXED_LOOT[k]);
   if (S.kegs && S.kegs[k]) { drop('powder', cx, cy, 2); if (Math.random() < .5) drop('nail', cx + 8, cy, 1); return; }
+  if (f && /^w\d+$/.test(f)) { drop(rollRank(+f.slice(1)), cx, cy, 1); drop('card', cx + 22, cy + 4, 1); SFX.craft(); burst(cx, cy - 10, '#ffd27a', 40); rings.push({ x: cx, y: cy, r: 70, t: 0, dur: .6, wave: true }); return; } // 特別な宝箱
   if (f) return drop(f, cx, cy, 1);
   const r = Math.random();
   drop('wood', cx - 8, cy, 1 + (Math.random() < .5));
@@ -516,6 +526,8 @@ function update(dt) {
   if (mode === 'fall') { fade = Math.min(1, fade + dt * .8); if (fade >= 1) respawn(); }
   if (mode === 'next') { fade = Math.min(1, fade + dt * .7); if (fade >= 1) { if (window.stageClear) { fade = 1; mode = 'leaving'; stageClear(); } else { const f = window['startStage' + (STAGE + 1)]; if (f) f(); } } return; }
   if (mode === 'craft') { for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 60) * dt; p.life -= dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1); return; }
+  // 足の鈍り（胞子・雪玉・ガスなど）は、どの面でも必ずここで減らす（長くても3秒）
+  if (girl.slowT) girl.slowT = girl.slowT > 0 ? Math.max(0, Math.min(3, girl.slowT) - dt) : 0;
   if (mode === 'play') S.playT += dt; if (S.crankHint > 0) S.crankHint -= dt;
   const FZ = HOOK.frozen && HOOK.frozen(); // 敵に時を止められている間は、少女も鳥も矢も動けない
   if (!FZ) { updateGirl(dt); updateBird(dt); } if (STAGE === 1) updateGuard(dt); if (HOOK.update) HOOK.update(dt); if (window.secretUpdate) secretUpdate(dt);
@@ -839,7 +851,7 @@ function draw() {
   if (window.extraObjs) extraObjs(objs);
   for (const b of bombs) objs.push({ y: b.y, d: () => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(b.x, b.y, 6, 3, 0, 0, 7); g.fill(); icon((b.R || 40) > 44 ? 'bigbomb' : 'bomb', b.x - 8, b.y - 14 - b.h); if (b.landed && (time * 16 | 0) % 2) { g.fillStyle = '#fff0a0'; g.fillRect(b.x + 1, b.y - 16, 2, 2); } } });
   for (const n of enemies) objs.push({ y: n.y, d: () => drawEnemy(n) });
-  for (const p of pickups) objs.push({ y: p.y - 2, d: () => { const bob = p.stuck ? 0 : Math.sin(time * 4 + p.x) * 1.5; const special = !COMMON.includes(p.kind); if (['goldgear', 'core'].includes(p.kind)) { g.fillStyle = `rgba(255,110,80,${.25 + .2 * Math.sin(time * 8)})`; g.fillRect(p.x - 12, p.y - 18 + bob, 24, 24); } const big = window.bigPickup && bigPickup(p.kind); if (big) { const gl = .3 + .2 * Math.sin(time * 6); g.fillStyle = big.col.replace('A', gl); g.beginPath(); g.ellipse(p.x, p.y - 12 + bob, 20, 18, 0, 0, 7); g.fill(); glyph(g, p.kind.startsWith('w:') ? p.kind.slice(2) : p.kind, p.x - 16, p.y - 28 + bob, 2); } else { if (special) { g.fillStyle = `rgba(255,226,154,${.25 + .2 * Math.sin(time * 6)})`; g.fillRect(p.x - 10, p.y - 16 + bob, 20, 20); } if (p.kind.startsWith('c:') && window.drawCard) { const [, t, lv] = p.kind.split(':'); drawCard(g, { t, lv: +lv || 1 }, p.x - 6, p.y - 16 + bob, .5); } else icon(p.kind, p.x - 8, p.y - 14 + bob); } if (p.n > 1) { g.fillStyle = '#ffe29a'; g.fillRect(p.x + 4, p.y - 16, 2, 2); g.fillRect(p.x + 7, p.y - 16, 2, 2); } } });
+  for (const p of pickups) if (p.x > ox - 50 && p.x < ox + VW + 50 && p.y > oy - 50 && p.y < oy + VH + 60) objs.push({ y: p.y - 2, d: () => { const bob = p.stuck ? 0 : Math.sin(time * 4 + p.x) * 1.5; const special = !COMMON.includes(p.kind); if (['goldgear', 'core'].includes(p.kind)) { g.fillStyle = `rgba(255,110,80,${.25 + .2 * Math.sin(time * 8)})`; g.fillRect(p.x - 12, p.y - 18 + bob, 24, 24); } const big = window.bigPickup && bigPickup(p.kind); if (big) { const gl = .3 + .2 * Math.sin(time * 6); g.fillStyle = big.col.replace('A', gl); g.beginPath(); g.ellipse(p.x, p.y - 12 + bob, 20, 18, 0, 0, 7); g.fill(); glyph(g, p.kind.startsWith('w:') ? p.kind.slice(2) : p.kind, p.x - 16, p.y - 28 + bob, 2); } else { if (special) { g.fillStyle = `rgba(255,226,154,${.25 + .2 * Math.sin(time * 6)})`; g.fillRect(p.x - 10, p.y - 16 + bob, 20, 20); } if (p.kind.startsWith('c:') && window.drawCard) { const [, t, lv] = p.kind.split(':'); drawCard(g, { t, lv: +lv || 1 }, p.x - 6, p.y - 16 + bob, .5); } else icon(p.kind, p.x - 8, p.y - 14 + bob); } if (p.n > 1) { g.fillStyle = '#ffe29a'; g.fillRect(p.x + 4, p.y - 16, 2, 2); g.fillRect(p.x + 7, p.y - 16, 2, 2); } } });
   if (S.windKeyDrop) objs.push({ y: S.windKeyDrop[1], d: () => { const [x, y] = S.windKeyDrop; icon('windkey', x - 8, y - 18 + Math.sin(time * 3) * 2); } });
   objs.push({ y: bird.st === 'broken' ? bird.y + 4 : (bird.st === 'shoulder' ? girl.y + 1 : bird.y + 40), d: drawBird });
   objs.sort((a, b) => a.y - b.y).forEach(o => o.d());

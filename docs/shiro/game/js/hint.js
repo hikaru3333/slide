@@ -77,7 +77,7 @@ const HINT_BASE = [
     else if (k === 'boss') { C(8, '#1a1420'); C(7, '#ff4a4a'); R(-3, -2, 2, 2, '#1a1420'); R(1, -2, 2, 2, '#1a1420'); R(-2, 2, 4, 1, '#1a1420'); }
     else if (k === 'start') { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, y - 5); g.lineTo(x + 5, y); g.lineTo(x - 4, y + 5); g.fill(); }
     else if (k === 'me') { C(5 + Math.sin(time * 6), '#ffffff'); C(3.5, '#d0304a'); } };
-  const itemName = k => k === 'card' ? 'カード' : k === 'goldgear' ? '金の歯車' : k === 'core' ? '炉心' : k.startsWith('w:') ? wName({ id: k.slice(2), lv: 0 }) : k;
+  const itemName = k => k === 'card' ? 'カード' : k === 'goldgear' ? '金の歯車' : k === 'core' ? '炉心' : /^w\d/.test(k) ? 'ランク' + k.slice(1) + 'の武器（無作為）' : k.startsWith('w:') ? wName({ id: k.slice(2), lv: 0 }) : k;
   function drawMap2(D) { const st = H.st, im = shape(st); if (!im) return; const here = H.back === 'play' && STAGE === st, bx = 16, by = 62, bw = 410, bh = 290, s = Math.min(bw / D.w, bh / D.h, 9), ox = bx + (bw - D.w * s) / 2, oy = by + (bh - D.h * s) / 2, P = (x, y) => [ox + (x - D.x + .5) * s, oy + (y - D.y + .5) * s];
     g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(bx, by, bw, bh); g.imageSmoothingEnabled = false; g.drawImage(im, ox, oy, D.w * s, D.h * s);
     for (const [k, x, y] of D.m) dot(k, ...P(x, y)); if (!here) dot('start', ...P(D.s[0], D.s[1]));
