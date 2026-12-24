@@ -10,7 +10,11 @@
 
   const css = document.createElement('style');
   css.textContent = `
-  html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+  html,body,#tc,#tc *,#rot,#rot *,canvas{touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+  html,body{position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto}
+  html.zoomed,html.zoomed *{touch-action:pinch-zoom !important}
+  html.tate body{place-items:start center}
+  #rot .go{margin-top:26px;display:inline-block;padding:12px 22px;border:2px solid #ffd27a;border-radius:8px;font-size:15px}
   #tc{position:fixed;inset:0;pointer-events:none;z-index:5;font-family:monospace}
   #tc .stickzone{position:absolute;left:0;top:0;bottom:0;width:42%;pointer-events:auto}
   #tc .base{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(239,230,210,.28);background:rgba(10,10,18,.25);transition:opacity .2s}
@@ -25,13 +29,13 @@
   #rot{position:fixed;inset:0;background:#07070b;z-index:9;display:none;place-items:center;color:#d8d0e6;font:14px monospace;text-align:center}
   #rot .ph{width:46px;height:78px;border:3px solid #efe6d2;border-radius:8px;margin:0 auto 18px;animation:rt 2s ease-in-out infinite}
   @keyframes rt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-  @media (orientation:portrait){#rot{display:grid}}`;
+  @media (orientation:portrait){html:not(.tate) #rot{display:grid}}`;
   document.head.appendChild(css);
   const meta = document.querySelector('meta[name=viewport]');
-  if (meta) meta.content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+  if (meta) meta.content = 'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
 
   const tc = document.createElement('div'); tc.id = 'tc'; document.body.appendChild(tc);
-  const rot = document.createElement('div'); rot.id = 'rot'; rot.innerHTML = '<div><div class="ph"></div>よこ向きにしてね</div>'; document.body.appendChild(rot);
+  const rot = document.createElement('div'); rot.id = 'rot'; rot.innerHTML = '<div><div class="ph"></div>よこ向きにしてね<br><span class="go">たてのまま遊ぶ</span></div>'; document.body.appendChild(rot);
 
   // ---- キーを押したことにする ----
   const held = {};
@@ -39,21 +43,49 @@
   const release = k => { if (!held[k]) return; held[k] = false; dispatchEvent(new KeyboardEvent('keyup', { key: k })); };
   const tap = k => { press(k); setTimeout(() => release(k), 60); };
 
-  // 最初に触れたとき：音を鳴らせるようにし、全画面・横向き固定を試す
+  // 縦のまま遊ぶ（画面の向きを固定している人のため）。面が変わっても覚えておく
+  const tate = v => { document.documentElement.classList.toggle('tate', v); try { sessionStorage.setItem('yoake-tate', v ? 1 : ''); } catch (e) { } fit(); };
+  rot.querySelector('.go').addEventListener('pointerup', () => tate(true));
+
+  // ---- 拡大・スクロール・長押しメニュー・文字選択を止める ----
+  // サファリは user-scalable=no を無視するので、指の動きそのものを止める。
+  // もし拡大されてしまっていたら、二本指で戻せるようにし、指を離したときに自動でも戻す
+  const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.02;
+  const block = e => { if (zoomed() && e.touches && e.touches.length > 1) return; if (e.cancelable) e.preventDefault(); };
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(t, block, { passive: false, capture: true });
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => { if (!zoomed()) e.preventDefault(); }, { passive: false, capture: true });
+  for (const t of ['dblclick', 'contextmenu', 'selectstart', 'dragstart']) document.addEventListener(t, e => e.preventDefault(), { capture: true });
+  const VPC = meta ? meta.content : ''; let unz = 0;
+  const unzoom = () => { document.documentElement.classList.toggle('zoomed', zoomed()); if (!zoomed() || !meta) return; meta.content = 'width=device-width,initial-scale=1'; clearTimeout(unz); unz = setTimeout(() => { meta.content = VPC; scrollTo(0, 0); }, 60); };
+
+  // ---- 画面の大きさ：回転やアドレスバーの出入りのあと、落ち着いてからもう一度合わせる ----
+  function fit() { if (scrollX || scrollY) scrollTo(0, 0); if (typeof resize === 'function') resize(); if (sid === null) home(); }
+  const refit = () => { fit(); for (const t of [120, 400, 1000]) setTimeout(fit, t); };
+  for (const t of ['resize', 'orientationchange', 'pageshow', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(t, refit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { document.documentElement.classList.toggle('zoomed', zoomed()); fit(); });
+
+  // ---- 指を離したとき：音を鳴らせるようにする（電話や別アプリから戻ったあとも）。最初だけ全画面・横向き固定を試す ----
+  // 音と全画面は、触れた瞬間ではなく離した瞬間でないと許されない
   let first = true;
-  addEventListener('pointerdown', () => {
+  const wake = e => {
+    if (zoomed() && !(e.touches && e.touches.length)) unzoom();
+    try { AC = AC || new AudioContext(); if (AC.state !== 'running') { const p = AC.resume(); if (p && p.catch) p.catch(() => { }); const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } } catch (e) { }
     if (!first) return; first = false;
-    try { AC = AC || new AudioContext(); AC.resume(); const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch (e) { }
-    try { const el = document.documentElement, r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); if (r && r.catch) r.catch(() => { }); } catch (e) { }
-    try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { }
-  }, { capture: true });
+    try { const el = document.documentElement, r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }; if (r && r.then) r.then(lock, () => { }); else lock(); } catch (e) { }
+  };
+  for (const t of ['touchend', 'pointerup']) document.addEventListener(t, wake, { capture: true });
+
+  // ---- 押しっぱなしの解除：通知や別アプリで指の離しが届かなくても、走り続けたり撃ち続けたりしない ----
+  const letGo = () => { for (const k in held) release(k); for (const el of tc.querySelectorAll('.btn.on')) el.classList.remove('on'); sid = null; home(); };
+  let nt = 0; for (const t of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(t, e => { nt = e.touches.length; if (!nt) setTimeout(() => { if (!nt && (sid !== null || tc.querySelector('.btn.on'))) letGo(); }, 80); }, { capture: true });
+  addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 
   // ---- スティック ----
   const zone = document.createElement('div'); zone.className = 'stickzone'; tc.appendChild(zone);
   const base = document.createElement('div'); base.className = 'base'; const knob = document.createElement('div'); knob.className = 'knob'; base.appendChild(knob); tc.appendChild(base);
   let sid = null, sx = 0, sy = 0;
-  const home = () => { base.style.left = '84px'; base.style.top = (innerHeight - 92) + 'px'; base.style.opacity = .45; knob.style.left = '56px'; knob.style.top = '56px'; };
-  home(); addEventListener('resize', home);
+  const home = () => { base.style.left = '84px'; base.style.top = (tc.clientHeight - 92) + 'px'; base.style.opacity = .45; knob.style.left = '56px'; knob.style.top = '56px'; };
+  home();
   const DIRS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   function setDir(dx, dy) {
     const m = Math.hypot(dx, dy), on = {};
@@ -61,7 +93,7 @@
     for (const k in DIRS) on[k] ? press(k) : release(k);
   }
   zone.addEventListener('pointerdown', e => {
-    e.preventDefault(); if (sid !== null) return; sid = e.pointerId; zone.setPointerCapture(sid);
+    e.preventDefault(); if (sid !== null) return; sid = e.pointerId; try { zone.setPointerCapture(sid); } catch (err) { }
     sx = e.clientX; sy = e.clientY; base.style.left = sx + 'px'; base.style.top = sy + 'px'; base.style.opacity = 1;
   });
   zone.addEventListener('pointermove', e => {
@@ -111,5 +143,6 @@
     requestAnimationFrame(loop);
   })();
 
-  if (typeof resize === 'function') resize();
+  try { if (sessionStorage.getItem('yoake-tate')) document.documentElement.classList.add('tate'); } catch (e) { }
+  refit();
 })();

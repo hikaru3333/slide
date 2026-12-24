@@ -70,15 +70,15 @@ const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const buf = document.createElement('canvas'); buf.width = VW; buf.height = VH; let g = buf.getContext('2d');
 let SCALE = 2;
 function resize() {
-  const s = Math.min(innerWidth / VW, innerHeight / VH);
-  if (window.TOUCH) { const d = Math.min(3, devicePixelRatio || 1); SCALE = s; cv.style.width = VW * s + 'px'; cv.style.height = VH * s + 'px'; cv.width = Math.round(VW * s * d); cv.height = Math.round(VH * s * d); }
+  const T = window.TOUCH && document.getElementById('tc'), s = Math.min((T && T.clientWidth || innerWidth) / VW, (T && T.clientHeight || innerHeight) / VH); // スマホは、拡大やアドレスバーで変わらない枠の大きさを使う
+  if (window.TOUCH) { const d = Math.min(3, devicePixelRatio || 1); SCALE = s; cv.style.width = VW * s + 'px'; cv.style.height = VH * s + 'px'; const w = Math.round(VW * s * d), h = Math.round(VH * s * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
   else { SCALE = s >= 1 ? Math.floor(s) : s; cv.width = VW * SCALE; cv.height = VH * SCALE; }
   ctx.imageSmoothingEnabled = false;
 }
 addEventListener('resize', resize);
 
 // ================= 音 =================
-let AC = null;
+let AC = null; if (!window.AudioContext && window.webkitAudioContext) window.AudioContext = window.webkitAudioContext;
 function tone(f0, f1, dur, type = 'square', vol = .06, delay = 0) {
   try { AC = AC || new AudioContext(); const t = AC.currentTime + delay, o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0005, t + dur); o.connect(v); v.connect(AC.destination); o.start(t); o.stop(t + dur + .02); } catch (e) { }
 }
