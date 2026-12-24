@@ -829,7 +829,7 @@ const EHP = { 8: 1.7, 9: 1.7, 10: 2.9 };
 // 第2章：その面で出る武器の段階に合わせて（一段2.2倍）、さらに一面ごとに少しずつ硬く
 for (let s2 = 11; s2 <= 20; s2++) EHP[s2] = 2.9 * Math.pow(2.2, tierMax(s2) - 7) * Math.pow(1.15, s2 - 10);
 // 難しさの上乗せ（4面から）。その面に着いた頃のふつうの装備で倒すまでの時間を測り、後の面ほど長くなるように決めた値 [雑魚, 中ボス, ボス]
-const HARD = { 4: [2.2, 3, 2.9], 5: [2.8, 1.8, 2.5], 6: [2, 1.3, 1.6], 7: [5, 4.5, 3.8], 8: [3.3, 1.8, 1.3], 9: [3.5, 2.5, 3.2], 10: [3.5, 2.5, 2.4], 11: [6, 4.5, 4.5], 12: [4.5, 3.2, 2.4], 13: [6, 4.5, 4.5], 14: [6, 2.8, 2.3], 15: [5.5, 4.5, 4], 16: [2.4, 2.4, 2.2], 17: [5, 4.5, 4.5], 18: [2.4, 2.8, 2.4], 19: [5, 4.5, 4.3], 20: [1.6, 2, 1] };
+const HARD = { 4: [2.2, 3, 2.9], 5: [2.8, 1.8, 2.5], 6: [2, 1.3, 1.6], 7: [5, 4.5, 3.8], 8: [3.3, 1.8, 1.3], 9: [3.5, 2.5, 3.2], 10: [3.5, 2.5, 3.6], 11: [6, 4.5, 4.5], 12: [4.5, 3.2, 2.4], 13: [6, 4.5, 4.5], 14: [6, 2.8, 2.3], 15: [5.5, 4.5, 4], 16: [2.4, 2.4, 2.2], 17: [5, 4.5, 4.5], 18: [2.4, 2.8, 2.4], 19: [5, 4.5, 4.3], 20: [1.6, 2, 1] };
 // 裏の面：4面から入る 7.5・8.5 は7〜9面、14面から入る 17.5・18.5 は17〜19面なみ（三つ先の強さ）
 Object.assign(DMGMUL, { 7.5: 5.3, 8.5: 6, 17.5: 12, 18.5: 12.7 });
 Object.assign(HPMUL, { 7.5: 12.5, 8.5: 14.5, 17.5: 18 * Math.pow(1.12, 7.5), 18.5: 18 * Math.pow(1.12, 8.5) });
@@ -1317,7 +1317,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v21.4', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v21.6', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 22, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

@@ -138,10 +138,10 @@ FOES.cagebot = {
 // 部屋の両端の発電機が、巻き上げ機の主に電気を送っている。発電機が一つでも動いている間、主は電気の膜に守られて傷つかない
 // 発電機は壊せる。片方だけ壊した間は、壊れたまま待っている（動き直さない）。二つとも止めると守りが消え、それから数えて動き直す
 // 動き直すたびに体力が減り、三度目に両方を壊すと、もう動かない（どんな武器でも、続ければ必ず倒せる）
-const DYN9 = B => B.hp < B.maxHp * .3 ? 16 : B.hp < B.maxHp * .6 ? 18 : 20;
+const DYN9 = B => B.hp < B.maxHp * .3 ? 12 : B.hp < B.maxHp * .6 ? 14 : 16;
 const dynamos9 = n => enemies.filter(e => e.kind === 'dynamo' && e.owner === n);
 const shielded9 = n => dynamos9(n).some(e => e.hp > 0);
-function makeDynamos(B) { for (const [tx, ty] of [[14, 8], [36, 8]]) enemies.push({ kind: 'dynamo', owner: B, x: TC(tx), y: TC(ty) + 8, hx: TC(tx), hy: TC(ty) + 8, hp: 1400, maxHp: 1400, st: 'on', t: 0, stun: 0, flash: 0, vx: 0, vy: 0, sc: true, unique: true, bossPart: true, regrow: 0, fire: 2 + Math.random() * 2 }); }
+function makeDynamos(B) { for (const [tx, ty] of [[14, 8], [36, 8]]) enemies.push({ kind: 'dynamo', owner: B, x: TC(tx), y: TC(ty) + 8, hx: TC(tx), hy: TC(ty) + 8, hp: 2600, maxHp: 2600, st: 'on', t: 0, stun: 0, flash: 0, vx: 0, vy: 0, sc: true, unique: true, bossPart: true, regrow: 0, fire: 2 + Math.random() * 2 }); }
 FOES.dynamo = {
   kb: 0, hit: n => ({ x: n.x, y: n.y - 22, r: 18 }),
   update(n, dt) {
@@ -157,7 +157,7 @@ FOES.dynamo = {
       g.fillStyle = '#3a3a46'; g.fillRect(x - 16, y - 34, 32, 34); g.fillStyle = '#5a5a66'; g.fillRect(x - 16, y - 34, 32, 4);
       g.fillStyle = on ? '#a8752e' : '#4a3a2a'; for (let k = 0; k < 5; k++) g.fillRect(x - 10, y - 28 + k * 5, 20, 3);
       g.fillStyle = on ? ((time * 12 | 0) % 2 ? '#9fe8ff' : '#e8fbff') : '#2a2a32'; g.fillRect(x - 4, y - 44, 8, 10);
-      if (!on) { g.fillStyle = '#ffd27a'; if (B.dynT > 0 && !(B.downs >= 3)) { g.fillStyle = '#2a2436'; g.fillRect(x - 14, y - 6, 28, 3); g.fillStyle = B.dynT < 4 && (time * 6 | 0) % 2 ? '#ff6a3d' : '#ffd27a'; g.fillRect(x - 14, y - 6, 28 * (1 - B.dynT / (B.dynM || 20)), 3); } if (Math.random() < .2) parts.push({ x: x + (Math.random() - .5) * 20, y: y - 30, vx: 0, vy: -20, life: .8, col: 'rgba(120,120,130,.6)', g: 0 }); }
+      if (!on) { g.fillStyle = '#ffd27a'; if (B.dynT > 0 && !(B.downs >= 3)) { g.fillStyle = '#2a2436'; g.fillRect(x - 14, y - 6, 28, 3); g.fillStyle = B.dynT < 4 && (time * 6 | 0) % 2 ? '#ff6a3d' : '#ffd27a'; g.fillRect(x - 14, y - 6, 28 * (1 - B.dynT / (B.dynM || 16)), 3); } if (Math.random() < .2) parts.push({ x: x + (Math.random() - .5) * 20, y: y - 30, vx: 0, vy: -20, life: .8, col: 'rgba(120,120,130,.6)', g: 0 }); }
     }, n.flash > 0);
     // 主へ伸びる電気の線（動いている間だけ、ぎざぎざに光る）
     if (on && B.hp > 0 && B.st !== 'sleep') { g.strokeStyle = `rgba(159,232,255,${.5 + .4 * Math.random()})`; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 44); const ex = B.x, ey = B.y - 72, N = 10; for (let k = 1; k <= N; k++) { const f = k / N; g.lineTo(x + (ex - x) * f + (k < N ? (Math.random() - .5) * 14 : 0), y - 44 + (ey - (y - 44)) * f - Math.sin(f * Math.PI) * 30 + (k < N ? (Math.random() - .5) * 14 : 0)); } g.stroke(); }
