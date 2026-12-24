@@ -19,7 +19,18 @@ window.hardSpawn = () => {
   for (const n of enemies) if (plainMob(n) && !n.elite && Math.random() < el) { n.elite = ['fast', 'tough', 'burst'][Math.random() * 3 | 0]; const k = n.elite === 'tough' ? 2.4 : 1.5; n.hp *= k; n.maxHp *= k; }
 };
 { const d = damage; damage = function (n, a, x, y, k) { if (n.elite !== 'tough') return d(n, a, x, y, k); const vx = n.vx, vy = n.vy; d(n, a, x, y, k); n.vx = vx; n.vy = vy; }; }
-{ const f = defeat; defeat = function (n) { const r = f(n); if (n.elite && !n.eDone) { n.eDone = 1; lootMats(n, 5); if (Math.random() < .08) drop(rollCard(), n.x, n.y + 14, 1); if (n.elite === 'burst') eruptAt([[n.x, n.y]], 46, .8, 1, '#ff8a3d'); } return r; }; }
+// ごほうび：青＝カードが出やすい　金＝金の歯車が必ず＋武器　赤＝素材がたくさん＋カード
+// 同じ場所にまた湧いた個体と、転がる樽がひいた個体は、控えめ（放っておいて無限に稼げないように）
+const eliteGot = new Set();
+function eliteLoot(n) {
+  const key = STAGE + ':' + n.sid, again = window.BARREL_KILL || (n.sid !== undefined && eliteGot.has(key)); if (n.sid !== undefined && !window.BARREL_KILL) eliteGot.add(key);
+  const X = n.x, Y = n.y + 14; if (again) { lootMats(n, 5); if (Math.random() < .08) drop(rollCard(), X, Y, 1); return; }
+  if (n.elite === 'fast') { lootMats(n, 5); if (Math.random() < .4) drop(rollCard(), X, Y, 1); }
+  else if (n.elite === 'tough') { lootMats(n, 5); drop('goldgear', X, Y, 1); if (Math.random() < .25) drop(rollWeapon(), X + 12, Y + 2, 1); }
+  else { lootMats(n, 14, 26); if (Math.random() < .2) drop(rollCard(), X, Y, 1); }
+  const c = ELITE_COL[n.elite]; for (let k = 0; k < 18; k++) sparks(n.x, n.y - 16, k % 3 ? c : '#ffffff', 1); rings.push({ x: n.x, y: n.y, r: 46, t: 0, dur: .4, wave: true }); tone(880, 1320, .18, 'triangle', .04); tone(1320, 1760, .22, 'triangle', .03, .1);
+}
+{ const f = defeat; defeat = function (n) { const r = f(n); if (n.elite && !n.eDone) { n.eDone = 1; eliteLoot(n); if (n.elite === 'burst') eruptAt([[n.x, n.y]], 46, .8, 1, '#ff8a3d'); } return r; }; }
 // 見分け：足元の輪と、頭の上のしるし
 { const d = drawEnemy; drawEnemy = function (n) {
   if (!n.elite || n.hp <= 0 || n.x < cam.x - 60 || n.x > cam.x + VW + 60 || n.y < cam.y - 60 || n.y > cam.y + VH + 80) return d(n);
