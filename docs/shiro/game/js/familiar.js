@@ -27,7 +27,7 @@ for (const [t, p] of [['bird', 1], ['firefly', 1.2], ['weaver', 1.2], ['moth', 1
 for (const [t, P] of Object.entries({
   bat: 7.5, wyvern: 5.5, thunderbird: 20, icedrake: 26, salamander: 160, owlet: 470, hawk: 1900, hydra: 2400, dawndragon: 4000,
   beetle: 5.5, stag: 6, scarab: 10, pillbug: 7.5, griffin: 380, swan: 1100,
-  bird: 4, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 2600, bellbat: 3400, puffer: 52, octopus: 70, turtle: 210 })) FAMDEF[t].P = P;
+  bird: .5, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 2600, bellbat: 3400, puffer: 52, octopus: 70, turtle: 210 })) FAMDEF[t].P = P;
 for (const t in FAMDEF) if (!FAM_T.includes(t)) { FAM_T.push(t); FAM_CD[t] = FAMDEF[t].cd; }
 
 // ================= 使い魔に挿したカード =================
