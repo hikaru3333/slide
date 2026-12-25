@@ -25,9 +25,10 @@ const seeFrom = (x, y, h) => { const L = Math.hypot(h.x - x, h.y - y); for (let 
     for (let ty = (y - 70) / TS | 0; ty <= (y + 80) / TS; ty++) for (let tx = (x - 70) / TS | 0; tx <= (x + 70) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(TC(tx) - x, TC(ty) - y - 14) < 70 && inC(TC(tx), TC(ty) - 14, 10)) hitProp(tx, ty, 2);
     if (f.blast) explodeAt(x + dx * 70, y + dy * 70 + 12, 26 + 8 * Math.min(8, f.blast), pw * (.3 + .1 * f.blast), { f, quiet: true });
     return; }
-  if (W.g === 'turret') { const last = turrets[turrets.length - 1]; if (last && last.w === w && last.t < .9 && last.born) { last.pw += pw; return; }
+  if (W.g === 'turret') { const last = turrets.findLast(q => q.w === w); if (last && last.t < .9) { last.pw += pw; return; } // 連射の続きは、同じ武器で置いたばかりの一台に足す（反対の手の砲台とは混ざらない）
     let X = girl.x + dx * 36, Y = girl.y + dy * 26; if (solidAt(X / TS | 0, (Y - 4) / TS | 0) || at(X / TS | 0, (Y - 4) / TS | 0) === 'v') { X = girl.x; Y = girl.y + 2; }
-    turrets.push({ x: X, y: Y, t: 0, cd: .45, a: Math.atan2(dy, dx), pw, f, w, born: 1, T: W.tier, big, rec: 0 }); while (turrets.length > 2) { const q = turrets.shift(); for (let k = 0; k < 8; k++) sparks(q.x, q.y - 12, '#c8a050', 1); }
+    for (const [ox, oy] of [[0, 0], [0, 26], [0, -26], [28, 0], [-28, 0], [28, 26], [-28, -26]]) { const nx = X + ox, ny = Y + oy; if (!solidAt(nx / TS | 0, (ny - 4) / TS | 0) && at(nx / TS | 0, (ny - 4) / TS | 0) !== 'v' && !turrets.some(q => Math.hypot(q.x - nx, q.y - ny) < 22)) { X = nx; Y = ny; break; } } // 先に置いた砲台と重なるなら、となりへ
+    turrets.push({ x: X, y: Y, t: 0, cd: .45, a: Math.atan2(dy, dx), pw, f, w, born: 1, T: W.tier, big, rec: 0 }); // 台数の上限はない。7秒で消える
     SFX.thunk(); tone(500, 900, .12, 'square', .03); return; }
   if (W.g === 'moon') { if (moon && moon.w === w && moon.t < .9 && moon.born) { moon.pw += pw; return; }
     moon = { t: 0, pw, f, w, born: 1, n: Math.min(6, 3 + (Math.log2(Math.max(1, f.fan * f.para)) | 0)), R: 54 * big, hit: new Map(), a: moon ? moon.a : 0, T: W.tier }; tone(900, 1500, .25, 'sine', .05); tone(1350, 2100, .3, 'sine', .03, .08); }
@@ -40,12 +41,12 @@ const moonPos = k => { const a = moon.a + k * 6.2832 / moon.n, r = moon.R * Math
     let best = null, bd = 240; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - q.x, h.y - q.y + 16); if (d < bd && (q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))) { bd = d; best = h; } }
     if (!best) continue; const a = Math.atan2(best.y - q.y + 16, best.x - q.x); q.a += Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)) * Math.min(1, dt * 14);
     if (q.cd <= 0) { // 連射＝撃つ間隔が短くなる（3.2倍まで。超えた分は威力）　平行＝並べて撃つ　扇＝その数の敵を同時に狙う（少なければ重ねる）。一度に8発まで、超えた分は威力。合計の強さは倍率どおり
-      const v = Math.min(3.2, Math.max(1, Math.round(q.f.vol))), fan = Math.min(8, Math.max(1, Math.round(q.f.fan))), par = Math.max(1, Math.min(Math.max(1, Math.round(q.f.para)), 8 / fan | 0)), D = q.pw / (v * fan * par);
+      const v = Math.min(3.2, Math.max(1, Math.round(q.f.vol))), cap = Math.max(2, Math.min(8, 24 / turrets.length | 0)) /* 台数が多いときは一台の弾を減らし、その分を威力に（重くならないように） */, fan = Math.min(cap, Math.max(1, Math.round(q.f.fan))), par = Math.max(1, Math.min(Math.max(1, Math.round(q.f.para)), cap / fan | 0)), D = q.pw / (v * fan * par);
       const L = enemies.filter(n => n.hp > 0 && n.st !== 'sleep').map(n => enemyHitbox(n)).map(h => [h, h.x === best.x && h.y === best.y ? -1 : Math.hypot(h.x - q.x, h.y - q.y + 16)]).filter(([h, d]) => d < 240 && (d < 0 || q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))).sort((A, B) => A[1] - B[1]).slice(0, fan).map(A => A[0]); if (!L.length) L.push(best);
       q.cd = Math.max(-.05, q.cd) + .32 / v; q.rec = 1; L.forEach((h, i) => { const n = (fan / L.length | 0) + (i < fan % L.length ? 1 : 0), m = n * par, b = Math.atan2(h.y - q.y + 16, h.x - q.x), gap = Math.min(5, 20 / m); for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * gap; bolts.push(mkShot('bolt', q.x + Math.cos(b) * 14 - Math.sin(b) * o, q.y - 16 + Math.sin(b) * 14 + Math.cos(b) * o, Math.cos(b) * 340, Math.sin(b) * 340, D, q.f)); } });
       tone(700, 300, .07, 'square', .025); } }
   if (moon) { const m = moon; m.t += dt; m.a += dt * 4.6; if (m.t > 6 || girl.hp <= 0) moon = null; else for (let k = 0; k < m.n; k++) { const [X, Y] = moonPos(k);
-    for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); damage(n, m.pw, X, Y, 'melee'); onHit(n, h, m.f, m.pw); } }
+    for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); KBK = gunKB(m.f); damage(n, m.pw, X, Y, 'melee'); KBK = 1; onHit(n, h, m.f, m.pw); } }
     for (let i = fshots.length - 1; i >= 0; i--) if (Math.hypot(fshots[i].x - X, fshots[i].y - Y) < 14) { sparks(fshots[i].x, fshots[i].y, '#e8f0ff', 3); fshots.splice(i, 1); }
     const tx = X / TS | 0, ty = (Y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, 2); } }
   return u0(dt); }; }

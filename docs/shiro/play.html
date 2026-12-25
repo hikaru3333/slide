@@ -345,6 +345,8 @@ function enemyHitbox(n) {
   if (n.kind === 'machine') return { x: n.x, y: n.y - 14, r: 16 };
   return { x: n.x, y: n.y - 34, r: 26 };
 }
+// 武器ごとの弾き飛ばしの強さ。はじきの効果が付いていない遠距離武器は 0.25 倍（近接と使い魔は 1）
+var KBK = 1; const gunKB = f => f && f.knock ? 1 : .25;
 function damage(n, amt, fromX, fromY, kind) {
   if (n.hp <= 0 || n.st === 'sleep') return;
   // 属性の効き方（炎系に炎と氷、雪系に氷、電気系に雷は効かない）
@@ -360,7 +362,7 @@ function damage(n, amt, fromX, fromY, kind) {
   const quiet = kind === 'fire' || kind === 'poison'; // 燃える・毒の継続ダメージは、止まりも音もなし
   n.hp -= amt * mul; n.flash = .12; if (!quiet) hitStop = .05;
   const ux = n.x - fromX, uy = n.y - fromY, d = Math.hypot(ux, uy) || 1;
-  const kb = (n.kind === 'rat' ? 220 : n.kind === 'war' ? 90 : FOES[n.kind] ? FOES[n.kind].kb || 0 : 0) * (kind === 'heavy' ? 2.2 : 1); n.vx += ux / d * kb; n.vy += uy / d * kb;
+  const kb = (n.kind === 'rat' ? 220 : n.kind === 'war' ? 90 : FOES[n.kind] ? FOES[n.kind].kb || 0 : 0) * (kind === 'heavy' ? 2.2 : 1) * KBK; n.vx += ux / d * kb; n.vy += uy / d * kb;
   if (!quiet) armored ? SFX.armor() : SFX.hit();
   sparks(n.x, enemyHitbox(n).y, armored ? '#cfd6e6' : '#ffb060', armored ? 6 : 10);
   if (n.hp <= 0) defeat(n);
@@ -1720,9 +1722,9 @@ function laserShot(x, y, ux, uy, dmg, f) {
   const ghost = f.ghost > 0; let L = 0;
   for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)))) break;
   const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
-  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { damage(n, dmg, x, y, 'laser'); onHit(n, h, f, dmg); } }
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { KBK = gunKB(f); damage(n, dmg, x, y, 'laser'); KBK = 1; onHit(n, h, f, dmg); } }
   if (f.fire) for (let t = 20; t < L; t += 34) flame(x + ux * t, y + uy * t + 14, f.fire);
-  if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast));
+  if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast), { kb: gunKB(f) });
   if (!ghost) { const tx = x1 / TS | 0, ty = (y1 + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
 }
 // 爆弾の狙い：届く範囲（約6マス）で、向いている側にいる一番近い敵。くっついている敵も狙う
@@ -1767,7 +1769,7 @@ function explodeAt(x, y, Rr, dmg, o = {}) {
   if (!o.quiet) { SFX.boom(); shake = Math.max(shake, 6); hitStop = .03; }
   rings.push({ x, y, r: Rr, t: 0, dur: .35, wave: true });
   for (let k = 0; k < Rr * .7; k++) sparks(x, y - 6, k % 3 ? '#ffb060' : '#fff0c0', 1);
-  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, (h.y - y + 10) * .8) < Rr + h.r * .6) { damage(n, dmg, x, y, 'bomb'); if (o.f) onHit(n, h, o.f, dmg); } }
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, (h.y - y + 10) * .8) < Rr + h.r * .6) { KBK = o.f ? gunKB(o.f) : o.kb || 1; damage(n, dmg, x, y, 'bomb'); KBK = 1; if (o.f) onHit(n, h, o.f, dmg); } }
   for (let ty = (y - Rr) / TS | 0; ty <= (y + Rr) / TS; ty++) for (let tx = (x - Rr) / TS | 0; tx <= (x + Rr) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(tx * TS + 16 - x, ty * TS + 16 - y) < Rr + 12) { hitProp(tx, ty); if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
   if (HOOK.explode) HOOK.explode(x, y, Rr);
   if (window.secretExplode) secretExplode(x, y, Rr);
@@ -1792,15 +1794,15 @@ updateBolts = function (dt) {
       if (b.kind === 'shell' && (h.x - b.x) * b.vx + (h.y - b.y) * b.vy <= 0 && Math.hypot(h.x - b.x, h.y - b.y) < h.r + b.R * .55) { shellBoom(b, b.x, b.y + 12); gone = true; break; }
       if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + (b.kind === 'slash' ? 15 : b.kind === 'orb' ? 6 : 3)) { /* 斬撃は見た目の弧と同じ幅で当たる */
       if (b.kind === 'shell') { shellBoom(b, b.x, b.y + 12); gone = true; break; }
-      b.hits.add(n); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); onHit(n, h, b.f || {}, b.dmg);
+      b.hits.add(n); KBK = b.kind === 'slash' ? 1 : gunKB(b.f); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); KBK = 1; onHit(n, h, b.f || {}, b.dmg);
       if (b.split && !b.frag) splitShot(b, n);
-      if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
+      if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
     if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at(b.x / TS | 0, (b.y + 14) / TS | 0)))) {
       gone = true; if (b.kind === 'shell') shellBoom(b, b.x - b.vx * .03, b.y + 12 - b.vy * .03); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
       const tx = b.x / TS | 0, ty = (b.y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, b.kind === 'slash' ? 2 : 1);
-      if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
+      if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
     }
     if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) { if (!gone && b.kind === 'shell') shellBoom(b, b.x, b.y + 12); gone = true; }
     if (gone) bolts.splice(i, 1);
@@ -2472,7 +2474,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.5', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -2862,9 +2864,10 @@ const seeFrom = (x, y, h) => { const L = Math.hypot(h.x - x, h.y - y); for (let 
     for (let ty = (y - 70) / TS | 0; ty <= (y + 80) / TS; ty++) for (let tx = (x - 70) / TS | 0; tx <= (x + 70) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(TC(tx) - x, TC(ty) - y - 14) < 70 && inC(TC(tx), TC(ty) - 14, 10)) hitProp(tx, ty, 2);
     if (f.blast) explodeAt(x + dx * 70, y + dy * 70 + 12, 26 + 8 * Math.min(8, f.blast), pw * (.3 + .1 * f.blast), { f, quiet: true });
     return; }
-  if (W.g === 'turret') { const last = turrets[turrets.length - 1]; if (last && last.w === w && last.t < .9 && last.born) { last.pw += pw; return; }
+  if (W.g === 'turret') { const last = turrets.findLast(q => q.w === w); if (last && last.t < .9) { last.pw += pw; return; } // 連射の続きは、同じ武器で置いたばかりの一台に足す（反対の手の砲台とは混ざらない）
     let X = girl.x + dx * 36, Y = girl.y + dy * 26; if (solidAt(X / TS | 0, (Y - 4) / TS | 0) || at(X / TS | 0, (Y - 4) / TS | 0) === 'v') { X = girl.x; Y = girl.y + 2; }
-    turrets.push({ x: X, y: Y, t: 0, cd: .45, a: Math.atan2(dy, dx), pw, f, w, born: 1, T: W.tier, big, rec: 0 }); while (turrets.length > 2) { const q = turrets.shift(); for (let k = 0; k < 8; k++) sparks(q.x, q.y - 12, '#c8a050', 1); }
+    for (const [ox, oy] of [[0, 0], [0, 26], [0, -26], [28, 0], [-28, 0], [28, 26], [-28, -26]]) { const nx = X + ox, ny = Y + oy; if (!solidAt(nx / TS | 0, (ny - 4) / TS | 0) && at(nx / TS | 0, (ny - 4) / TS | 0) !== 'v' && !turrets.some(q => Math.hypot(q.x - nx, q.y - ny) < 22)) { X = nx; Y = ny; break; } } // 先に置いた砲台と重なるなら、となりへ
+    turrets.push({ x: X, y: Y, t: 0, cd: .45, a: Math.atan2(dy, dx), pw, f, w, born: 1, T: W.tier, big, rec: 0 }); // 台数の上限はない。7秒で消える
     SFX.thunk(); tone(500, 900, .12, 'square', .03); return; }
   if (W.g === 'moon') { if (moon && moon.w === w && moon.t < .9 && moon.born) { moon.pw += pw; return; }
     moon = { t: 0, pw, f, w, born: 1, n: Math.min(6, 3 + (Math.log2(Math.max(1, f.fan * f.para)) | 0)), R: 54 * big, hit: new Map(), a: moon ? moon.a : 0, T: W.tier }; tone(900, 1500, .25, 'sine', .05); tone(1350, 2100, .3, 'sine', .03, .08); }
@@ -2877,12 +2880,12 @@ const moonPos = k => { const a = moon.a + k * 6.2832 / moon.n, r = moon.R * Math
     let best = null, bd = 240; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - q.x, h.y - q.y + 16); if (d < bd && (q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))) { bd = d; best = h; } }
     if (!best) continue; const a = Math.atan2(best.y - q.y + 16, best.x - q.x); q.a += Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)) * Math.min(1, dt * 14);
     if (q.cd <= 0) { // 連射＝撃つ間隔が短くなる（3.2倍まで。超えた分は威力）　平行＝並べて撃つ　扇＝その数の敵を同時に狙う（少なければ重ねる）。一度に8発まで、超えた分は威力。合計の強さは倍率どおり
-      const v = Math.min(3.2, Math.max(1, Math.round(q.f.vol))), fan = Math.min(8, Math.max(1, Math.round(q.f.fan))), par = Math.max(1, Math.min(Math.max(1, Math.round(q.f.para)), 8 / fan | 0)), D = q.pw / (v * fan * par);
+      const v = Math.min(3.2, Math.max(1, Math.round(q.f.vol))), cap = Math.max(2, Math.min(8, 24 / turrets.length | 0)) /* 台数が多いときは一台の弾を減らし、その分を威力に（重くならないように） */, fan = Math.min(cap, Math.max(1, Math.round(q.f.fan))), par = Math.max(1, Math.min(Math.max(1, Math.round(q.f.para)), cap / fan | 0)), D = q.pw / (v * fan * par);
       const L = enemies.filter(n => n.hp > 0 && n.st !== 'sleep').map(n => enemyHitbox(n)).map(h => [h, h.x === best.x && h.y === best.y ? -1 : Math.hypot(h.x - q.x, h.y - q.y + 16)]).filter(([h, d]) => d < 240 && (d < 0 || q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))).sort((A, B) => A[1] - B[1]).slice(0, fan).map(A => A[0]); if (!L.length) L.push(best);
       q.cd = Math.max(-.05, q.cd) + .32 / v; q.rec = 1; L.forEach((h, i) => { const n = (fan / L.length | 0) + (i < fan % L.length ? 1 : 0), m = n * par, b = Math.atan2(h.y - q.y + 16, h.x - q.x), gap = Math.min(5, 20 / m); for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * gap; bolts.push(mkShot('bolt', q.x + Math.cos(b) * 14 - Math.sin(b) * o, q.y - 16 + Math.sin(b) * 14 + Math.cos(b) * o, Math.cos(b) * 340, Math.sin(b) * 340, D, q.f)); } });
       tone(700, 300, .07, 'square', .025); } }
   if (moon) { const m = moon; m.t += dt; m.a += dt * 4.6; if (m.t > 6 || girl.hp <= 0) moon = null; else for (let k = 0; k < m.n; k++) { const [X, Y] = moonPos(k);
-    for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); damage(n, m.pw, X, Y, 'melee'); onHit(n, h, m.f, m.pw); } }
+    for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); KBK = gunKB(m.f); damage(n, m.pw, X, Y, 'melee'); KBK = 1; onHit(n, h, m.f, m.pw); } }
     for (let i = fshots.length - 1; i >= 0; i--) if (Math.hypot(fshots[i].x - X, fshots[i].y - Y) < 14) { sparks(fshots[i].x, fshots[i].y, '#e8f0ff', 3); fshots.splice(i, 1); }
     const tx = X / TS | 0, ty = (Y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, 2); } }
   return u0(dt); }; }
@@ -10280,6 +10283,9 @@ function hinderNear(dt, t, D) {
   const col = { shock: '#fff07a', web: t === 'octopus' ? '#6a5a9a' : '#f0f0ff', conf: '#e0a0ff', ice: '#c8f0ff' }[eff];
   if (D.R) { rings.push({ x: girl.x, y: girl.y - 4, r: HN_R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; parts.push({ x: girl.x, y: girl.y - 14, vx: Math.cos(a) * 190, vy: Math.sin(a) * 150, life: .32, col, g: 0 }); } }
   for (const m of L) { const h = enemyHitbox(m); damage(m, pw, girl.x, girl.y - 16, eff === 'shock' ? 'shock' : eff === 'ice' ? 'ice' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, eff, du); } if (!D.R || eff === 'shock') zaps.push({ x0: bird.x, y0: bird.y - 6, x1: h.x, y1: h.y, t: 0 }); }
+  // 時の蝶：まわりの時間も止める（Q の半分の長さ）　墨だこ：足元に小さな墨だまり（広さ・時間とも控えめ）
+  if (t === 'timemoth') { TSTOP = Math.max(TSTOP, .5 * (1.6 * ccRate(L[0], famPrc(t)) + .02 * famLv(t))); tone(1200, 200, .5, 'sine', .05); tone(600, 100, .6, 'triangle', .03, .08); return; }
+  if (t === 'octopus') { const h = enemyHitbox(L[0]); inkAtU(h.x, h.y + 10, D.R * .6, 0); const q = inks[inks.length - 1]; q.dur = (2 + famDur(t) * .5) * .5; }
   tone(eff === 'ice' ? 2400 : eff === 'web' ? 500 : 1500, eff === 'conf' ? 1900 : 800, .14, 'triangle', .03);
 }
 // 針ふぐ：ふくらんで、まわり全部に針
@@ -13145,6 +13151,7 @@ const HINT = {
   18.5: { n: '裏4 蔦の屋根', g: ['葉が流れたら、1.4秒後に突風が来る。えんとつの風下に隠れるか、屋根のふちから離れる。', 'ゆるんだ瓦は1秒で落ちる。止まらずに渡る。'], m: ['屋根の大とかげ', '突進を壁やえんとつにぶつけると1.8倍。姿を消したら、出てくる向きの赤い線を見る。'], b: ['からすの王', '急降下をかわすと、くちばしが瓦に刺さって動けない。その間が1.9倍。', '群れは、すき間が一つだけある。そこを抜ける。'], s: '壁に三つ並んだ紋章。8秒のうちに全部光らせる。' },
 };
 const HINT_BASE = [
+  ['炎と毒', '4面から、敵の火の玉や火柱は床に炎を残す。赤い輪の上を踏まない。頭の上の緑のしずくは毒の数で、体力が少しずつ減る（毒だけでは倒れない）。パンを食べるか、作業台で休むと消える。'],
   ['壊せる物', '木箱と樽を壊すと、木材と、釘か歯車が出る。ときどきパンも出て、体力が1回復する。火薬樽からは火薬。近接なら一回、飛び道具なら二回で壊れる。'],
   ['決まった宝', '各面に、武器・カード・金の歯車が必ず入った木箱がある。場所は「地図と宝」の金色の印。面に入り直すたびに、また取れる。'],
   ['隠し部屋', 'どの面にも一つある。武器かカードが必ず出て、ときどき一段上の物が入っている。'],
@@ -13427,6 +13434,48 @@ const blkBtn = (cells, bk, x, y, w, h, label, col, act, on = true, hot = '') => 
 { const k0 = craftKey; craftKey = function (k) { if (BLK && ['escape', 'q', 'i', 'tab'].includes(k)) { if (BLK.list) BLK.list = null; else BLK = null; SFX.pick(); return; } return k0(k); }; }
 { const c0 = closeEquip; closeEquip = function () { BLK = null; return c0(); }; }
 cv.addEventListener('wheel', e => { if (mode === 'craft' && BLK && BLK.list) BLK.page += Math.sign(e.deltaY); }, { passive: true });
+</script>
+<script>
+// 夜明けの城 — 敵の属性攻撃：床に残る炎と、毒
+//   炎：敵の火の玉・ロケット・火柱が当たった所に、2.4秒ほど炎が残る。踏むと痛い（弱い一撃の半分）。主人公は燃えつづけない
+//   毒：毒をもつ敵の攻撃を受けると、毒が1つたまる（5つまで）。1つにつき毎秒、最大体力の1.5%ずつ減る。2秒ごとに1つ抜ける
+//       毒だけでは倒れない（体力1で止まる）。パンを食べるか、作業台で休むと消える。軽減のカードで減り方が弱まり、無効のカードで防いだ攻撃では毒を受けない
+//   どちらも4面から。雷と氷（冷気）はそのまま
+'use strict';
+const FIRECOL = new Set(['#ff8a3d', '#ff8a3c', '#ff9a4d', '#ff6a3d', '#ffb060', '#ffa44d', '#ffb040']);
+const PSNCOL = new Map([['#c8e070', 1], ['#b0e040', 1], ['#b8f06a', 1], ['#a8f08a', 1], ['#a8e060', 2]]); // つる花・大食いの捕虫花・根の王・苔蛙の胞子・大樽の親方のガス
+const VENOM = { spider: 1, mossling: 1, sproutling: 1, flytrap: 1, mosstoad: 1, dragonbloom: 1 }; // かみつき・体当たりに毒がある敵
+const PSN_MAX = 5, PSN_T = 2, PSN_P = .015;
+const efires = []; let elMAP = null;
+const elemOn = () => STAGE >= 4;
+function efire(x, y, life = 2.4) {
+  if (!elemOn() || solidAt(x / TS | 0, (y - 4) / TS | 0)) return;
+  const q = efires.find(f => Math.hypot(f.x - x, (f.y - y) * 1.3) < 22); if (q) { if (q.t > .4) q.t = .3; return; } // 重ならないように。近くにあれば燃え直す
+  efires.push({ x, y, t: 0, life }); if (efires.length > 26) efires.shift(); }
+function poisonGirl(n = 1) { if (!elemOn() || mode !== 'play') return; girl.psn = Math.min(PSN_MAX, (girl.psn || 0) + n); girl.psnT = PSN_T; tone(300, 170, .25, 'sawtooth', .03); for (let k = 0; k < 8; k++) parts.push({ x: girl.x + (Math.random() - .5) * 16, y: girl.y - 10 - Math.random() * 20, vx: 0, vy: -20, life: .6, col: '#8ae04a', g: 0 }); }
+const cureGirl = () => { girl.psn = 0; girl.psnT = 0; };
+// 弾に属性の印をつける（弾の色で見分ける）
+fshot = (f0 => function (x, y, vx, vy, o = {}) { const k = fshots.length; f0(x, y, vx, vy, o); const s = fshots[k]; if (s) { if (FIRECOL.has(s.col)) s.efire = 1; if (PSNCOL.has(s.col)) s.psn = PSNCOL.get(s.col); } })(fshot);
+// 噴き上がり：火なら跡に炎が残り、毒なら当たったとき毒を受ける
+eruptAt = (f0 => function (pts, r, delay, dmg, col) { const k = pend.length; f0(pts, r, delay, dmg, col); const fi = FIRECOL.has(col), ps = PSNCOL.get(col); if (!fi && !ps) return; const step = Math.max(1, Math.ceil(pts.length / 6));
+  for (let i = 0; i < pts.length && k + i < pend.length; i++) { const p = pend[k + i], g0 = p.fn, [x, y] = pts[i]; p.fn = () => { const h = girl.hp; g0(); if (ps && girl.hp < h) poisonGirl(ps); if (fi && i % step === 0) efire(x, y); }; } })(eruptAt);
+for (const k in VENOM) { const F = FOES[k]; if (F && F.update) F.update = (u => function () { const h = girl.hp, r = u.apply(this, arguments); if (girl.hp < h) poisonGirl(VENOM[k]); return r; })(F.update); }
+foesUpdate = (f0 => function (dt) {
+  if (elMAP !== MAP || mode === 'fall' || mode === 'intro') { if (elMAP !== MAP || mode === 'fall') efires.length = 0; elMAP = MAP; cureGirl(); }
+  const L = fshots.filter(s => s.efire || s.psn), h0 = girl.hp, near = L.filter(s => s.psn && Math.hypot(girl.x - s.x, girl.y - 16 - s.y) < s.r + 14);
+  const r = f0(dt);
+  if (L.length) { const left = new Set(fshots); for (const s of L) if (!left.has(s)) { if (s.efire && (Math.random() < .55 || s.home)) efire(s.x - s.vx * .02, s.y + 16 - s.vy * .02); if (s.psn && girl.hp < h0 && near.includes(s)) poisonGirl(s.psn); } }
+  if (mode === 'play' && !(window.TSTOP > 0)) for (let i = efires.length - 1; i >= 0; i--) { const f = efires[i]; f.t += dt; if (f.t > f.life) { efires.splice(i, 1); continue; } if (f.t > .25 && f.t < f.life - .3 && Math.hypot(girl.x - f.x, (girl.y - f.y) * 1.4) < 13) hurtGirl(.5, f.x, f.y); if (Math.random() < dt * 4) parts.push({ x: f.x + (Math.random() - .5) * 12, y: f.y - 8, vx: 0, vy: -30, life: .4, col: Math.random() < .5 ? '#ffb040' : '#ff5a2a', g: 0 }); }
+  if (mode === 'play' && girl.psn > 0) { if (girl.hp > 1) girl.hp = Math.max(1, girl.hp - girl.psn * PSN_P * girl.maxHp * (1 - bodyDef().ward) * dt); girl.psnT -= dt; if (girl.psnT <= 0) { girl.psn--; girl.psnT = PSN_T; } if (Math.random() < dt * 5) parts.push({ x: girl.x + (Math.random() - .5) * 16, y: girl.y - 8 - Math.random() * 20, vx: 0, vy: -18, life: .5, col: '#8ae04a', g: 0 }); }
+  return r; })(foesUpdate);
+collect = (f0 => function (p) { if (p.kind === 'bread') cureGirl(); return f0(p); })(collect);
+workbench = (f0 => function () { cureGirl(); return f0.apply(this, arguments); })(workbench);
+window.secretObjs = (f0 => function (objs) { f0(objs);
+  for (const f of efires) objs.push({ y: f.y + 1, d: () => { const k = Math.min(1, f.t * 5) * Math.min(1, (f.life - f.t) * 2.5); // 敵の炎：赤黒い焦げ跡の輪の上に、赤い炎（自分の炎は橙）
+    g.fillStyle = 'rgba(60,10,6,.55)'; g.beginPath(); g.ellipse(f.x, f.y, 14, 6.5, 0, 0, 7); g.fill(); g.strokeStyle = `rgba(255,70,40,${.75 * k})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(f.x, f.y, 13, 6, 0, 0, 7); g.stroke();
+    for (let q = 0; q < 3; q++) { const X = f.x - 7 + q * 7, h = (q === 1 ? 20 : 13) * k * (.85 + .2 * Math.sin(time * 11 + q * 2 + f.x)), sw = Math.sin(time * 7 + q + f.y) * 2; for (const [w, hh, c] of [[5, 1, '#d8301c'], [3.2, .72, '#ff7a2a'], [1.6, .42, '#ffe08a']]) { g.fillStyle = c; g.beginPath(); g.moveTo(X - w, f.y); g.quadraticCurveTo(X - w, f.y - h * hh * .6, X + sw, f.y - h * hh); g.quadraticCurveTo(X + w, f.y - h * hh * .6, X + w, f.y); g.fill(); } } } });
+  if (girl.psn > 0 && mode === 'play') objs.push({ y: girl.y + 3, d: () => { const n = girl.psn, X = girl.x - n * 4.5 + 4.5, Y = girl.y - 56 + Math.sin(time * 4); for (let k = 0; k < n; k++) { const x = X + k * 9; g.fillStyle = '#1a2a10'; g.beginPath(); g.arc(x, Y, 4.4, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 3.6, Y - 2); g.lineTo(x, Y - 8); g.lineTo(x + 3.6, Y - 2); g.fill(); g.fillStyle = '#8ae04a'; g.beginPath(); g.arc(x, Y, 3.2, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 2.4, Y - 2); g.lineTo(x, Y - 6.2); g.lineTo(x + 2.4, Y - 2); g.fill(); g.fillStyle = '#e8ffd0'; g.fillRect(x - 1.6, Y - .5, 1.4, 1.4); } } }); })(window.secretObjs);
+window.secretLights = (f0 => function (L) { f0(L); let k = 0; for (const f of efires) if (Math.abs(f.x - cam.x - VW / 2) < VW * .7 && k++ < 10) L.push({ x: f.x, y: f.y - 6, r: 34 }); })(window.secretLights);
 </script>
 <script>
 // 夜明けの城 — 音の遠さ：敵や仕掛けの音は、近くで鳴ったものだけ聞こえる

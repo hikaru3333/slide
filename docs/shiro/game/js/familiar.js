@@ -101,6 +101,9 @@ function hinderNear(dt, t, D) {
   const col = { shock: '#fff07a', web: t === 'octopus' ? '#6a5a9a' : '#f0f0ff', conf: '#e0a0ff', ice: '#c8f0ff' }[eff];
   if (D.R) { rings.push({ x: girl.x, y: girl.y - 4, r: HN_R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; parts.push({ x: girl.x, y: girl.y - 14, vx: Math.cos(a) * 190, vy: Math.sin(a) * 150, life: .32, col, g: 0 }); } }
   for (const m of L) { const h = enemyHitbox(m); damage(m, pw, girl.x, girl.y - 16, eff === 'shock' ? 'shock' : eff === 'ice' ? 'ice' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, eff, du); } if (!D.R || eff === 'shock') zaps.push({ x0: bird.x, y0: bird.y - 6, x1: h.x, y1: h.y, t: 0 }); }
+  // 時の蝶：まわりの時間も止める（Q の半分の長さ）　墨だこ：足元に小さな墨だまり（広さ・時間とも控えめ）
+  if (t === 'timemoth') { TSTOP = Math.max(TSTOP, .5 * (1.6 * ccRate(L[0], famPrc(t)) + .02 * famLv(t))); tone(1200, 200, .5, 'sine', .05); tone(600, 100, .6, 'triangle', .03, .08); return; }
+  if (t === 'octopus') { const h = enemyHitbox(L[0]); inkAtU(h.x, h.y + 10, D.R * .6, 0); const q = inks[inks.length - 1]; q.dur = (2 + famDur(t) * .5) * .5; }
   tone(eff === 'ice' ? 2400 : eff === 'web' ? 500 : 1500, eff === 'conf' ? 1900 : 800, .14, 'triangle', .03);
 }
 // 針ふぐ：ふくらんで、まわり全部に針

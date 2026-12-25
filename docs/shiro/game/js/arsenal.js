@@ -571,9 +571,9 @@ function laserShot(x, y, ux, uy, dmg, f) {
   const ghost = f.ghost > 0; let L = 0;
   for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)))) break;
   const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
-  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { damage(n, dmg, x, y, 'laser'); onHit(n, h, f, dmg); } }
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { KBK = gunKB(f); damage(n, dmg, x, y, 'laser'); KBK = 1; onHit(n, h, f, dmg); } }
   if (f.fire) for (let t = 20; t < L; t += 34) flame(x + ux * t, y + uy * t + 14, f.fire);
-  if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast));
+  if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast), { kb: gunKB(f) });
   if (!ghost) { const tx = x1 / TS | 0, ty = (y1 + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
 }
 // 爆弾の狙い：届く範囲（約6マス）で、向いている側にいる一番近い敵。くっついている敵も狙う
@@ -618,7 +618,7 @@ function explodeAt(x, y, Rr, dmg, o = {}) {
   if (!o.quiet) { SFX.boom(); shake = Math.max(shake, 6); hitStop = .03; }
   rings.push({ x, y, r: Rr, t: 0, dur: .35, wave: true });
   for (let k = 0; k < Rr * .7; k++) sparks(x, y - 6, k % 3 ? '#ffb060' : '#fff0c0', 1);
-  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, (h.y - y + 10) * .8) < Rr + h.r * .6) { damage(n, dmg, x, y, 'bomb'); if (o.f) onHit(n, h, o.f, dmg); } }
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - x, (h.y - y + 10) * .8) < Rr + h.r * .6) { KBK = o.f ? gunKB(o.f) : o.kb || 1; damage(n, dmg, x, y, 'bomb'); KBK = 1; if (o.f) onHit(n, h, o.f, dmg); } }
   for (let ty = (y - Rr) / TS | 0; ty <= (y + Rr) / TS; ty++) for (let tx = (x - Rr) / TS | 0; tx <= (x + Rr) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(tx * TS + 16 - x, ty * TS + 16 - y) < Rr + 12) { hitProp(tx, ty); if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
   if (HOOK.explode) HOOK.explode(x, y, Rr);
   if (window.secretExplode) secretExplode(x, y, Rr);
@@ -643,15 +643,15 @@ updateBolts = function (dt) {
       if (b.kind === 'shell' && (h.x - b.x) * b.vx + (h.y - b.y) * b.vy <= 0 && Math.hypot(h.x - b.x, h.y - b.y) < h.r + b.R * .55) { shellBoom(b, b.x, b.y + 12); gone = true; break; }
       if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + (b.kind === 'slash' ? 15 : b.kind === 'orb' ? 6 : 3)) { /* 斬撃は見た目の弧と同じ幅で当たる */
       if (b.kind === 'shell') { shellBoom(b, b.x, b.y + 12); gone = true; break; }
-      b.hits.add(n); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); onHit(n, h, b.f || {}, b.dmg);
+      b.hits.add(n); KBK = b.kind === 'slash' ? 1 : gunKB(b.f); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); KBK = 1; onHit(n, h, b.f || {}, b.dmg);
       if (b.split && !b.frag) splitShot(b, n);
-      if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
+      if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
     if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at(b.x / TS | 0, (b.y + 14) / TS | 0)))) {
       gone = true; if (b.kind === 'shell') shellBoom(b, b.x - b.vx * .03, b.y + 12 - b.vy * .03); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
       const tx = b.x / TS | 0, ty = (b.y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, b.kind === 'slash' ? 2 : 1);
-      if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet' });
+      if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
     }
     if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) { if (!gone && b.kind === 'shell') shellBoom(b, b.x, b.y + 12); gone = true; }
     if (gone) bolts.splice(i, 1);
@@ -1323,7 +1323,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.5', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

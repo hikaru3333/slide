@@ -303,6 +303,8 @@ function enemyHitbox(n) {
   if (n.kind === 'machine') return { x: n.x, y: n.y - 14, r: 16 };
   return { x: n.x, y: n.y - 34, r: 26 };
 }
+// 武器ごとの弾き飛ばしの強さ。はじきの効果が付いていない遠距離武器は 0.25 倍（近接と使い魔は 1）
+var KBK = 1; const gunKB = f => f && f.knock ? 1 : .25;
 function damage(n, amt, fromX, fromY, kind) {
   if (n.hp <= 0 || n.st === 'sleep') return;
   // 属性の効き方（炎系に炎と氷、雪系に氷、電気系に雷は効かない）
@@ -318,7 +320,7 @@ function damage(n, amt, fromX, fromY, kind) {
   const quiet = kind === 'fire' || kind === 'poison'; // 燃える・毒の継続ダメージは、止まりも音もなし
   n.hp -= amt * mul; n.flash = .12; if (!quiet) hitStop = .05;
   const ux = n.x - fromX, uy = n.y - fromY, d = Math.hypot(ux, uy) || 1;
-  const kb = (n.kind === 'rat' ? 220 : n.kind === 'war' ? 90 : FOES[n.kind] ? FOES[n.kind].kb || 0 : 0) * (kind === 'heavy' ? 2.2 : 1); n.vx += ux / d * kb; n.vy += uy / d * kb;
+  const kb = (n.kind === 'rat' ? 220 : n.kind === 'war' ? 90 : FOES[n.kind] ? FOES[n.kind].kb || 0 : 0) * (kind === 'heavy' ? 2.2 : 1) * KBK; n.vx += ux / d * kb; n.vy += uy / d * kb;
   if (!quiet) armored ? SFX.armor() : SFX.hit();
   sparks(n.x, enemyHitbox(n).y, armored ? '#cfd6e6' : '#ffb060', armored ? 6 : 10);
   if (n.hp <= 0) defeat(n);
