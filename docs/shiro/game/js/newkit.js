@@ -61,3 +61,27 @@ Object.assign(WA.D, {
   turret(c, m) { for (const [a, b] of [[5, 30], [27, 30], [16, 31]]) { c.strokeStyle = '#4a2c16'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(16, 18); c.lineTo(a, b); c.stroke(); c.strokeStyle = '#a8703e'; c.lineWidth = 2; c.stroke(); } c.fillStyle = '#6a4a1e'; c.fillRect(6, 9, 16, 12); c.fillStyle = '#c89a48'; c.fillRect(7, 10, 14, 10); c.fillStyle = '#ffe29a'; c.fillRect(7, 10, 14, 2); c.save(); c.translate(17, 13); c.rotate(-.28); c.fillStyle = m.D; c.fillRect(-6, -5, 21, 10); c.fillStyle = m.M; c.fillRect(-5, -4, 19, 8); c.fillStyle = m.L; c.fillRect(-5, -4, 19, 2.4); c.fillStyle = m.D; c.fillRect(10, -5.6, 4, 11.2); c.fillStyle = '#14141c'; c.fillRect(13.4, -2, 2, 4); c.restore(); c.save(); c.translate(10, 16); c.fillStyle = '#6a4a1e'; for (let k = 0; k < 8; k++) { c.rotate(.7854); c.fillRect(-1.2, -6, 2.4, 3); } c.beginPath(); c.arc(0, 0, 4.2, 0, 7); c.fill(); c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(0, 0, 2.2, 0, 7); c.fill(); c.restore(); },
   moon(c, m) { c.strokeStyle = 'rgba(200,220,255,.55)'; c.lineWidth = 1.4; c.beginPath(); c.arc(16, 16, 12, 0, 7); c.stroke(); const cr = (x, y, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = m.D; c.beginPath(); c.arc(0, 0, r + 1, .6, 5.7); c.quadraticCurveTo(-r * .4, 0, r * .82, r * .56); c.fill(); c.fillStyle = m.M; c.beginPath(); c.arc(0, 0, r, .7, 5.6); c.quadraticCurveTo(-r * .42, 0, r * .74, r * .62); c.fill(); c.strokeStyle = m.L; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r - .8, 2, 4.6); c.stroke(); c.restore(); }; cr(16, 6.5, 6, 1.2); cr(7, 22, 6, 3.4); cr(25, 22, 6, 5.5); c.fillStyle = '#ffe9a0'; c.beginPath(); c.arc(16, 17, 2.6, 0, 7); c.fill(); },
 });
+
+// ---- 体を守るカード：軽減（ward）と無効（dodge） ----
+//   Lv1つにつき5%。Lv14 の70%が上限で、30面のころに届く（ほかのカードと同じく、面が進むほど高い Lv が出る）
+//   武器3つと使い魔の、どの枠に挿しても体に効く。何枚でも重ねられ、残りの割合どうしを掛け算する
+//     例：軽減50%を2枚 → 受けるのは .5×.5＝25%　　無効50%を2枚 → 当たるのは25%。使い魔の守りとも掛け算
+const wardPct = l => Math.min(70, 5 * l);
+CARD_T.splice(CARD_T.indexOf('poison'), 0, 'ward', 'dodge');
+Object.assign(CARD_FROM, { ward: 3, dodge: 3 }); Object.assign(CARD_COL, { ward: '#8ab4e8', dodge: '#7ae0c0' }); Object.assign(CARD_MAX, { ward: 14, dodge: 14 }); Object.assign(CARD_NAME, { ward: '軽減', dodge: '無効' });
+function bodyDef() {
+  let w = 1, d = 1; const see1 = c => { if (!c) return; if (c.t === 'ward') w *= 1 - wardPct(c.lv) / 100; else if (c.t === 'dodge') d *= 1 - wardPct(c.lv) / 100; };
+  for (const E of new Set([wOf('melee'), wOf('right'), wOf('left'), curFam()])) if (E) { (E.ench || []).forEach(see1); (E.bonus || []).forEach(see1); }
+  return { ward: 1 - w, dodge: 1 - d };
+}
+let guardFx = null; // 盾の光
+function wardFx() { guardFx = { t: 0, k: 'ward' }; for (let k = 0; k < 5; k++) sparks(girl.x, girl.y - 18, '#8ab4e8', 1); }
+function dodgeFx() { guardFx = { t: 0, k: 'dodge' }; SFX.armor(); for (let k = 0; k < 10; k++) sparks(girl.x, girl.y - 18, '#7ae0c0', 1); rings.push({ x: girl.x, y: girl.y - 10, r: 24, t: 0, dur: .25, wave: true }); }
+const shieldPath = (c, k) => { c.beginPath(); c.moveTo(8 * k, 2 * k); c.lineTo(13 * k, 4 * k); c.quadraticCurveTo(13 * k, 11 * k, 8 * k, 14 * k); c.quadraticCurveTo(3 * k, 11 * k, 3 * k, 4 * k); c.closePath(); };
+CARD_ART2.ward = (c, k, D) => { c.fillStyle = D; shieldPath(c, k); c.fill(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5 * k; c.beginPath(); c.moveTo(8 * k, 5 * k); c.lineTo(8 * k, 10.5 * k); c.moveTo(5.8 * k, 8.4 * k); c.lineTo(8 * k, 10.8 * k); c.lineTo(10.2 * k, 8.4 * k); c.stroke(); };
+CARD_ART2.dodge = (c, k, D) => { c.strokeStyle = D; c.lineWidth = 1.7 * k; shieldPath(c, k); c.stroke(); c.beginPath(); c.moveTo(5.8 * k, 5.6 * k); c.lineTo(10.2 * k, 10 * k); c.moveTo(10.2 * k, 5.6 * k); c.lineTo(5.8 * k, 10 * k); c.stroke(); };
+{ const d0 = drawShots; drawShots = function () { d0(); if (!guardFx) return; const q = guardFx, k = q.t / .4; if (k >= 1) { guardFx = null; return; } const s = 2.1 + k * .8; g.save(); g.globalAlpha = (1 - k) * (q.k === 'ward' ? .55 : .9); g.translate(girl.x - 8 * s, girl.y - 18 - 8 * s); shieldPath(g, s); g.lineWidth = 2.5; g.strokeStyle = CARD_COL[q.k]; g.stroke(); if (q.k === 'dodge') { g.globalAlpha *= .3; g.fillStyle = CARD_COL.dodge; g.fill(); } g.restore(); }; }
+{ const u0 = updateBolts; updateBolts = function (dt) { if (guardFx) guardFx.t += dt; return u0(dt); }; }
+// 持ち物画面：左の装備の下に、いま効いている合計を出す
+{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(); if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
+  [['ward', B.ward], ['dodge', B.dodge]].forEach(([t, v], i) => { const x = 16 + i * 96, y = 236; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 90, 18); g.save(); g.translate(x + 2, y + 1); cardMini(g, t, 0); g.restore(); txt(CARD_NAME[t] + ' ' + (v ? pc(v) : '―'), x + 22, y + 13, v ? CARD_COL[t] : '#6a6480', 11); }); }; }

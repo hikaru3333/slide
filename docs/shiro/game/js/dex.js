@@ -175,7 +175,7 @@ function dexRows() {
   const rows = [];
   rows.push({ head: 'm', items: DEX_MATS.map(m => 'm:' + m) });
   for (const cat of ['hinder', 'attack', 'guard']) rows.push({ head: 'f', items: DEX_FAMS.filter(t => famCat(t) === cat).map(t => 'f:' + t) });
-  rows.push({ head: 'c', items: DEX_CARDS.map(t => 'c:' + t) });
+  for (let q = 0; q < DEX_CARDS.length; q += 16) rows.push({ head: 'c', items: DEX_CARDS.slice(q, q + 16).map(t => 'c:' + t) });
   for (const f of WFAM) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f && WEAPONS[id].tier <= tierMax(STAGES_NOW) + 1 /* その先の段階は、21面から */ && (!WEAPONS[id].from || WEAPONS[id].tier >= tierMax(WEAPONS[id].from) - 1)).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
   return rows;
 }
