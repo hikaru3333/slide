@@ -83,9 +83,14 @@ function blkRun(L) {
 const blkBtn = (cells, bk, x, y, w, h, label, col, act, on = true, hot = '') => { const c = { x, y, w, h, now: 1, bk: 'blk' + bk, hot: on ? hot : '', act: () => on ? act() : SFX.clank(), _p: () => { const s = cells[craftSel] === c, kw = hot && !window.TOUCH ? 17 : 0; g.fillStyle = on ? col : 'rgba(255,255,255,.04)'; g.fillRect(x, y, w, h); g.strokeStyle = s ? '#ffd27a' : 'rgba(255,255,255,.2)'; g.lineWidth = s ? 2 : 1; g.strokeRect(x + .5, y + .5, w - 1, h - 1); if (kw) keycap(x + 3, y + h / 2 - 8, hot, on ? 1 : .35); txt(label, x + kw + (w - kw) / 2, y + h / 2 + 4, on ? '#fff4dc' : '#6a6480', 11, 'center'); } }; cells.push(c); return c; };
 { const d0 = drawCraft; drawCraft = function () {
   if (BLK && (!S.atBench || mode !== 'craft')) BLK = null;
-  const w0 = selWant || craftCells[craftSel], mine = w0 && w0.bk && String(w0.bk).startsWith('blk') ? w0.bk : null; for (const c of craftCells) if (c._b) c.now = 0; d0(); if (!S.atBench || confirmD) return;
+  const w0 = selWant || craftCells[craftSel], mine = w0 && w0.bk && String(w0.bk).startsWith('blk') ? w0.bk : null; for (const c of craftCells) if (c._b) c.now = 0; d0(); if (confirmD) return;
   const old = craftCells[craftSel], RED = 'rgba(200,80,70,.42)', DIM = 'rgba(255,255,255,.08)', RX = 222, ACY = 289; let cells = craftCells, F = [];
-  if (!BLK) { if (!held && etab < 3) F.push(blkBtn(cells, 'in', 16, 281, 186, 22, 'まとめて捨てる…', RED, () => { BLK = { set: new Set(), list: null, page: 0 }; SFX.pick(); })); }
+  if (!BLK) {
+    // 足の速さ：－ と ＋ で、上限までのあいだに決める
+    if (!held) { const v = spdNow(), M = spdMax(), x = 108, y = 281; F.push(blkBtn(cells, 'sl', x, y, 24, 22, '－', DIM, () => spdSet(-1), v > 100)); F.push(blkBtn(cells, 'sr', x + 70, y, 24, 22, '＋', DIM, () => spdSet(1), v < M));
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 25, y, 44, 22); g.fillStyle = 'rgba(159,224,138,.35)'; g.fillRect(x + 25, y + 18, 44 * v / M, 4); txt(Math.round(v) + '%', x + 47, y + 14, v < M ? '#9fe08a' : '#ffe29a', 11, 'center');
+      txt(mine === 'blksl' || mine === 'blksr' ? '足の速さ（上限 ' + M + '%）' : '足の速さ', x + 94, y - 4, '#a8a0b8', 10, 'right'); }
+    if (S.atBench && !held && etab < 3) F.push(blkBtn(cells, 'in', 16, 281, 88, 22, 'まとめて捨てる', RED, () => { BLK = { set: new Set(), list: null, page: 0 }; SFX.pick(); })); }
   else if (!BLK.list) {
     // 選ぶ：一覧の物は印をつけ外し、見出しと送りの矢印はそのまま、ほかは止める
     cells = cells.filter(c => (c.it && typeof c.grid === 'number' && c.grid < 3) || (!c.it && !c.info && !c.now && !c.ench && c.x >= RX - 6 && c.y < 280)); craftCells = cells; for (const c of cells) if (!c.it) { c.now = 1; c._b = 1; }

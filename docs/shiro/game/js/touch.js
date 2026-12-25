@@ -91,6 +91,7 @@
     const m = Math.hypot(dx, dy), on = {};
     if (m > 18) { const ux = dx / m, uy = dy / m; if (ux > .38) on.arrowright = 1; if (ux < -.38) on.arrowleft = 1; if (uy > .38) on.arrowdown = 1; if (uy < -.38) on.arrowup = 1; }
     for (const k in DIRS) on[k] ? press(k) : release(k);
+    m > 18 && m < 32 ? press('shift') : release('shift'); // 浅く倒すと、ゆっくり歩く
   }
   zone.addEventListener('pointerdown', e => {
     e.preventDefault(); if (sid !== null) return; sid = e.pointerId; try { zone.setPointerCapture(sid); } catch (err) { }

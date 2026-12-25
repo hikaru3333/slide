@@ -161,7 +161,14 @@ const canPay = c => Object.entries(c).every(([k, n]) => matN(k) >= n);
 function pay(c) { if (!canPay(c)) return false; for (const [k, n] of Object.entries(c)) { if (k === 'gear') S.gears -= n; else S.mats[k] -= n; } return true; }
 const wOf = slot => { const i = S.eq[slot]; return i >= 0 ? S.inv.w[i] : null; };
 const wDmg = w => WEAPONS[w.id].dmg * (1 + .12 * w.lv);
-function spdMul() { return 1 + .08 * (S.grow ? S.grow.spd : 0); }
+// 足の速さ：強化で上がるのは「上限」（1段 +8%）。実際の速さは S.grow.run（%、0＝いつも上限）で、100%〜上限のあいだに決める
+const spdMax = () => 100 + 8 * (S.grow ? S.grow.spd : 0);
+const spdNow = () => S.grow && S.grow.run ? Math.min(spdMax(), Math.max(100, S.grow.run)) : spdMax();
+function spdMul() { return spdNow() / 100; }
+let spdTip = 0; // 頭の上に出す表示の残り時間
+function spdSet(d) { // d：-1 遅く／+1 速く。20%きざみ。上限まで上げると「いつも上限」に戻り、強化すればそのまま速くなる
+  const M = spdMax(), v = spdNow(), n = d < 0 ? Math.max(100, Math.ceil(v / 20 - 1) * 20) : Math.floor(v / 20 + 1) * 20; if (d < 0 ? v <= 100 : v >= M) { spdTip = 1.6; return SFX.clank(); }
+  S.grow.run = n >= M ? 0 : n; spdTip = 1.6; tone(500 + n * .8, 500 + n * 1.1, .06, 'triangle', .05); }
 const owns = id => S.inv.w.some(w => w.id === id);
 const cardKey = c => c.t + ':' + c.lv;
 // 武器にかかっているカードをまとめる（同系統は掛け算）
@@ -1329,7 +1336,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.8', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.9', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

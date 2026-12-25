@@ -168,6 +168,7 @@ addEventListener('keydown', e => {
   if (k === 'x' || k === 'k') shoot();
   if (k === 'c' || k === 'l') throwBomb();
   if (k === 'q') sendBird(autoBirdTarget());
+  if ((e.code === 'BracketLeft' || k === '[') && mode === 'play') spdSet(-1); if ((e.code === 'BracketRight' || k === ']') && mode === 'play') spdSet(1);
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 // 離した信号が届かないとき（別の窓へ切り替えた・日本語入力や Shift で文字が変わった）に、押しっぱなしにならないようにする
@@ -570,7 +571,7 @@ function updateGirl(dt) {
   const mx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), my = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
   girl.moving = !!(mx || my); girl.idleT = girl.moving ? 0 : girl.idleT + dt;
   if (girl.moving) {
-    const sp = (girl.atk > 0 ? 25 : 62) * spdMul() * dt / Math.hypot(mx, my); move(girl, mx * sp, my * sp);
+    const sp = (girl.atk > 0 ? 25 : 62) * spdMul() * (keys.shift ? .5 : 1) /* Shift：ゆっくり歩く */ * dt / Math.hypot(mx, my); move(girl, mx * sp, my * sp);
     if (girl.atk <= 0) girl.dir = mx > 0 ? 'right' : mx < 0 ? 'left' : my < 0 ? 'up' : 'down';
     girl.t += dt; girl.stepT += dt; if (girl.stepT > .28) { girl.stepT = 0; SFX.step(); }
   } else girl.t = 0;

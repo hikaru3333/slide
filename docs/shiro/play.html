@@ -210,6 +210,7 @@ addEventListener('keydown', e => {
   if (k === 'x' || k === 'k') shoot();
   if (k === 'c' || k === 'l') throwBomb();
   if (k === 'q') sendBird(autoBirdTarget());
+  if ((e.code === 'BracketLeft' || k === '[') && mode === 'play') spdSet(-1); if ((e.code === 'BracketRight' || k === ']') && mode === 'play') spdSet(1);
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 // 離した信号が届かないとき（別の窓へ切り替えた・日本語入力や Shift で文字が変わった）に、押しっぱなしにならないようにする
@@ -612,7 +613,7 @@ function updateGirl(dt) {
   const mx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), my = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
   girl.moving = !!(mx || my); girl.idleT = girl.moving ? 0 : girl.idleT + dt;
   if (girl.moving) {
-    const sp = (girl.atk > 0 ? 25 : 62) * spdMul() * dt / Math.hypot(mx, my); move(girl, mx * sp, my * sp);
+    const sp = (girl.atk > 0 ? 25 : 62) * spdMul() * (keys.shift ? .5 : 1) /* Shift：ゆっくり歩く */ * dt / Math.hypot(mx, my); move(girl, mx * sp, my * sp);
     if (girl.atk <= 0) girl.dir = mx > 0 ? 'right' : mx < 0 ? 'left' : my < 0 ? 'up' : 'down';
     girl.t += dt; girl.stepT += dt; if (girl.stepT > .28) { girl.stepT = 0; SFX.step(); }
   } else girl.t = 0;
@@ -1312,7 +1313,14 @@ const canPay = c => Object.entries(c).every(([k, n]) => matN(k) >= n);
 function pay(c) { if (!canPay(c)) return false; for (const [k, n] of Object.entries(c)) { if (k === 'gear') S.gears -= n; else S.mats[k] -= n; } return true; }
 const wOf = slot => { const i = S.eq[slot]; return i >= 0 ? S.inv.w[i] : null; };
 const wDmg = w => WEAPONS[w.id].dmg * (1 + .12 * w.lv);
-function spdMul() { return 1 + .08 * (S.grow ? S.grow.spd : 0); }
+// 足の速さ：強化で上がるのは「上限」（1段 +8%）。実際の速さは S.grow.run（%、0＝いつも上限）で、100%〜上限のあいだに決める
+const spdMax = () => 100 + 8 * (S.grow ? S.grow.spd : 0);
+const spdNow = () => S.grow && S.grow.run ? Math.min(spdMax(), Math.max(100, S.grow.run)) : spdMax();
+function spdMul() { return spdNow() / 100; }
+let spdTip = 0; // 頭の上に出す表示の残り時間
+function spdSet(d) { // d：-1 遅く／+1 速く。20%きざみ。上限まで上げると「いつも上限」に戻り、強化すればそのまま速くなる
+  const M = spdMax(), v = spdNow(), n = d < 0 ? Math.max(100, Math.ceil(v / 20 - 1) * 20) : Math.floor(v / 20 + 1) * 20; if (d < 0 ? v <= 100 : v >= M) { spdTip = 1.6; return SFX.clank(); }
+  S.grow.run = n >= M ? 0 : n; spdTip = 1.6; tone(500 + n * .8, 500 + n * 1.1, .06, 'triangle', .05); }
 const owns = id => S.inv.w.some(w => w.id === id);
 const cardKey = c => c.t + ':' + c.lv;
 // 武器にかかっているカードをまとめる（同系統は掛け算）
@@ -2480,7 +2488,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.8', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.9', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -2950,8 +2958,8 @@ CARD_ART2.dodge = (c, k, D) => { c.strokeStyle = D; c.lineWidth = 1.7 * k; shiel
 { const d0 = drawShots; drawShots = function () { d0(); if (!guardFx) return; const q = guardFx, k = q.t / .4; if (k >= 1) { guardFx = null; return; } const s = 2.1 + k * .8; g.save(); g.globalAlpha = (1 - k) * (q.k === 'ward' ? .55 : .9); g.translate(girl.x - 8 * s, girl.y - 18 - 8 * s); shieldPath(g, s); g.lineWidth = 2.5; g.strokeStyle = CARD_COL[q.k]; g.stroke(); if (q.k === 'dodge') { g.globalAlpha *= .3; g.fillStyle = CARD_COL.dodge; g.fill(); } g.restore(); }; }
 { const u0 = updateBolts; updateBolts = function (dt) { if (guardFx) guardFx.t += dt; return u0(dt); }; }
 // 持ち物画面：左の装備の下に、いま効いている合計を出す
-{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(), LM = luckMul(); if (LM > 1) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(16, 257, 186, 18); g.save(); g.translate(18, 258); cardMini(g, 'luck', 0); g.restore(); txt('幸運 +' + Math.round((LM - 1) * 100) + '%（落ちる確率 ' + (+LM.toFixed(1)) + '倍）', 38, 270, CARD_COL.luck, 11); } if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
-  [['ward', B.ward], ['dodge', B.dodge]].forEach(([t, v], i) => { const x = 16 + i * 96, y = 236; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 90, 18); g.save(); g.translate(x + 2, y + 1); cardMini(g, t, 0); g.restore(); txt(CARD_NAME[t] + ' ' + (v ? pc(v) : '―'), x + 22, y + 13, v ? CARD_COL[t] : '#6a6480', 11); }); }; }
+{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(), LM = luckMul(); if (LM > 1) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(16, 246, 186, 18); g.save(); g.translate(18, 247); cardMini(g, 'luck', 0); g.restore(); txt('幸運 +' + Math.round((LM - 1) * 100) + '%（落ちる確率 ' + (+LM.toFixed(1)) + '倍）', 38, 259, CARD_COL.luck, 11); } if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
+  [['ward', B.ward], ['dodge', B.dodge]].forEach(([t, v], i) => { const x = 16 + i * 96, y = 226; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 90, 18); g.save(); g.translate(x + 2, y + 1); cardMini(g, t, 0); g.restore(); txt(CARD_NAME[t] + ' ' + (v ? pc(v) : '―'), x + 22, y + 13, v ? CARD_COL[t] : '#6a6480', 11); }); }; }
 </script>
 <script>
 // 夜明けの城 — どの面にも出る敵と中ボス、範囲攻撃の道具（v10）
@@ -11549,6 +11557,7 @@ function branchAnim(BR) {
     const m = Math.hypot(dx, dy), on = {};
     if (m > 18) { const ux = dx / m, uy = dy / m; if (ux > .38) on.arrowright = 1; if (ux < -.38) on.arrowleft = 1; if (uy > .38) on.arrowdown = 1; if (uy < -.38) on.arrowup = 1; }
     for (const k in DIRS) on[k] ? press(k) : release(k);
+    m > 18 && m < 32 ? press('shift') : release('shift'); // 浅く倒すと、ゆっくり歩く
   }
   zone.addEventListener('pointerdown', e => {
     e.preventDefault(); if (sid !== null) return; sid = e.pointerId; try { zone.setPointerCapture(sid); } catch (err) { }
@@ -13167,14 +13176,15 @@ const HINT = {
   18.5: { n: '裏4 蔦の屋根', g: ['葉が流れたら、1.4秒後に突風が来る。えんとつの風下に隠れるか、屋根のふちから離れる。', 'ゆるんだ瓦は1秒で落ちる。止まらずに渡る。'], m: ['屋根の大とかげ', '突進を壁やえんとつにぶつけると1.8倍。姿を消したら、出てくる向きの赤い線を見る。'], b: ['からすの王', '急降下をかわすと、くちばしが瓦に刺さって動けない。その間が1.9倍。', '群れは、すき間が一つだけある。そこを抜ける。'], s: '壁に三つ並んだ紋章。8秒のうちに全部光らせる。' },
 };
 const HINT_BASE = [
-  ['炎と毒', '4面から、敵の火の玉や火柱は床に炎を残す。赤い輪の上を踏まない。頭の上の緑のしずくは毒の数で、体力が少しずつ減る（毒だけでは倒れない）。パンを食べるか、作業台で休むと消える。'],
-  ['壊せる物', '木箱と樽を壊すと、木材と、釘か歯車が出る。ときどきパンも出て、体力が1回復する。火薬樽からは火薬。近接なら一回、飛び道具なら二回で壊れる。'],
-  ['決まった宝', '各面に、武器・カード・金の歯車が必ず入った木箱がある。場所は「地図と宝」の金色の印。面に入り直すたびに、また取れる。'],
-  ['隠し部屋', 'どの面にも一つある。武器かカードが必ず出て、ときどき一段上の物が入っている。'],
-  ['菱形の敵', '頭に菱形の強い個体は、いい物を落とす。青は速い（カード）。金は硬い（金の歯車と武器）。赤は倒すと爆ぜるので離れる（素材）。'],
-  ['弱点', '頭の上に星が出ている間は、よく効く。灰色の火花が出たら、硬い所か、効かない属性。'],
-  ['作業台', '体力が全部回復し、倒れたときはここからやり直せる。ボス戦の間は戻れないので、入る前に寄る。'],
-  ['強くなるには', '同じカードは作業台で合成。連射・平行・扇は、違う種類どうしを挿すと掛け算になる。'],
+  ['炎と毒', '赤い輪の炎は踏まない。頭の上の緑のしずくは毒の数。パンか作業台で消える。'],
+  ['歩く速さ', window.TOUCH ? 'スティックを浅く倒すと半分の速さ。ふだんの速さは持ち物画面の左下で決める。' : 'Shift で半分の速さ。ふだんの速さは [ ] キーか、持ち物画面の左下で決める。'],
+  ['壊せる物', '木箱と樽から素材。ときどきパンも出る。近接なら一回、飛び道具なら二回。'],
+  ['決まった宝', '「地図と宝」の金色の印。面に入り直すたびに、また取れる。'],
+  ['隠し部屋', 'どの面にも一つある。武器かカードが必ず出て、ときどき一段上の物。'],
+  ['菱形の敵', '青は速い（カード）。金は硬い（金の歯車と武器）。赤は倒すと爆ぜるので離れる（素材）。'],
+  ['弱点', '頭の上に星が出ている間は、よく効く。灰色の火花は、硬い所か効かない属性。'],
+  ['作業台', '体力が全部回復する。ボス戦の間は戻れないので、入る前に寄る。'],
+  ['強くなるには', '同じカードは作業台で合成。連射・平行・扇は、違う種類どうしだと掛け算。'],
 ];
 
 (function () {
@@ -13416,9 +13426,14 @@ function blkRun(L) {
 const blkBtn = (cells, bk, x, y, w, h, label, col, act, on = true, hot = '') => { const c = { x, y, w, h, now: 1, bk: 'blk' + bk, hot: on ? hot : '', act: () => on ? act() : SFX.clank(), _p: () => { const s = cells[craftSel] === c, kw = hot && !window.TOUCH ? 17 : 0; g.fillStyle = on ? col : 'rgba(255,255,255,.04)'; g.fillRect(x, y, w, h); g.strokeStyle = s ? '#ffd27a' : 'rgba(255,255,255,.2)'; g.lineWidth = s ? 2 : 1; g.strokeRect(x + .5, y + .5, w - 1, h - 1); if (kw) keycap(x + 3, y + h / 2 - 8, hot, on ? 1 : .35); txt(label, x + kw + (w - kw) / 2, y + h / 2 + 4, on ? '#fff4dc' : '#6a6480', 11, 'center'); } }; cells.push(c); return c; };
 { const d0 = drawCraft; drawCraft = function () {
   if (BLK && (!S.atBench || mode !== 'craft')) BLK = null;
-  const w0 = selWant || craftCells[craftSel], mine = w0 && w0.bk && String(w0.bk).startsWith('blk') ? w0.bk : null; for (const c of craftCells) if (c._b) c.now = 0; d0(); if (!S.atBench || confirmD) return;
+  const w0 = selWant || craftCells[craftSel], mine = w0 && w0.bk && String(w0.bk).startsWith('blk') ? w0.bk : null; for (const c of craftCells) if (c._b) c.now = 0; d0(); if (confirmD) return;
   const old = craftCells[craftSel], RED = 'rgba(200,80,70,.42)', DIM = 'rgba(255,255,255,.08)', RX = 222, ACY = 289; let cells = craftCells, F = [];
-  if (!BLK) { if (!held && etab < 3) F.push(blkBtn(cells, 'in', 16, 281, 186, 22, 'まとめて捨てる…', RED, () => { BLK = { set: new Set(), list: null, page: 0 }; SFX.pick(); })); }
+  if (!BLK) {
+    // 足の速さ：－ と ＋ で、上限までのあいだに決める
+    if (!held) { const v = spdNow(), M = spdMax(), x = 108, y = 281; F.push(blkBtn(cells, 'sl', x, y, 24, 22, '－', DIM, () => spdSet(-1), v > 100)); F.push(blkBtn(cells, 'sr', x + 70, y, 24, 22, '＋', DIM, () => spdSet(1), v < M));
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 25, y, 44, 22); g.fillStyle = 'rgba(159,224,138,.35)'; g.fillRect(x + 25, y + 18, 44 * v / M, 4); txt(Math.round(v) + '%', x + 47, y + 14, v < M ? '#9fe08a' : '#ffe29a', 11, 'center');
+      txt(mine === 'blksl' || mine === 'blksr' ? '足の速さ（上限 ' + M + '%）' : '足の速さ', x + 94, y - 4, '#a8a0b8', 10, 'right'); }
+    if (S.atBench && !held && etab < 3) F.push(blkBtn(cells, 'in', 16, 281, 88, 22, 'まとめて捨てる', RED, () => { BLK = { set: new Set(), list: null, page: 0 }; SFX.pick(); })); }
   else if (!BLK.list) {
     // 選ぶ：一覧の物は印をつけ外し、見出しと送りの矢印はそのまま、ほかは止める
     cells = cells.filter(c => (c.it && typeof c.grid === 'number' && c.grid < 3) || (!c.it && !c.info && !c.now && !c.ench && c.x >= RX - 6 && c.y < 280)); craftCells = cells; for (const c of cells) if (!c.it) { c.now = 1; c._b = 1; }
@@ -13494,6 +13509,9 @@ window.secretObjs = (f0 => function (objs) { f0(objs);
     for (let q = 0; q < 3; q++) { const X = f.x - 7 + q * 7, h = (q === 1 ? 20 : 13) * k * (.85 + .2 * Math.sin(time * 11 + q * 2 + f.x)), sw = Math.sin(time * 7 + q + f.y) * 2; for (const [w, hh, c] of [[5, 1, '#d8301c'], [3.2, .72, '#ff7a2a'], [1.6, .42, '#ffe08a']]) { g.fillStyle = c; g.beginPath(); g.moveTo(X - w, f.y); g.quadraticCurveTo(X - w, f.y - h * hh * .6, X + sw, f.y - h * hh); g.quadraticCurveTo(X + w, f.y - h * hh * .6, X + w, f.y); g.fill(); } } } });
   if (girl.psn > 0 && mode === 'play') objs.push({ y: girl.y + 3, d: () => { const n = girl.psn, X = girl.x - n * 4.5 + 4.5, Y = girl.y - 56 + Math.sin(time * 4); for (let k = 0; k < n; k++) { const x = X + k * 9; g.fillStyle = '#1a2a10'; g.beginPath(); g.arc(x, Y, 4.4, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 3.6, Y - 2); g.lineTo(x, Y - 8); g.lineTo(x + 3.6, Y - 2); g.fill(); g.fillStyle = '#8ae04a'; g.beginPath(); g.arc(x, Y, 3.2, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 2.4, Y - 2); g.lineTo(x, Y - 6.2); g.lineTo(x + 2.4, Y - 2); g.fill(); g.fillStyle = '#e8ffd0'; g.fillRect(x - 1.6, Y - .5, 1.4, 1.4); } } }); })(window.secretObjs);
 window.secretLights = (f0 => function (L) { f0(L); let k = 0; for (const f of efires) if (Math.abs(f.x - cam.x - VW / 2) < VW * .7 && k++ < 10) L.push({ x: f.x, y: f.y - 6, r: 34 }); })(window.secretLights);
+// ---- 足の速さを変えたとき、頭の上にしばらく出す ----
+window.secretObjs = (f0 => function (objs) { f0(objs); if (spdTip > 0 && mode === 'play') objs.push({ y: 1e6, d: () => { const v = spdNow(), M = spdMax(), a = Math.min(1, spdTip * 3), x = girl.x, y = girl.y - 74; g.globalAlpha = a; g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(x - 46, y - 12, 92, 24); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(x - 40, y + 5, 80, 3); g.fillStyle = v < M ? '#9fe08a' : '#ffe29a'; g.fillRect(x - 40, y + 5, 80 * v / M, 3); txt('速さ ' + Math.round(v) + '% / ' + M + '%', x, y + 1, '#fff4dc', 10, 'center'); g.globalAlpha = 1; } }); })(window.secretObjs);
+foesUpdate = (f0 => function (dt) { if (spdTip > 0) spdTip -= dt; return f0(dt); })(foesUpdate);
 </script>
 <script>
 // 夜明けの城 — 音の遠さ：敵や仕掛けの音は、近くで鳴ったものだけ聞こえる
