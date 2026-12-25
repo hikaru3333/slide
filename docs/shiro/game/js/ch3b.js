@@ -7,7 +7,7 @@
 const DG = (a, b, c) => Math.max(b, Math.min(c, a));
 // ================= 動く足場：少女だけが、穴の上でも乗っていられる =================
 let RIDE = [], RIDEOK = 0; // { x, y, w, h, dx, dy }（左上と大きさ、点）
-const rideAt = (x, y) => RIDE.find(r => x > r.x - 3 && x < r.x + r.w + 3 && y - 4 > r.y - 3 && y - 4 < r.y + r.h + 3);
+const rideAt = (x, y) => RIDE.find(r => x > r.x - 7 && x < r.x + r.w + 7 && y - 4 > r.y - 7 && y - 4 < r.y + r.h + 7);
 const overV = (x, y) => at(x / TS | 0, (y - 4) / TS | 0) === 'v';
 { const m0 = move; move = function (e, dx, dy, hw) {
   if (e !== girl || !RIDE.some(r => girl.x > r.x - 20 && girl.x < r.x + r.w + 20 && girl.y > r.y - 20 && girl.y < r.y + r.h + 24)) return m0(e, dx, dy, hw);

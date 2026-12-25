@@ -14,20 +14,22 @@ Object.assign(FAMDEF, {
   swan:       { cat: 'guard', def: 'block',  base: .52, max: .82, pow: 18, spd: 220, cd: 2.6, heal: 14, cap: 20, from: 17 },
   hawk:       { cat: 'attack', eff: 'bomb',  R: 85,  pow: 20, spd: 300, cd: 3,   pR: 190, pPow: 5,  pCd: 1.5, cap: 20, from: 18 },
   hydra:      { cat: 'attack', eff: 'duo',   R: 85,  pow: 22, spd: 200, cd: 3,   pR: 150, pPow: 6,  pCd: 1.1, cap: 99, from: 19 },
-  timemoth:   { cat: 'hinder', eff: 'time',  R: 170, dur: 3,   spd: 280, cd: 6,   prc: 8, pow: 8, cap: 99, from: 20 },
-  puffer:     { cat: 'attack', eff: 'spike', R: 80,  pow: 10, spd: 170, cd: 3,   pR: 92,  pPow: 2.6, pCd: 1.3, cap: 13, from: 8 },
-  octopus:    { cat: 'hinder', eff: 'web', ic: 'ink',   R: 90,  dur: 3.4, spd: 175, cd: 3.4, prc: 2, pow: 5, cap: 14, from: 9 },
-  turtle:     { cat: 'guard', def: 'block',  base: .40, max: .70, pow: 20, spd: 140, cd: 2.8, cap: 17, from: 13 },
+  timemoth:   { cat: 'hinder', eff: 'time',  R: 170, dur: 3,   spd: 280, cd: 6,   prc: 10, pow: 9, cap: 99, from: 23 },
+  puffer:     { cat: 'attack', eff: 'spike', R: 80,  pow: 10, spd: 170, cd: 3,   pR: 92,  pPow: 2.6, pCd: 1.3, cap: 15, from: 12 },
+  octopus:    { cat: 'hinder', eff: 'web', ic: 'ink',   R: 90,  dur: 3.4, spd: 175, cd: 3.4, prc: 2.8, pow: 5, cap: 15, from: 12 },
+  turtle:     { cat: 'guard', def: 'block',  base: .50, max: .78, pow: 20, spd: 160, cd: 2.8, cap: 19, from: 16 },
   bellbat:    { cat: 'hinder', eff: 'ring',  R: 150, dur: 2.6, spd: 270, cd: 3.6, prc: 9.5, pow: 9, cap: 99, from: 22 },
+  flock:      { cat: 'attack', eff: 'feather', R: 210, pow: 3.2, spd: 310, cd: 2.4, pR: 230, pPow: 1.6, pCd: 1, cap: 99, from: 25, n: 9 },
+  petaldrake: { cat: 'guard', def: 'reduce', base: .60, max: .90, pow: 24, spd: 240, cd: 2.4, cap: 99, from: 26 },
   dawndragon: { cat: 'attack', eff: 'dawn',  R: 90,  pow: 26, spd: 260, cd: 3,   pR: 210, pPow: 7.5,  pCd: 1.3, cap: 99, from: 20 },
 });
 for (const [t, p] of [['bird', 1], ['firefly', 1.2], ['weaver', 1.2], ['moth', 1.4], ['frostmoth', 1.5]]) FAMDEF[t].prc = p;
 // P：使い魔の強さ（どの面でも同じ）。同じころに手に入る武器と、だいたい同じ1秒あたりのダメージになるように決めてある。
 //  攻撃系が一番高く、防御系・妨害系の体当たりはその半分以下。格が一つ上がるごとの伸びは、武器の段階の伸び（2.2倍）に合わせる
 for (const [t, P] of Object.entries({
-  bat: 7.5, wyvern: 5.5, thunderbird: 20, icedrake: 26, salamander: 160, owlet: 470, hawk: 1900, hydra: 2400, dawndragon: 4000,
+  bat: 7.5, wyvern: 5.5, thunderbird: 62, icedrake: 26, salamander: 160, owlet: 470, hawk: 1900, hydra: 2400, dawndragon: 4000,
   beetle: 5.5, stag: 6, scarab: 10, pillbug: 7.5, griffin: 380, swan: 1100,
-  bird: .5, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 2600, bellbat: 3400, puffer: 52, octopus: 70, turtle: 210 })) FAMDEF[t].P = P;
+  bird: .5, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 4400, bellbat: 3400, flock: 9000, petaldrake: 5200, puffer: 180, octopus: 170, turtle: 620 })) FAMDEF[t].P = P;
 for (const t in FAMDEF) if (!FAM_T.includes(t)) { FAM_T.push(t); FAM_CD[t] = FAMDEF[t].cd; }
 
 // ================= 使い魔に挿したカード =================
@@ -70,7 +72,7 @@ famHit = function (n) {
   if (D.cat === 'guard') { damage(n, pw, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, 6); hitStop = .05; SFX.slam(); for (const m of famTargets(h.x, h.y, 60)) if (m !== n) damage(m, pw * .5, bird.x, bird.y, 'heavy'); for (let k = 0; k < 20; k++) sparks(h.x, h.y, t === 'swan' ? '#ffffff' : k % 2 ? '#ffd27a' : '#fff0c0', 1); if (!big) { ccMark(n, 3); n.stun = Math.max(n.stun || 0, 1); } return; }
   if (t === 'puffer') { spikeU(h.x, h.y, D.R, pw); shake = Math.max(shake, 5); }
   else if (t === 'salamander') { for (const m of famTargets(h.x, h.y, D.R)) damage(m, pw, bird.x, bird.y, 'fire'); for (let k = 0; k < 7; k++) flame(h.x + (Math.random() - .5) * D.R * 1.4, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .06); fireRing2(h.x, h.y, D.R, '#ff8a3d'); noise(.5, .07, 800); }
-  else if (t === 'owlet') { const L = nearFoes(h.x, h.y, D.R); if (!L.length) L.push(n); for (let k = 0; k < D.n; k++) quill('feather', bird.x, bird.y, L[k % L.length], pw, { sp: (k - (D.n - 1) / 2) * .5 }); tone(1600, 700, .2, 'triangle', .04); }
+  else if (t === 'owlet' || t === 'flock') { const L = nearFoes(h.x, h.y, D.R); if (!L.length) L.push(n); for (let k = 0; k < D.n; k++) quill('feather', bird.x, bird.y, L[k % L.length], pw, { sp: (k - (D.n - 1) / 2) * .5 }); tone(1600, 700, .2, 'triangle', .04); }
   else if (t === 'hawk') { explodeAt(h.x, h.y + 10, D.R, pw); shake = Math.max(shake, 9); }
   else if (t === 'hydra') { for (const m of famTargets(h.x, h.y, D.R)) { damage(m, pw * .5, bird.x, bird.y, 'fire'); damage(m, pw * .5, bird.x, bird.y, 'ice'); ccMark(m, 5); m.chill = Math.max(m.chill || 0, 2.5); } for (let k = 0; k < 6; k++) flame(h.x + (Math.random() - .5) * D.R * 1.3, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .05); fireRing2(h.x, h.y, D.R, '#ff8a3d', '#bfe8ff'); noise(.4, .07, 700); tone(2600, 1400, .25, 'triangle', .04); }
   else if (t === 'dawndragon') { const a = Math.atan2(h.y - (girl.y - 40), h.x - girl.x); for (const o of [-.16, 0, .16]) dawnBeam(bird.x - Math.cos(a) * 60, bird.y - Math.sin(a) * 60 - 8, h.x + Math.cos(a + o * 6) * 20 * Math.abs(o * 6), h.y + Math.sin(a + o * 6) * 20 * Math.abs(o * 6), pw * (o ? .3 : .6), o ? 2 : 6); fireRing2(h.x, h.y, D.R, '#ffd166', '#ff9ab0'); for (const m of famTargets(h.x, h.y, D.R)) damage(m, pw * .4, h.x, h.y, 'fire'); shake = Math.max(shake, 8); }
@@ -86,7 +88,7 @@ famPassive = function (dt) {
   const n = L[0], h = enemyHitbox(n), pw = D.pPow * famPow(t) * famMul(t); S.famT = D.pCd / famSpd(t);
   if (t === 'puffer') spikeU(girl.x, girl.y - 16, D.pR, pw);
   else if (t === 'salamander') quill('fire', bird.x, bird.y - 6, n, pw, { R: 34 });
-  else if (t === 'owlet') for (let k = 0; k < 3; k++) quill('feather', bird.x, bird.y - 6, L[k % L.length], pw, { sp: (k - 1) * .6 });
+  else if (t === 'owlet' || t === 'flock') for (let k = 0; k < 3; k++) quill('feather', bird.x, bird.y - 6, L[k % L.length], pw, { sp: (k - 1) * .6 });
   else if (t === 'hawk') quill('shell', bird.x, bird.y - 6, n, pw, { R: 50 });
   else if (t === 'hydra') { S.famK = (S.famK || 0) + 1; quill(S.famK % 2 ? 'fire' : 'frost', bird.x, bird.y - 6, n, pw, { R: 40 }); }
   else if (t === 'dawndragon') dawnBeam(bird.x, bird.y - 8, h.x, h.y, pw, 2.5);
@@ -212,7 +214,7 @@ drawBird = function () {
   let dir = girl.dir === 'left' ? -1 : 1; if (bird.st === 'fly' && bird.target) { const T = bird.target.enemy || bird.target; dir = T.x < bird.x ? -1 : 1; } else if (bird.st === 'back') dir = girl.x < bird.x ? -1 : 1;
   const bx = Math.round(bird.x + (bird.st === 'shoulder' && D.from ? -dir * 16 : 0)), by = Math.round(bird.y + 4 - W + (hover ? Math.sin(time * 4) * 2 : 0) + (D.from ? 1 : 0));
   g.save(); if (bird.cd > 0 && bird.st === 'shoulder') g.globalAlpha = .6; g.translate(bx, 0); g.scale(dir, 1); g.imageSmoothingEnabled = false; g.drawImage(im, -W / 2, by, W, W); g.restore();
-  if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070', bellbat: '#ffd890', puffer: '#ffd890', octopus: '#8a74c8', turtle: '#8af0e0' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
+  if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070', bellbat: '#ffd890', puffer: '#ffd890', octopus: '#8a74c8', turtle: '#8af0e0', flock: '#ffe29a', petaldrake: '#ffb0d0' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
 };
 
 // ---- カードの効き目を、体当たり（Q）と肩からの攻撃にかける。回数・数は倍率どおり（多すぎる分は一回の威力にまとめる）----

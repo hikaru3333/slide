@@ -9,7 +9,7 @@
   // 23 時計塔：青銅の板と、壁の歯車
   LOOK[23] = { cap: '#17131f', amb: 90, mote: 'spark', floor: (c, r) => { K.plates(c, r, { z: 64, cols: ['#544c5e', '#4c4456', '#5c5466'], grate: .12 }); for (let y = 0; y < 256; y += 128) for (let x = 0; x < 256; x += 128) { c.strokeStyle = 'rgba(200,160,80,.22)'; c.lineWidth = 3; c.beginPath(); c.arc(x + 64, y + 64, 44, 0, 7); c.stroke(); for (let k = 0; k < 12; k++) { const a = k * .5236; c.fillStyle = 'rgba(200,160,80,.25)'; c.fillRect(x + 64 + Math.cos(a) * 36 - 1, y + 64 + Math.sin(a) * 36 - 1, 3, 3); } } }, wall: (c, r) => { K.panel(c, r, { w: 64, base: '#4c4258', lo: '#241e2e', hi: '#75698a' }); for (let x = 32; x < 256; x += 64) { const R = 11 + r() * 5; c.save(); c.translate(x, 30); for (let k = 0; k < 10; k++) { c.rotate(.6283); c.fillStyle = '#6a4a1e'; c.fillRect(-2.5, -R - 4, 5, 6); } c.fillStyle = '#8a6428'; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill(); c.fillStyle = '#b8883a'; c.beginPath(); c.arc(-1, -1, R - 3, 0, 7); c.fill(); c.fillStyle = '#33283c'; c.beginPath(); c.arc(0, 0, R * .4, 0, 7); c.fill(); c.restore(); } K.skirt(c, '#221b2c', '#a87c34'); }, deco: [] };
 }
-Object.assign(SECRET, { 21: { room: [5, 24, 11, 29], door: [8, 29], kind: 'trio', at: [[4, 30], [8, 30], [12, 30]] }, 22: { room: [6, 35, 12, 40], door: [9, 40], kind: 'emblem', at: [[40, 36]] }, 23: { room: [50, 36, 55, 40], door: [52, 40], kind: 'lever', at: [[64, 31]] } });
+Object.assign(SECRET, { 21: { room: [5, 24, 11, 29], door: [8, 29], kind: 'trio', at: [[4, 30], [8, 30], [12, 30]] }, 22: { room: [6, 35, 12, 40], door: [9, 40], kind: 'emblem', at: [[40, 36]] }, 23: { room: [50, 37, 55, 41], door: [52, 41], kind: 'lever', at: [[64, 31]] } });
 // 効果音：重い低音は使わない
 { const S = window.AMB_SCN, C = window.AMB_KIT;
   if (S && C) {
