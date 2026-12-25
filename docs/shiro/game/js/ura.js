@@ -203,9 +203,10 @@ function moonShaft(x, y, w, h, k) { g.fillStyle = `rgba(150,190,255,${.10 * k})`
 // 隠しボスを倒した：ふだんより一段上の武器と、上等のカード
 function hidDown(n) {
   const D = hidD(); SFX.boom(); shake = 14; n.st = 'down'; n.t = 0; HR.dead = true; HR.deadT = 0; fshots.length = 0; hazards.length = 0; pend.length = 0; for (const e of enemies) if (e.minion && e.hp > 0) e.hp = 0;
-  S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1; lootMats(n, first ? 16 : 7, 60);
-  const hi = tierMax(STAGE) + (first || Math.random() < .3 ? 1 : 0), ids = Object.keys(WEAPONS).filter(i => i !== 'wrench' && WEAPONS[i].tier === hi && wAvail(i)); if (ids.length && (first || Math.random() < .5)) drop('w:' + ids[Math.random() * ids.length | 0], n.x, n.y + 40, 1);
-  for (let k = 0; k < (first ? 3 : 1); k++) drop(rollCard(true), n.x - 44 + k * 44, n.y + 66, 1); drop('goldgear', n.x - 24, n.y + 52, first ? 3 : 1); drop('core', n.x + 24, n.y + 52, first ? 3 : 1);
+  // 何度倒しても同じ確率：武器60%（その半分は一段上）、カード60%×2、金の歯車・炉心
+  S.kills = S.kills || {}; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1; lootMats(n, 10, 60);
+  const hi = tierMax(STAGE) + (Math.random() < .5 ? 1 : 0), ids = Object.keys(WEAPONS).filter(i => i !== 'wrench' && WEAPONS[i].tier === hi && wAvail(i)); if (ids.length && Math.random() < .6) drop('w:' + ids[Math.random() * ids.length | 0], n.x, n.y + 40, 1);
+  for (const o of [-44, 44]) if (Math.random() < .6) drop(rollCard(true, .12), n.x + o, n.y + 66, 1); if (Math.random() < .6) drop('goldgear', n.x - 24, n.y + 52, 3); if (Math.random() < .6) drop('core', n.x + 24, n.y + 52, 2);
   for (let k = 0; k < 50; k++) sparks(n.x, n.y - 30, k % 2 ? '#ffd27a' : '#bfe0ff', 1);
 }
 const hidWake = n => HR.on;

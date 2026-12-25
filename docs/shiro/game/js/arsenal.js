@@ -94,7 +94,7 @@ for (const [g0, F] of Object.entries(NEW_FAM)) for (let T = 7; T <= TIER_TOP; T+
 // 武器の動き：上位の種類は元の系統と同じ動き
 const WB = W => W.b || W.g;
 // その面でもう出てくる武器か（上位の新しい種類は from の面から）
-const wAvail = id => !WEAPONS[id].from || STAGE + (STAGE % 1 ? 1.5 : 0) >= WEAPONS[id].from;
+const wAvail = id => !WEAPONS[id].from || STAGE + (STAGE % 1 ? 1.5 : 0) >= WEAPONS[id].from || S.debug;
 // 面ごとに出る武器の段階：1〜3面は面+1まで、そこからは2面ごとに1段ずつ上がる（4,5面→4、6,7面→5、8,9面→6、10,11面→7 …）
 // 裏の面（7.5・8.5・17.5・18.5 のように小数の番号）は、強さは番号どおりで、出る物だけ一段上
 const tierMax = st => (st % 1 ? 1 : 0) + (st <= 3 ? st + 1 : 4 + Math.floor((st - 4) / 2));
@@ -109,7 +109,7 @@ const wRange = W => W.t === 'melee' ? W.reach : RANGE_G[WB(W)] || 200;
 const CARD_T = ['multi', 'para', 'fan', 'blast', 'ghost', 'fire', 'shock', 'ice', 'homing', 'knock', 'poison', 'split', 'vamp', 'inf'];
 // 第2章から出るカード（その面から先で出る）
 const CARD_FROM = { poison: 11, split: 13 };
-const cardOk = t => !CARD_FROM[t] || STAGE + (STAGE % 1 ? 1.5 : 0) >= CARD_FROM[t];
+const cardOk = t => !CARD_FROM[t] || STAGE + (STAGE % 1 ? 1.5 : 0) >= CARD_FROM[t] || S.debug;
 const RARE_CARDS = ['vamp', 'inf']; // ボスだけが落とす
 const CARD_COL = { multi: '#ffd27a', para: '#9fe08a', fan: '#9fd8ec', blast: '#ff8a5a', ghost: '#c8a0ff', fire: '#ff6a3d', shock: '#fff06a', ice: '#a8e8ff', homing: '#ff9ad8', knock: '#e0b880', poison: '#8ae04a', split: '#ffb0e0', vamp: '#ff6a8a', inf: '#ffe8a0' };
 // 数が増えるカード（連射・並列・扇）は4まで。威力が増えるカードは面が進むと8まで出る
@@ -846,6 +846,8 @@ function lootMats(n, count, spread = 14) {
   count = Math.round(count * (1 + .3 * (STAGE - 1)));
   for (let k = 0; k < count; k++) { const r = Math.random(), m = r < .36 ? 'gear' : r < .66 ? 'nail' : r < .86 ? 'wood' : 'powder'; drop(m, n.x + (Math.random() - .5) * spread * 2, n.y + 4 + (Math.random() - .5) * spread, 1); }
 }
+// 大物の落とし物の確率（初めてでも、何度目でも同じ）
+const DROP_P = { bossW: .5, midW: .45, midCard: .45, midGold: .6 };
 const LOOT = { rat: [3, .01, 0], war: [6, .06, .02], machine: [8, .15, .03], pump: [5, .05, .01], keeper: [6, .08, .03], valve: [3, 0, 0] };
 const BREAD = { mole: .2, pickman: .3, rat: .1, war: .25, machine: .4, pump: .2, keeper: .25, bat: .12, beetle: .15, wyvern: .2, spider: .1, brute: .35, golem: .3, sentry: .2 };
 const BOSS_W = { boss: 'w:crossbow2', pboss: 'w:dagger2', tboss: 'w:sword2', colossus: 'w:sword3', driller: 'w:mstar2', frostworks: 'w:crossbow_6', priest: 'w:sword_6', brewer: 'w:hammer_7', winch: 'w:mstar_7', marionette: 'w:laser_8', pierrot: 'w:laser_8', chef: 'w:flameaxe_8', washer: 'w:thunderblade_8', owl: 'w:shadowdagger_8' };
@@ -856,15 +858,13 @@ defeat = function (n) {
   if (FOES[n.kind] && FOES[n.kind].mid) for (let k = 0; k < 3; k++) drop('bread', n.x - 30 + k * 30, n.y + 40, 1);
   const L = LOOT[n.kind]; if (L) { lootMats(n, L[0]); if (Math.random() < L[1] * (STAGE % 1 ? .9 : .5)) drop(rollCard(), n.x, n.y + 14, 1); if (Math.random() < L[2] * (STAGE % 1 ? .9 : .5)) drop(rollWeapon(), n.x - 10, n.y + 16, 1); } // ふだんの敵の武器・カードは控えめに（半分）
   if (['boss', 'pboss', 'tboss'].includes(n.kind) || (FOES[n.kind] && FOES[n.kind].boss && !FOES[n.kind].phase1)) {
-    // 初めて倒したときはたくさん落とす。2回目からは少なめ（確率で）
-    S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
-    const o = { x: n.x, y: n.y + 46 }; lootMats(o, first ? 12 : 5, 30);
-    for (let k = 0; k < (first ? 3 : 2); k++) drop('bread', n.x - 30 + k * 30, n.y + 80, 1);
-    if (first) { drop(rollCard(true), n.x - 40, n.y + 50, 1); drop(rollCard(true), n.x + 40, n.y + 50, 1); drop(rollCard(true), n.x, n.y + 96, 1); drop('goldgear', n.x - 20, n.y + 64, 2); drop('core', n.x + 20, n.y + 64, 2); }
-    else { if (Math.random() < .35) drop(rollCard(true, .04), n.x - 40, n.y + 50, 1); if (Math.random() < .15) drop(rollCard(true, .04), n.x + 40, n.y + 50, 1); if (Math.random() < .4) drop('goldgear', n.x - 20, n.y + 64, 1); if (Math.random() < .4) drop('core', n.x + 20, n.y + 64, 1); }
-    if (BOSS_W[n.kind] && (first || Math.random() < .12)) drop(BOSS_W[n.kind], n.x + 60, n.y + 70, 1);
-    // 回復カード：初めて倒したとき20%、2回目から4%（章のボスは初回に必ず）
-    const chap = FOES[n.kind] && FOES[n.kind].chapter; if (Math.random() < (first ? (chap ? 1 : .2) : .04)) drop('c:vamp:' + Math.min(CARD_MAX.vamp, 1 + (STAGE / 5 | 0)), n.x, n.y + 120, 1);
+    // 何度倒しても同じ確率：武器50%、カード60%・40%・30%、金の歯車60%、炉心60%、回復カード20%（章のボスは40%）
+    S.kills = S.kills || {}; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
+    lootMats({ x: n.x, y: n.y + 46 }, 8, 30); for (let k = 0; k < 3; k++) drop('bread', n.x - 30 + k * 30, n.y + 80, 1);
+    [.6, .4, .3].forEach((p, k) => { if (Math.random() < p) drop(rollCard(true, .12), n.x - 40 + k * 40, n.y + (k === 1 ? 96 : 50), 1); });
+    if (Math.random() < .6) drop('goldgear', n.x - 20, n.y + 64, 2); if (Math.random() < .6) drop('core', n.x + 20, n.y + 64, 1);
+    if (BOSS_W[n.kind] && Math.random() < DROP_P.bossW) drop(BOSS_W[n.kind], n.x + 60, n.y + 70, 1);
+    if (Math.random() < (FOES[n.kind] && FOES[n.kind].chapter ? .4 : .2)) drop('c:vamp:' + Math.min(CARD_MAX.vamp, 1 + (STAGE / 5 | 0)), n.x, n.y + 120, 1);
   }
 
 };
@@ -1008,7 +1008,7 @@ function stackCards() { // 同じカードはまとめて表示する
 // ---- 名前と、文字の道具 ----
 const txt = (t, x, y, col = '#e4dcf0', sz = 11, al = 'start') => { g.font = sz + 'px sans-serif'; g.textAlign = al; g.fillStyle = col; g.fillText(t, x, y); g.textAlign = 'start'; };
 const CARD_NAME = { multi: '連射', para: '平行', fan: '扇', blast: '爆風', ghost: '壁抜け', fire: '炎', shock: '雷', ice: '氷', homing: '追尾', knock: 'はじき', poison: '毒', split: '分裂', giant: '巨大化', reflect: '反射', gravity: '重力', timestop: '時止め', vamp: '回復', inf: '無限' };
-const FAM_NAME = { bird: 'カラクリ鳥', firefly: '雷蛍', weaver: '糸繰り蜘蛛', moth: '惑わし蛾', frostmoth: '霜蝶', bat: 'コウモリ', wyvern: '飛竜', thunderbird: '雷鳥', icedrake: '氷竜', beetle: '甲虫', stag: 'クワガタ', scarab: '黄金虫', pillbug: '鉄ダンゴ', salamander: '火とかげ', jelly: '雷くらげ', owlet: '羽ふくろう', mandrake: '根の精', griffin: '金の獅子鷲', mirrorfox: '鏡ぎつね', swan: '白鳥', hawk: '砲台鷹', hydra: '双頭竜', timemoth: '時の蝶', dawndragon: '暁の竜', bellbat: '鐘つき蝙蝠' };
+const FAM_NAME = { bird: 'カラクリ鳥', puffer: '針ふぐ', octopus: '墨だこ', turtle: '水晶亀', firefly: '雷蛍', weaver: '糸繰り蜘蛛', moth: '惑わし蛾', frostmoth: '霜蝶', bat: 'コウモリ', wyvern: '飛竜', thunderbird: '雷鳥', icedrake: '氷竜', beetle: '甲虫', stag: 'クワガタ', scarab: '黄金虫', pillbug: '鉄ダンゴ', salamander: '火とかげ', jelly: '雷くらげ', owlet: '羽ふくろう', mandrake: '根の精', griffin: '金の獅子鷲', mirrorfox: '鏡ぎつね', swan: '白鳥', hawk: '砲台鷹', hydra: '双頭竜', timemoth: '時の蝶', dawndragon: '暁の竜', bellbat: '鐘つき蝙蝠' };
 const W_NAME = { wrench: 'スパナ', dagger: 'ダガー', sword: '長剣', spear: '槍', whip: '鞭', axe: '斧', hammer: '鎚', mstar: '星球', crossbow: 'ボウガン', blunder: 'ラッパ銃', beam: '光の杖', laser: '光線銃', bomb: '爆弾', flamer: '火炎放射', twinbow: '二連弓', bombgun: '爆弾銃', flameaxe: '炎の戦斧', thunderblade: '雷の大剣', shadowdagger: '影の短剣', scatter: '散弾銃', rocket: 'ロケット砲', prism: 'プリズム', repeater: '連弩', rifle: 'ライフル', icespear: '氷の槍', blueflamer: '蒼炎放射' };
 const wName = w => (W_NAME[WEAPONS[w.id].g] || '') + ' ★' + WEAPONS[w.id].tier + (w.lv ? ' +' + w.lv : '');
 const cName = k => { const [t, l] = k.split(':'); return (CARD_NAME[t] || t) + (t === 'inf' ? '' : CARD_MULT.includes(t) ? ' ' + (+l + 1) + '倍' : ' Lv' + l); };
@@ -1317,7 +1317,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v21.7', VW - 4, 34); g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v22.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -1365,6 +1365,27 @@ function drawMenuButton() {
 }
 function bossBarDraw(f, col, y = 10) { g.fillStyle = 'rgba(10,10,18,.75)'; g.fillRect(VW / 2 - 102, y, 204, 8); g.fillStyle = col; g.fillRect(VW / 2 - 100, y + 2, 200 * Math.max(0, f), 4); g.fillStyle = '#e8b85a'; g.fillRect(VW / 2 - 104, y - 1, 3, 10); g.fillRect(VW / 2 + 101, y - 1, 3, 10); }
 
+// ================= デバッグ =================
+// デバッグ（1面の牢の中だけ。コマンドは game.js）：遊んで進んだセーブに近い強さにする。
+// 体力39・足の速さ36・飛竜レベル14（糸繰りの人形8、ほかの使い魔も8）・全部の武器をレベル6以上・カードは全種類全レベル・素材は9999
+const DEBUG_PROFILE = { hp: 39, spd: 36, fam: { wyvern: 14, weaver: 8, bird: 8, bat: 8, beetle: 8 }, wlv: 6,
+  eq: { melee: ['sword4', [{ t: 'vamp', lv: 3 }, { t: 'fire', lv: 5 }]], right: ['beam3', [{ t: 'para', lv: 3 }, { t: 'shock', lv: 5 }]], left: ['crossbow4', [{ t: 'fan', lv: 3 }, { t: 'ice', lv: 5 }]] } };
+applyDebug = function () {
+  const P = DEBUG_PROFILE;
+  for (const id of Object.keys(WEAPONS)) if (!owns(id)) addWeapon(id, true);
+  S.inv.w.forEach(w => w.lv = Math.max(w.lv, P.wlv));
+  for (const t of CARD_T) for (let lv = 1; lv <= Math.min(CARD_MAX[t], cardTopT(t, 20) + 1); lv++) if (!S.inv.cards.some(c => c.t === t && c.lv === lv)) addCard({ t, lv }, true);
+  for (const t of FAM_T) if (!hasFam(t)) addFam(t, true);
+  for (const f of S.inv.fams) f.lv = Math.max(f.lv, P.fam[f.t] || 8);
+  S.grow.hp = Math.max(S.grow.hp, P.hp); S.grow.spd = Math.max(S.grow.spd, P.spd);
+  // 装備：セーブで持っている装備がまだ弱い（はじめから遊んだばかり）なら、強い組み合わせを持たせる。強い装備ならそのまま
+  for (const [slot, [id, ench]] of Object.entries(P.eq)) { const cur = wOf(slot); if (cur && cur.lv >= P.wlv && WEAPONS[cur.id].tier >= 4) continue; const i = S.inv.w.findIndex(w => w.id === id); if (i >= 0) { S.eq[slot] = i; if (!S.inv.w[i].ench.some(Boolean)) S.inv.w[i].ench = ench.map(c => ({ ...c })); } }
+  if (!S.eq.fam || S.eq.fam === 'bird') setFam('wyvern');
+  for (const m of MATS.concat(['oldlamp', 'spring2', 'tin', 'ratchet', 'magnet', 'can'])) { if (m === 'gear') S.gears = 9999; else S.mats[m] = 9999; see(m); }
+  S.crossbow = true; S.bombs = true;
+  if (bird.st === 'broken' || bird.st === 'wind') { bird.st = 'shoulder'; bird.cd = 0; }
+  girl.maxHp = maxHp(); girl.hp = girl.maxHp;
+};
 see = function (kind) { S.seen[kind] = 1; };
 
 // 持ち物画面：ホイールや指でなぞって一覧を上下に送る

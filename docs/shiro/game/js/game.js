@@ -156,6 +156,7 @@ function spawnEnemies() {
 const keys = {};
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if (keys[k]) return; keys[k] = true;
+  if (k === 'e' || k === 'z') dbgKey(k);
   if (mode === 'play' && HOOK.frozen && HOOK.frozen()) return;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   if (mode === 'end') { if ((k === 'r' || k === 'enter' || k === 'e') && endT > 5) { if (window.afterEnd) afterEnd(); else location.reload(); } return; }
@@ -257,6 +258,25 @@ function meleeHit(n, h) {
   }
 }
 const shocks = [], BIG = ['boss', 'pboss', 'valve'];
+// ---- デバッグ：1面の牢（はじまりの檻）の中にいるときだけ、E E Z Z E Z E Z を3秒以内に押すと、全部そろった状態になる。もう一度押すと次のステージへ ----
+const inCell = () => STAGE === 1 && mode === 'play' && girl.x < 5 * TS && girl.y > TS && girl.y < 11 * TS;
+let dbgBuf = [];
+function dbgKey(k) {
+  if (!inCell()) { dbgBuf = []; return; }
+  const now = performance.now(); dbgBuf.push([k, now]); dbgBuf = dbgBuf.filter(a => now - a[1] < 3000).slice(-8);
+  if (dbgBuf.map(a => a[0]).join('') === 'eezzezez') { dbgBuf = []; setTimeout(debugMode, 0); }
+}
+function applyDebug() {
+  S.crossbow = true; S.bombs = true; for (const k in S.up) S.up[k] = 1; S.up.hp = 9; S.heart = 1;
+  for (const m in S.mats) S.mats[m] = Math.max(S.mats[m], ['oldlamp', 'spring2', 'tin', 'ratchet', 'can'].includes(m) ? 1 : 20); S.gears = Math.max(S.gears, 50); S.bolts = boltCap();
+  RECIPES.forEach(r => S.known[r.id] = 1); for (const m of ['gear', 'wood', 'nail', 'powder', 'goldgear', 'core', 'magnet', 'can', 'oldlamp', 'spring2', 'tin', 'ratchet']) S.seen[m] = 1;
+  if (bird.st === 'broken' || bird.st === 'wind') { bird.st = 'shoulder'; bird.cd = 0; }
+  girl.maxHp = maxHp(); girl.hp = girl.maxHp;
+}
+function debugMode() {
+  if (S.debug && (mode === 'play' || mode === 'craft')) { const f = window['startStage' + (STAGE + 1)]; if (f) { f(); applyDebug(); return; } }
+  S.debug = 1; applyDebug(); if (mode === 'craft') mode = 'play'; SFX.craft(); shake = 4; burst(girl.x, girl.y - 30, '#ff6a6a', 40);
+}
 function attack() {
   if (mode !== 'play' || girl.atkCd > 0) return;
   girl.atk = .22; girl.atkCd = .42; girl.hitList = new Set(); SFX.swing();

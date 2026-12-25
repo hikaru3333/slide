@@ -257,7 +257,7 @@ FOES.driller = {
     }, n.flash > 0);
     if (n.st === 'stall' && !dead) stars(x, y - 58);
   },
-  defeat(n) { SFX.boom(); shake = 12; n.st = 'down'; S5.bossDead = true; S5.deadT = 0; fshots.length = 0; hazards.length = 0; pend.length = 0; for (const e of enemies) if (e.minion && e.hp > 0) e.hp = 0; if (!(S.kills && S.kills.driller) || Math.random() < .12) drop('w:bombgun2', n.x - 60, n.y + 70, 1); },
+  defeat(n) { SFX.boom(); shake = 12; n.st = 'down'; S5.bossDead = true; S5.deadT = 0; fshots.length = 0; hazards.length = 0; pend.length = 0; for (const e of enemies) if (e.minion && e.hp > 0) e.hp = 0; if (Math.random() < DROP_P.bossW) drop('w:bombgun2', n.x - 60, n.y + 70, 1); },
 };
 
 // ---- フック一式 ----

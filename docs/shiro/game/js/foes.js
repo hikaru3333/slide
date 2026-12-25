@@ -196,10 +196,10 @@ Object.assign(FOES, {
 // ================= 中ボス（倒すと先へ進める） =================
 function midDefeat(n, weapon) {
   SFX.boom(); shake = 10; n.st = 'dead'; S.mid[STAGE] = true; dirty = true; SFX.gate();
-  // 初めて倒したときはたくさん落とす。2回目からは少なめ（確率で）
-  S.kills = S.kills || {}; const first = !S.kills[n.kind]; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1;
-  if (first) { lootMats(n, 12, 40); drop(rollCard(), n.x - 18, n.y + 20, 1); drop(rollCard(), n.x + 18, n.y + 20, 1); drop('goldgear', n.x, n.y + 30, 2); if (weapon && !owns(weapon)) drop('w:' + weapon, n.x, n.y + 6, 1); else drop(rollWeapon(), n.x, n.y + 6, 1); }
-  else { lootMats(n, 5, 40); if (Math.random() < .25) drop(rollCard(), n.x - 18, n.y + 20, 1); if (Math.random() < .35) drop('goldgear', n.x, n.y + 30, 1); if (Math.random() < .1) drop(weapon && !owns(weapon) ? 'w:' + weapon : rollWeapon(), n.x, n.y + 6, 1); }
+  // 何度倒しても同じ確率：武器45%、カード45%×2、金の歯車60%
+  S.kills = S.kills || {}; S.kills[n.kind] = (S.kills[n.kind] || 0) + 1; lootMats(n, 8, 40);
+  for (const o of [-18, 18]) if (Math.random() < DROP_P.midCard) drop(rollCard(), n.x + o, n.y + 20, 1);
+  if (Math.random() < DROP_P.midGold) drop('goldgear', n.x, n.y + 30, 2); if (Math.random() < DROP_P.midW) drop(weapon && !owns(weapon) ? 'w:' + weapon : rollWeapon(), n.x, n.y + 6, 1);
   for (let k = 0; k < 40; k++) sparks(n.x, n.y - 20, k % 2 ? '#ffd27a' : '#cfd6e6', 1);
 }
 const wakeMid = (n, R = 230) => { if (n.st === 'sleep' && Math.hypot(girl.x - n.x, girl.y - n.y) < R && los(n.x, n.y - 24, girl.x, girl.y - 18)) { n.st = 'roar'; n.t = 0; SFX.alert(); tone(160, 90, .8, 'sawtooth', .07); shake = 5; } };

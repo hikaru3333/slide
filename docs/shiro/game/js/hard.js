@@ -19,14 +19,12 @@ window.hardSpawn = () => {
   for (const n of enemies) if (plainMob(n) && !n.elite && Math.random() < el) { n.elite = ['fast', 'tough', 'burst'][Math.random() * 3 | 0]; const k = n.elite === 'tough' ? 2.4 : 1.5; n.hp *= k; n.maxHp *= k; }
 };
 { const d = damage; damage = function (n, a, x, y, k) { if (n.elite !== 'tough') return d(n, a, x, y, k); const vx = n.vx, vy = n.vy; d(n, a, x, y, k); n.vx = vx; n.vy = vy; }; }
-// ごほうび：青＝カードが出やすい　金＝金の歯車が必ず＋武器　赤＝素材がたくさん＋カード
-// 同じ場所にまた湧いた個体と、転がる樽がひいた個体は、控えめ（放っておいて無限に稼げないように）
-const eliteGot = new Set();
+// ごほうび（何度倒しても同じ確率）：青＝カード40%　金＝金の歯車60%と武器25%　赤＝素材がたくさんとカード20%
+// 転がる樽がひいた個体だけは控えめ（放っておいて無限に稼げないように）
 function eliteLoot(n) {
-  const key = STAGE + ':' + n.sid, again = window.BARREL_KILL || (n.sid !== undefined && eliteGot.has(key)); if (n.sid !== undefined && !window.BARREL_KILL) eliteGot.add(key);
-  const X = n.x, Y = n.y + 14; if (again) { lootMats(n, 5); if (Math.random() < .08) drop(rollCard(), X, Y, 1); return; }
+  const X = n.x, Y = n.y + 14; if (window.BARREL_KILL) { lootMats(n, 5); if (Math.random() < .08) drop(rollCard(), X, Y, 1); return; }
   if (n.elite === 'fast') { lootMats(n, 5); if (Math.random() < .4) drop(rollCard(), X, Y, 1); }
-  else if (n.elite === 'tough') { lootMats(n, 5); drop('goldgear', X, Y, 1); if (Math.random() < .25) drop(rollWeapon(), X + 12, Y + 2, 1); }
+  else if (n.elite === 'tough') { lootMats(n, 5); if (Math.random() < .6) drop('goldgear', X, Y, 1); if (Math.random() < .25) drop(rollWeapon(), X + 12, Y + 2, 1); }
   else { lootMats(n, 14, 26); if (Math.random() < .2) drop(rollCard(), X, Y, 1); }
   const c = ELITE_COL[n.elite]; for (let k = 0; k < 18; k++) sparks(n.x, n.y - 16, k % 3 ? c : '#ffffff', 1); rings.push({ x: n.x, y: n.y, r: 46, t: 0, dur: .4, wave: true }); tone(880, 1320, .18, 'triangle', .04); tone(1320, 1760, .22, 'triangle', .03, .1);
 }

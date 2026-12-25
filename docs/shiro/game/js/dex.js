@@ -37,11 +37,11 @@ const FAVOR = {
   chimera: [['w:icespear', .03], ['w:blueflamer', .03], ['c:ice', .04]], protodrone: [['c:gravity', .03], ['spring2', .08]], homunculus: [['c:ice', .3], ['c:fire', .25]],
   shade16: [['c:reflect', .04], ['w:shadowdagger', .02]], mannequin: [['c:multi', .03], ['wood', .2]],
   // 中ボス
-  // 第2章の使い魔：その面の強敵が必ず落とす（まだ仲間でないときだけ）
+  // 第2章の使い魔：その面の強敵が落とす（何度でも同じ確率）
   hound: [['w:blunder', .25]], crab: [['c:shock', .25]], knight: [['w:twinbow', .25]], sawbot: [['w:whip', .25]],
   drillmole: [['w:bomb', .25]], yeti: [['f:icedrake', .35], ['w:spear', .2]], graveknight: [['c:vamp', .08]], barrelgolem: [['w:flamer', .25]],
 };
-for (const [k, t] of [['chef', 'salamander'], ['washer', 'jelly'], ['owl', 'owlet'], ['gardener', 'mandrake'], ['vaultlord', 'griffin'], ['mirrorwitch', 'mirrorfox'], ['ballerina', 'swan'], ['warmachine', 'hawk'], ['protoking', 'hydra'], ['weldspider', 'timemoth'], ['tinkerer', 'dawndragon']]) (FAVOR[k] = FAVOR[k] || []).push(['f:' + t, 1]);
+for (const [k, t] of [['chef', 'salamander'], ['washer', 'jelly'], ['owl', 'owlet'], ['gardener', 'mandrake'], ['vaultlord', 'griffin'], ['mirrorwitch', 'mirrorfox'], ['ballerina', 'swan'], ['warmachine', 'hawk'], ['protoking', 'hydra'], ['weldspider', 'timemoth'], ['tinkerer', 'dawndragon']]) (FAVOR[k] = FAVOR[k] || []).push(['f:' + t, ['warmachine', 'protoking', 'weldspider', 'tinkerer'].includes(k) ? .3 : .4]);
 // 図鑑に並べる素材
 const DEX_MATS = ['gear', 'nail', 'wood', 'powder', 'goldgear', 'core', 'oldlamp', 'spring2', 'tin', 'ratchet', 'magnet', 'can'];
 const DEX_FAMS = FAM_T.slice();
@@ -68,7 +68,7 @@ famDrop = function () {};
 function favorItem(k) {
   if (k.startsWith('w:')) { const fam = k.slice(2), hi = tierMax(STAGE); let ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi && WEAPONS[id].tier >= hi - 1 && wAvail(id)); if (!ids.length) ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === fam && WEAPONS[id].tier <= hi); if (!ids.length) return null; return 'w:' + ids[Math.random() * ids.length | 0]; }
   if (k.startsWith('c:')) { const t = k.slice(2), top = cardTopT(t, STAGE); return 'c:' + t + ':' + Math.max(1, top - (Math.random() < .6 ? 1 : 0)); }
-  if (k.startsWith('f:')) { const t = k.slice(2); return pickups.some(q => q.kind === k) || (hasFam(t) && Math.random() > .45) ? null : k; } // 二匹目からは半分ほどの確率
+  if (k.startsWith('f:')) { const t = k.slice(2); return pickups.some(q => q.kind === k) ? null : k; }
   return k;
 }
 { const df = defeat;
@@ -89,7 +89,7 @@ Object.assign(ENEMY_ST, { vineflower: [14], beebot: [14], flytrap: [14], gardene
   mirrorling: [16], lampbot: [16], prismknight: [16], mirrorwitch: [16], dancer: [17], drummer: [17], conductor: [17], ballerina: [17],
   pikeman: [18], cannoncart: [18, 20], captain: [18], warmachine: [18], chimera: [19, 20], protodrone: [19, 20], homunculus: [19], protoking: [19], tinkerer: [20], weldspider: [20] });
 for (const [k, st] of [['spider', [14, 15, 17, 19]], ['bat', [14, 15, 16, 17, 18, 19]], ['sentry', [15, 16, 18, 19, 20]], ['bat', [10]], ['wyvern', [9]], ['mole', [9]], ['corker', [9]], ['wraith', [9]], ['snowman', [9]], ['tapster', [9]], ['armork', [9]], ['brute', [9]], ['golem', [9]], ['shade16', [16]], ['mannequin', [17]]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), ...st])].sort((a, b) => a - b);
-// 中ボスが初めて倒れたときに必ず落とす武器
+// 中ボスが落とす武器（まだ持っていないとき）
 const MID_W = { flytrap: 'scatter_9', goldgolem: 'rocket_9', prismknight: 'prism_10', conductor: 'repeater_10', captain: 'rifle_11', homunculus: 'icespear_11', cauldron: 'flameaxe_7', tub: 'thunderblade_7', tome: 'shadowdagger_7', hound: 'sword', crab: 'spear', knight: 'laser', sawbot: 'beam2', drillmole: 'hammer3', yeti: 'axe4', graveknight: 'whip4', barrelgolem: 'twinbow_6' };
 // 武器の段階 T が、面 s の敵の落とし物として出るか（その面の上から二段）／隠し部屋で出るか（その面の上と、さらに一つ上）
 const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
@@ -101,25 +101,25 @@ const GENP = { rat: [.005, 0], war: [.036, .008], machine: [.078, .017], spider:
 const wPool = (s, fam) => Object.keys(WEAPONS).filter(id => id !== 'wrench' && (!fam || WEAPONS[id].g === fam) && wTierAt(WEAPONS[id].tier, s) && wFromOk(id, s));
 const cPool = s => CARD_T.filter(t => !RARE_CARDS.includes(t) && (!CARD_FROM[t] || s >= CARD_FROM[t]));
 const beaten = k => !!(S.kills && S.kills[k]);
-// どこから出るか：[{ kind, st:[面…], p:確率 }]。確率の高い順。'*any' はどの敵でも、'*secret' は隠し部屋。ボス・中ボスは、初めてなら100%、倒したあとは二度目からの確率
+// どこから出るか：[{ kind, st:[面…], p:確率 }]。確率の高い順。'*any' はどの敵でも、'*secret' は隠し部屋。何度倒しても同じ確率
 function dexSources(k) {
   const out = [], add = (kind, sts, p) => { if (sts.length && p > 0) { const o = out.find(q => q.kind === kind); if (o) { o.p = Math.max(o.p, p); o.st = [...new Set([...o.st, ...sts])].sort((a, b) => a - b); } else out.push({ kind, st: sts, p }); } };
   const all = []; for (let s = 1; s <= STAGES_NOW; s++) all.push(s);
   if (k.startsWith('w:')) {
     const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier, at1 = s => wTierAt(T, s) && wFromOk(id, s);
-    for (const [kind, w] of Object.entries(BOSS_W)) if (w === k) add(kind, ENEMY_ST[kind] || [], beaten(kind) ? .12 : 1);
-    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || [], beaten(kind) ? .1 : 1);
+    for (const [kind, w] of Object.entries(BOSS_W)) if (w === k) add(kind, ENEMY_ST[kind] || [], DROP_P.bossW);
+    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || [], S.inv.w.some(w => w.id === id) ? DROP_P.midW / Math.max(1, wPool((ENEMY_ST[kind] || [1])[0]).length) : DROP_P.midW);
     for (const [kind, L] of Object.entries(FAVOR)) for (const [it, p] of L) if (it === fam) { const st = (ENEMY_ST[kind] || []).filter(at1); if (st.length) add(kind, st, Math.max(...st.map(s => p / wPool(s, W.g).length))); }
     for (const [kind, [, p]] of Object.entries(GENP)) if (p > 0) { const st = (ENEMY_ST[kind] || []).filter(at1); if (st.length) add(kind, st, Math.max(...st.map(s => p / wPool(s).length))); }
     const sec = all.filter(s => wTierSecret(T, s) && wFromOk(id, s)); if (sec.length) add('*secret', sec, Math.max(...sec.map(s => { const n = Object.keys(WEAPONS).filter(q => q !== 'wrench' && WEAPONS[q].tier === T && wFromOk(q, s)).length; return .5 * (T === tierMax(s) + 1 ? .2 : .8) / n; })));
   } else {
     const key = k.startsWith('m:') ? k.slice(2) : k;
     for (const [kind, L] of Object.entries(FAVOR)) for (const [it, p] of L) if (it === key) add(kind, (ENEMY_ST[kind] || []).filter(s => !k.startsWith('c:') || !CARD_FROM[key.slice(2)] || s >= CARD_FROM[key.slice(2)]), p);
-    if (k === 'f:weaver') add('pierrot', [10], beaten('pierrot') ? 0 : 1);
+    if (k === 'f:weaver') add('pierrot', [10], .4);
     if (k === 'f:bird') add('*bird', [1], 1);
     if (k.startsWith('c:')) { const t = k.slice(2), from = CARD_FROM[t] || 1, sts = all.filter(s => s >= from);
-      if (t === 'timestop') add('tinkerer', [20], beaten('tinkerer') ? 0 : 1);
-      else if (t === 'vamp' || t === 'inf') for (const [kind, sts2] of Object.entries(ENEMY_ST)) { if (FOES[kind] && FOES[kind].boss && !FOES[kind].phase1 || ['boss', 'pboss', 'tboss'].includes(kind)) add(kind, sts2, t === 'vamp' ? (beaten(kind) ? .04 : FOES[kind] && FOES[kind].chapter ? 1 : .2) : (beaten(kind) ? .02 : .58)); }
+      if (t === 'timestop') add('tinkerer', [20], .3);
+      else if (t === 'vamp' || t === 'inf') for (const [kind, sts2] of Object.entries(ENEMY_ST)) { if (FOES[kind] && FOES[kind].boss && !FOES[kind].phase1 || ['boss', 'pboss', 'tboss'].includes(kind)) add(kind, sts2, t === 'vamp' ? (FOES[kind] && FOES[kind].chapter ? .4 : .2) : .15); }
       else { const g0 = Object.entries(GENP).filter(([q]) => (ENEMY_ST[q] || []).some(s => s >= from)).map(([, v]) => v[0]); add('*any', sts, g0.reduce((a, b) => a + b, 0) / g0.length / cPool(20).length); add('*secret', sts, .5 / cPool(20).length); } }
     if (k.startsWith('m:') && ['gear', 'nail', 'wood', 'powder'].includes(key)) add('*any', all, { gear: .96, nail: .94, wood: .88, powder: .81 }[key]);
     if (key === 'goldgear') for (const [q, p] of [['machine', .31], ['keeper', .3], ['mimic', .32]]) add(q, ENEMY_ST[q], p);

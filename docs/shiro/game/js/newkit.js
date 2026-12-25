@@ -1,0 +1,63 @@
+// 夜明けの城 — 追加の武器（4面から手に入る、動きの新しい三種）
+//   角笛（4〜）        … 前方へ音の波。範囲の敵を全部押し返し、敵の弾も消す
+//   からくり砲台（6〜）… 目の前に置くと7秒のあいだ近くの敵を撃つ。二台まで
+//   月の輪（9〜）      … 三日月の刃が6秒のあいだ自分のまわりを回る。触れた敵を切り、敵の弾を切り落とす
+'use strict';
+const NEW_KIT = {
+  horn:   { from: 4, lo: 4, base: { dmg: 62, cd: .8, cost: { wood: 1 }, per: 4 }, innate: T => ({ knock: 1 }) },
+  turret: { from: 6, lo: 5, base: { dmg: 24, cd: 2.4, cost: { gear: 1, nail: 1 }, per: 1 }, innate: () => ({}) },
+  moon:   { from: 9, lo: 6, base: { dmg: 42, cd: 2.6, cost: { gear: 1 }, per: 1 }, innate: () => ({}) },
+};
+// 段階5の値がもと。上は一段2.2倍、下は一段1.8分の1（ほかの武器と同じ伸び方）
+for (const [g0, F] of Object.entries(NEW_KIT)) for (let T = F.lo; T <= TIER_TOP; T++) { const k = T - 5; WEAPONS[g0 + '_' + T] = Object.assign({}, F.base, { g: g0, b: g0, t: 'gun', tier: T, from: F.from, innate: F.innate, kit: 1, dmg: +(F.base.dmg * (k >= 0 ? Math.pow(2.2, k) : Math.pow(1.8, k))).toFixed(1), cd: +(F.base.cd * Math.pow(.985, Math.max(0, k))).toFixed(3) }); }
+Object.assign(RANGE_G, { horn: 130, turret: 230, moon: 62 }); Object.assign(W_NAME, { horn: '角笛', turret: 'からくり砲台', moon: '月の輪' });
+
+const turrets = [], hornW = []; let moon = null, kitST = 0;
+const seeFrom = (x, y, h) => { const L = Math.hypot(h.x - x, h.y - y); for (let q = 8; q < L - 6; q += 8) { const tx = (x + (h.x - x) * q / L) / TS | 0, ty = (y + (h.y - y) * q / L + 14) / TS | 0; if (solidAt(tx, ty) && !(HOOK.shotThru && HOOK.shotThru(at(tx, ty)))) return false; } return true; };
+{ const e0 = emit; emit = function (w, dir, mul = 1) {
+  const W = WEAPONS[w.id]; if (!W.kit) return e0(w, dir, mul);
+  // 平行・扇の倍率は威力に、連射は続けて呼ばれるぶんをまとめる（合計の強さは、ほかの武器と同じく倍率どおり）
+  const f = fx(w), pw = wDmg(w) * mul * Math.max(1, Math.round(f.fan)) * Math.max(1, Math.round(f.para)) * (1 + .12 * (f.giant || 0)), big = 1 + .12 * (f.giant || 0), [dx, dy] = aimDir(dir, 0);
+  if (W.g === 'horn') { const R = 130 * big, half = .75 + .07 * Math.min(6, f.fan), x = girl.x, y = girl.y - 18, a = Math.atan2(dy, dx), inC = (X, Y, r) => { const d = Math.hypot(X - x, Y - y); if (d > R + r) return false; return d < 26 || Math.abs(Math.atan2(Math.sin(Math.atan2(Y - y, X - x) - a), Math.cos(Math.atan2(Y - y, X - x) - a))) < half + Math.min(.5, r / d); };
+    hornW.push({ x, y, a, half, R, t: 0, f }); tone(233, 220, .32, 'sawtooth', .035); tone(349, 330, .3, 'triangle', .05); tone(466, 440, .25, 'sine', .03);
+    for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (inC(h.x, h.y, h.r) && (f.ghost > 0 || seeFrom(x, y, h))) { damage(n, pw, x, y, 'melee'); onHit(n, h, f, pw); } }
+    for (let i = fshots.length - 1; i >= 0; i--) { const s = fshots[i]; if (inC(s.x, s.y, 4)) { sparks(s.x, s.y, '#ffe8b0', 2); fshots.splice(i, 1); } }
+    for (let ty = (y - 70) / TS | 0; ty <= (y + 80) / TS; ty++) for (let tx = (x - 70) / TS | 0; tx <= (x + 70) / TS; tx++) if ('ock'.includes(at(tx, ty)) && Math.hypot(TC(tx) - x, TC(ty) - y - 14) < 70 && inC(TC(tx), TC(ty) - 14, 10)) hitProp(tx, ty, 2);
+    if (f.blast) explodeAt(x + dx * 70, y + dy * 70 + 12, 26 + 8 * Math.min(8, f.blast), pw * (.3 + .1 * f.blast), { f, quiet: true });
+    return; }
+  if (W.g === 'turret') { const last = turrets[turrets.length - 1]; if (last && last.w === w && last.t < .9 && last.born) { last.pw += pw; return; }
+    let X = girl.x + dx * 36, Y = girl.y + dy * 26; if (solidAt(X / TS | 0, (Y - 4) / TS | 0) || at(X / TS | 0, (Y - 4) / TS | 0) === 'v') { X = girl.x; Y = girl.y + 2; }
+    turrets.push({ x: X, y: Y, t: 0, cd: .45, a: Math.atan2(dy, dx), pw, f, w, born: 1, T: W.tier, big, rec: 0 }); while (turrets.length > 2) { const q = turrets.shift(); for (let k = 0; k < 8; k++) sparks(q.x, q.y - 12, '#c8a050', 1); }
+    SFX.thunk(); tone(500, 900, .12, 'square', .03); return; }
+  if (W.g === 'moon') { if (moon && moon.w === w && moon.t < .9 && moon.born) { moon.pw += pw; return; }
+    moon = { t: 0, pw, f, w, born: 1, n: Math.min(6, 3 + (Math.log2(Math.max(1, f.fan * f.para)) | 0)), R: 54 * big, hit: new Map(), a: moon ? moon.a : 0, T: W.tier }; tone(900, 1500, .25, 'sine', .05); tone(1350, 2100, .3, 'sine', .03, .08); }
+}; }
+const moonPos = k => { const a = moon.a + k * 6.2832 / moon.n, r = moon.R * Math.min(1, moon.t * 4) * Math.min(1, (6 - moon.t) * 4 + .15); return [girl.x + Math.cos(a) * r, girl.y - 16 + Math.sin(a) * r * .8, a]; };
+{ const u0 = updateBolts; updateBolts = function (dt) {
+  if (kitST !== STAGE) { kitST = STAGE; turrets.length = 0; hornW.length = 0; moon = null; }
+  for (let i = hornW.length - 1; i >= 0; i--) if ((hornW[i].t += dt) > .34) hornW.splice(i, 1);
+  for (let i = turrets.length - 1; i >= 0; i--) { const q = turrets[i]; q.t += dt; q.cd -= dt; q.rec = Math.max(0, q.rec - dt * 8); if (q.t > 7) { turrets.splice(i, 1); SFX.clank(); for (let k = 0; k < 10; k++) sparks(q.x, q.y - 12, k % 2 ? '#c8a050' : '#8a8a9a', 1); continue; }
+    let best = null, bd = 240; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - q.x, h.y - q.y + 16); if (d < bd && (q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))) { bd = d; best = h; } }
+    if (!best) continue; const a = Math.atan2(best.y - q.y + 16, best.x - q.x); q.a += Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)) * Math.min(1, dt * 14);
+    if (q.cd <= 0) { q.cd = .32; q.rec = 1; bolts.push(mkShot('bolt', q.x + Math.cos(a) * 14, q.y - 16 + Math.sin(a) * 14, Math.cos(a) * 340, Math.sin(a) * 340, q.pw, q.f)); tone(700, 300, .07, 'square', .025); } }
+  if (moon) { const m = moon; m.t += dt; m.a += dt * 4.6; if (m.t > 6 || girl.hp <= 0) moon = null; else for (let k = 0; k < m.n; k++) { const [X, Y] = moonPos(k);
+    for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); damage(n, m.pw, X, Y, 'melee'); onHit(n, h, m.f, m.pw); } }
+    for (let i = fshots.length - 1; i >= 0; i--) if (Math.hypot(fshots[i].x - X, fshots[i].y - Y) < 14) { sparks(fshots[i].x, fshots[i].y, '#e8f0ff', 3); fshots.splice(i, 1); }
+    const tx = X / TS | 0, ty = (Y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, 2); } }
+  return u0(dt); }; }
+{ const x0 = window.extraObjs; window.extraObjs = function (objs) { if (x0) x0(objs); for (const q of turrets) objs.push({ y: q.y, d: () => drawTurret(q) }); }; }
+function drawTurret(q) { const x = q.x, y = q.y - (q.t < .15 ? (1 - q.t / .15) * 14 : 0), m = WA.metal(q.T), s = q.big; if (q.t > 5.6 && (time * 10 | 0) % 2) g.globalAlpha = .55;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(q.x, q.y + 1, 13, 5, 0, 0, 7); g.fill(); for (const [a, b] of [[-9, 0], [9, 0], [0, 3]]) { g.strokeStyle = '#1e1810'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + a, y + b); g.stroke(); g.strokeStyle = '#8a5a32'; g.lineWidth = 2; g.stroke(); }
+  g.save(); g.translate(x, y - 15); g.scale(s, s); g.fillStyle = '#1e1810'; g.fillRect(-7, -5, 14, 11); g.fillStyle = '#a87838'; g.fillRect(-6, -4, 12, 9); g.fillStyle = '#e0b860'; g.fillRect(-6, -4, 12, 2); g.rotate(q.a); g.fillStyle = '#14141c'; g.fillRect(-4 - q.rec * 3, -4, 20, 8); g.fillStyle = m.M; g.fillRect(-3 - q.rec * 3, -3, 18, 6); g.fillStyle = m.L; g.fillRect(-3 - q.rec * 3, -3, 18, 2); g.fillStyle = '#14141c'; g.fillRect(12 - q.rec * 3, -4.5, 3, 9); if (q.rec > .6) { g.fillStyle = '#ffe29a'; g.beginPath(); g.arc(17, 0, 5, 0, 7); g.fill(); } g.restore();
+  g.save(); g.translate(x, y - 15); g.rotate(time * 3); g.fillStyle = '#c8a050'; for (let k = 0; k < 6; k++) { g.rotate(1.0472); g.fillRect(-1, -5, 2, 2); } g.beginPath(); g.arc(0, 0, 3.2, 0, 7); g.fill(); g.restore(); g.globalAlpha = 1; g.fillStyle = 'rgba(10,10,16,.7)'; g.fillRect(q.x - 10, q.y + 5, 20, 2); g.fillStyle = '#ffd27a'; g.fillRect(q.x - 10, q.y + 5, 20 * (1 - q.t / 7), 2); }
+const kitCol = f => f.fire ? '255,150,80' : f.ice ? '170,232,255' : f.shock ? '255,240,110' : f.poison ? '150,230,90' : null;
+{ const d0 = drawShots; drawShots = function () { d0();
+  for (const w of hornW) { const k = w.t / .34, c = kitCol(w.f) || '255,226,160'; for (let q = 0; q < 4; q++) { const r = w.R * (k * 1.1 - q * .13); if (r < 8 || r > w.R) continue; g.strokeStyle = `rgba(${c},${(1 - k) * (.95 - q * .2)})`; g.lineWidth = 5 - q; g.beginPath(); g.arc(w.x, w.y, r, w.a - w.half, w.a + w.half); g.stroke(); } }
+  if (moon) { const c = kitCol(moon.f), m = WA.metal(moon.T); for (let k = 0; k < moon.n; k++) { const [X, Y, a] = moonPos(k); g.strokeStyle = `rgba(${c || '200,220,255'},.3)`; g.lineWidth = 5; g.beginPath(); g.ellipse(girl.x, girl.y - 16, moon.R, moon.R * .8, 0, a - .55, a); g.stroke();
+    g.save(); g.translate(X, Y); g.rotate(a + time * 9); g.fillStyle = '#1a1c30'; g.beginPath(); g.arc(0, 0, 10, .6, 5.7); g.quadraticCurveTo(-4, 0, 8.2, 5.6); g.fill(); g.fillStyle = c ? `rgb(${c})` : m.L; g.beginPath(); g.arc(0, 0, 8.4, .7, 5.6); g.quadraticCurveTo(-4, 0, 6.4, 5.4); g.fill(); g.restore(); } } }; }
+// ---- 絵（武器） ----
+Object.assign(WA.D, {
+  horn(c, m) { c.lineCap = 'round'; const arc = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(5, 22); c.quadraticCurveTo(15, 27, 21, 14); c.stroke(); }; arc(8, '#6a4a28'); arc(6, '#c89a60'); c.strokeStyle = '#f0d8a0'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(6, 20.4); c.quadraticCurveTo(14, 24, 19, 13); c.stroke(); c.fillStyle = '#e8c890'; c.beginPath(); c.moveTo(17, 15); c.lineTo(15, 3); c.lineTo(30, 7); c.lineTo(24, 17); c.fill(); c.fillStyle = '#3a2414'; c.beginPath(); c.ellipse(22.5, 5.6, 7.2, 3, .26, 0, 7); c.fill(); c.strokeStyle = m.M; c.lineWidth = 2; c.stroke(); c.strokeStyle = m.L; c.lineWidth = .8; c.stroke(); for (const [x, y, a] of [[9, 23.6, .1], [17, 20, -.9]]) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = m.D; c.fillRect(-1.6, -4.4, 3.2, 8.8); c.fillStyle = m.L; c.fillRect(-1, -4, 1.4, 8); c.restore(); } c.fillStyle = m.M; c.beginPath(); c.arc(4, 21.5, 2.4, 0, 7); c.fill(); },
+  turret(c, m) { for (const [a, b] of [[5, 30], [27, 30], [16, 31]]) { c.strokeStyle = '#4a2c16'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(16, 18); c.lineTo(a, b); c.stroke(); c.strokeStyle = '#a8703e'; c.lineWidth = 2; c.stroke(); } c.fillStyle = '#6a4a1e'; c.fillRect(6, 9, 16, 12); c.fillStyle = '#c89a48'; c.fillRect(7, 10, 14, 10); c.fillStyle = '#ffe29a'; c.fillRect(7, 10, 14, 2); c.save(); c.translate(17, 13); c.rotate(-.28); c.fillStyle = m.D; c.fillRect(-6, -5, 21, 10); c.fillStyle = m.M; c.fillRect(-5, -4, 19, 8); c.fillStyle = m.L; c.fillRect(-5, -4, 19, 2.4); c.fillStyle = m.D; c.fillRect(10, -5.6, 4, 11.2); c.fillStyle = '#14141c'; c.fillRect(13.4, -2, 2, 4); c.restore(); c.save(); c.translate(10, 16); c.fillStyle = '#6a4a1e'; for (let k = 0; k < 8; k++) { c.rotate(.7854); c.fillRect(-1.2, -6, 2.4, 3); } c.beginPath(); c.arc(0, 0, 4.2, 0, 7); c.fill(); c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(0, 0, 2.2, 0, 7); c.fill(); c.restore(); },
+  moon(c, m) { c.strokeStyle = 'rgba(200,220,255,.55)'; c.lineWidth = 1.4; c.beginPath(); c.arc(16, 16, 12, 0, 7); c.stroke(); const cr = (x, y, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = m.D; c.beginPath(); c.arc(0, 0, r + 1, .6, 5.7); c.quadraticCurveTo(-r * .4, 0, r * .82, r * .56); c.fill(); c.fillStyle = m.M; c.beginPath(); c.arc(0, 0, r, .7, 5.6); c.quadraticCurveTo(-r * .42, 0, r * .74, r * .62); c.fill(); c.strokeStyle = m.L; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r - .8, 2, 4.6); c.stroke(); c.restore(); }; cr(16, 6.5, 6, 1.2); cr(7, 22, 6, 3.4); cr(25, 22, 6, 5.5); c.fillStyle = '#ffe9a0'; c.beginPath(); c.arc(16, 17, 2.6, 0, 7); c.fill(); },
+});

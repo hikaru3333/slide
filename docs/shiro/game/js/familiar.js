@@ -15,6 +15,9 @@ Object.assign(FAMDEF, {
   hawk:       { cat: 'attack', eff: 'bomb',  R: 85,  pow: 20, spd: 300, cd: 3,   pR: 190, pPow: 5,  pCd: 1.5, cap: 20, from: 18 },
   hydra:      { cat: 'attack', eff: 'duo',   R: 85,  pow: 22, spd: 200, cd: 3,   pR: 150, pPow: 6,  pCd: 1.1, cap: 99, from: 19 },
   timemoth:   { cat: 'hinder', eff: 'time',  R: 170, dur: 3,   spd: 280, cd: 6,   prc: 8, pow: 8, cap: 99, from: 20 },
+  puffer:     { cat: 'attack', eff: 'spike', R: 80,  pow: 10, spd: 170, cd: 3,   pR: 92,  pPow: 2.6, pCd: 1.3, cap: 13, from: 8 },
+  octopus:    { cat: 'hinder', eff: 'web',   R: 90,  dur: 3.4, spd: 175, cd: 3.4, prc: 2, pow: 5, cap: 14, from: 9 },
+  turtle:     { cat: 'guard', def: 'block',  base: .40, max: .70, pow: 20, spd: 140, cd: 2.8, cap: 17, from: 13 },
   bellbat:    { cat: 'hinder', eff: 'shock', R: 150, dur: 2.6, spd: 270, cd: 3.6, prc: 9.5, pow: 9, cap: 99, from: 22 },
   dawndragon: { cat: 'attack', eff: 'dawn',  R: 90,  pow: 26, spd: 260, cd: 3,   pR: 210, pPow: 7.5,  pCd: 1.3, cap: 99, from: 20 },
 });
@@ -24,7 +27,7 @@ for (const [t, p] of [['bird', 1], ['firefly', 1.2], ['weaver', 1.2], ['moth', 1
 for (const [t, P] of Object.entries({
   bat: 7.5, wyvern: 5.5, thunderbird: 20, icedrake: 26, salamander: 160, owlet: 470, hawk: 1900, hydra: 2400, dawndragon: 4000,
   beetle: 5.5, stag: 6, scarab: 10, pillbug: 7.5, griffin: 380, swan: 1100,
-  bird: 4, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 2600, bellbat: 3400 })) FAMDEF[t].P = P;
+  bird: 4, firefly: 6, weaver: 5, moth: 10, frostmoth: 10, jelly: 200, mandrake: 330, mirrorfox: 900, timemoth: 2600, bellbat: 3400, puffer: 52, octopus: 70, turtle: 210 })) FAMDEF[t].P = P;
 for (const t in FAMDEF) if (!FAM_T.includes(t)) { FAM_T.push(t); FAM_CD[t] = FAMDEF[t].cd; }
 
 // ================= 使い魔に挿したカード =================
@@ -57,14 +60,16 @@ famHit = function (n) {
   if (D.cat === 'hinder') {
     const L = famTargets(h.x, h.y, D.R); if (!L.includes(n)) L.push(n); rings.push({ x: h.x, y: h.y + 10, r: D.R, t: 0, dur: .4, wave: true });
     for (const m of L) { damage(m, pw, bird.x, bird.y, t === 'jelly' ? 'shock' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, D.eff === 'time' ? 'ice' : D.eff, famDur(t)); } }
-    if (t === 'jelly') { for (const m of L.slice(0, 8)) { const q = enemyHitbox(m); zaps.push({ x0: h.x, y0: h.y - 14, x1: q.x, y1: q.y, t: 0 }); } tone(1800, 500, .25, 'square', .03); }
+    if (t === 'octopus') { inkAtU(h.x, h.y + 10, D.R, famDur(t)); }
+    else if (t === 'jelly') { for (const m of L.slice(0, 8)) { const q = enemyHitbox(m); zaps.push({ x0: h.x, y0: h.y - 14, x1: q.x, y1: q.y, t: 0 }); } tone(1800, 500, .25, 'square', .03); }
     else if (t === 'bellbat') { for (let k = 0; k < 3; k++) later(.02 + k * .1, () => rings.push({ x: h.x, y: h.y + 10, r: D.R * (.5 + k * .28), t: 0, dur: .35, wave: true })); tone(660, 650, .7, 'sine', .06); tone(1320, 1310, .5, 'sine', .03); tone(1980, 1960, .3, 'triangle', .015); }
     else if (t === 'mandrake') { for (const m of L) for (let k = 0; k < 5; k++) roots.push({ x: m.x + (k - 2) * 7, y: m.y + 3, t: -k * .03, life: 1 + famDur(t) * .3, s: Math.random() * 6 }); tone(140, 70, .4, 'sawtooth', .05); }
     else if (t === 'mirrorfox') { for (let k = 0; k < 18; k++) { const a = k / 18 * 6.28; parts.push({ x: h.x, y: h.y, vx: Math.cos(a) * D.R * 2, vy: Math.sin(a) * D.R * 1.6, life: .45, col: k % 3 ? '#c0f0ff' : '#ffb0e0', g: 0 }); } tone(1200, 2200, .3, 'sine', .04); }
     else if (t === 'timemoth') { TSTOP = Math.max(TSTOP, 1.6 * ccRate(n, famPrc(t)) + .02 * famLv(t)); tone(1200, 200, .7, 'sine', .06); tone(600, 100, .8, 'triangle', .04, .1); }
     return; }
   if (D.cat === 'guard') { damage(n, pw, bird.x, bird.y - 30, 'heavy'); shake = Math.max(shake, 6); hitStop = .05; SFX.slam(); for (const m of famTargets(h.x, h.y, 60)) if (m !== n) damage(m, pw * .5, bird.x, bird.y, 'heavy'); for (let k = 0; k < 20; k++) sparks(h.x, h.y, t === 'swan' ? '#ffffff' : k % 2 ? '#ffd27a' : '#fff0c0', 1); if (!big) { ccMark(n, 3); n.stun = Math.max(n.stun || 0, 1); } return; }
-  if (t === 'salamander') { for (const m of famTargets(h.x, h.y, D.R)) damage(m, pw, bird.x, bird.y, 'fire'); for (let k = 0; k < 7; k++) flame(h.x + (Math.random() - .5) * D.R * 1.4, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .06); fireRing2(h.x, h.y, D.R, '#ff8a3d'); noise(.5, .07, 800); }
+  if (t === 'puffer') { spikeU(h.x, h.y, D.R, pw); shake = Math.max(shake, 5); }
+  else if (t === 'salamander') { for (const m of famTargets(h.x, h.y, D.R)) damage(m, pw, bird.x, bird.y, 'fire'); for (let k = 0; k < 7; k++) flame(h.x + (Math.random() - .5) * D.R * 1.4, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .06); fireRing2(h.x, h.y, D.R, '#ff8a3d'); noise(.5, .07, 800); }
   else if (t === 'owlet') { const L = nearFoes(h.x, h.y, D.R); if (!L.length) L.push(n); for (let k = 0; k < D.n; k++) quill('feather', bird.x, bird.y, L[k % L.length], pw, { sp: (k - (D.n - 1) / 2) * .5 }); tone(1600, 700, .2, 'triangle', .04); }
   else if (t === 'hawk') { explodeAt(h.x, h.y + 10, D.R, pw); shake = Math.max(shake, 9); }
   else if (t === 'hydra') { for (const m of famTargets(h.x, h.y, D.R)) { damage(m, pw * .5, bird.x, bird.y, 'fire'); damage(m, pw * .5, bird.x, bird.y, 'ice'); ccMark(m, 5); m.chill = Math.max(m.chill || 0, 2.5); } for (let k = 0; k < 6; k++) flame(h.x + (Math.random() - .5) * D.R * 1.3, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .05); fireRing2(h.x, h.y, D.R, '#ff8a3d', '#bfe8ff'); noise(.4, .07, 700); tone(2600, 1400, .25, 'triangle', .04); }
@@ -73,38 +78,58 @@ famHit = function (n) {
 function fireRing2(x, y, R, c1, c2) { rings.push({ x, y: y + 10, r: R, t: 0, dur: .35, wave: true }); for (let k = 0; k < 26; k++) { const a = Math.random() * 6.28, v = R * (1 + Math.random() * 1.6); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .75, life: .4, col: c2 && k % 2 ? c2 : k % 3 ? c1 : '#fff0c0', g: 0 }); } }
 const _famPassiveF = famPassive;
 famPassive = function (dt) {
-  const t = S.eq.fam, D = FAMDEF[t]; if (!D || !D.from) return _famPassiveF(dt);
+  const t = S.eq.fam, D = FAMDEF[t]; if (D && D.cat === 'hinder') return hinderNear(dt, t, D); if (!D || !D.from) return _famPassiveF(dt);
   if (bird.st !== 'shoulder' || !curFam()) return;
   if (D.heal) { if (girl.hp >= girl.maxHp || girl.hp <= 0) { S.famH = 0; return; } S.famH = (S.famH || 0) + dt * (1 + .04 * famLv(t)); if (S.famH >= D.heal) { S.famH = 0; girl.hp = Math.min(girl.maxHp, girl.hp + 1); SFX.heal(); for (let k = 0; k < 8; k++) parts.push({ x: bird.x + (Math.random() - .5) * 20, y: bird.y, vx: (Math.random() - .5) * 20, vy: 18, life: .9, col: '#ffffff', g: 0 }); } return; }
   if (D.cat !== 'attack') return;
   S.famT = (S.famT || 0) - dt; if (S.famT > 0) return; const L = nearFoes(girl.x, girl.y - 16, D.pR); if (!L.length) { S.famT = .2; return; }
   const n = L[0], h = enemyHitbox(n), pw = D.pPow * famPow(t) * famMul(t); S.famT = D.pCd / famSpd(t);
-  if (t === 'salamander') quill('fire', bird.x, bird.y - 6, n, pw, { R: 34 });
+  if (t === 'puffer') spikeU(girl.x, girl.y - 16, D.pR, pw);
+  else if (t === 'salamander') quill('fire', bird.x, bird.y - 6, n, pw, { R: 34 });
   else if (t === 'owlet') for (let k = 0; k < 3; k++) quill('feather', bird.x, bird.y - 6, L[k % L.length], pw, { sp: (k - 1) * .6 });
   else if (t === 'hawk') quill('shell', bird.x, bird.y - 6, n, pw, { R: 50 });
   else if (t === 'hydra') { S.famK = (S.famK || 0) + 1; quill(S.famK % 2 ? 'fire' : 'frost', bird.x, bird.y - 6, n, pw, { R: 40 }); }
   else if (t === 'dawndragon') dawnBeam(bird.x, bird.y - 8, h.x, h.y, pw, 2.5);
 };
-const roots = [];
+const roots = [], inks = [];
+// 妨害系：肩にいる間、すぐ近くまで来た敵へ自動で妨害する。ダメージも効く時間も、飛ばしたとき（Q）の半分
+const HN_R = 74;
+function hinderNear(dt, t, D) {
+  if (bird.st !== 'shoulder' || !curFam()) return; S.famT = (S.famT || 0) - dt; if (S.famT > 0) return;
+  let L = nearFoes(girl.x, girl.y - 16, HN_R); if (!L.length) { S.famT = .2; return; } S.famT = D.cd * .75; L = D.R ? L.slice(0, 8) : L.slice(0, 1);
+  const P = famPow(t), pw = .5 * (D.from ? D.pow * P * famMul(t) : t === 'bird' ? (1 + 2 * famLv('bird')) * P : 2 * P), eff = D.eff === 'time' ? 'ice' : D.eff, du = famDur(t) * .5;
+  const col = { shock: '#fff07a', web: t === 'octopus' ? '#6a5a9a' : '#f0f0ff', conf: '#e0a0ff', ice: '#c8f0ff' }[eff];
+  if (D.R) { rings.push({ x: girl.x, y: girl.y - 4, r: HN_R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; parts.push({ x: girl.x, y: girl.y - 14, vx: Math.cos(a) * 190, vy: Math.sin(a) * 150, life: .32, col, g: 0 }); } }
+  for (const m of L) { const h = enemyHitbox(m); damage(m, pw, girl.x, girl.y - 16, eff === 'shock' ? 'shock' : eff === 'ice' ? 'ice' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, eff, du); } if (!D.R || eff === 'shock') zaps.push({ x0: bird.x, y0: bird.y - 6, x1: h.x, y1: h.y, t: 0 }); }
+  tone(eff === 'ice' ? 2400 : eff === 'web' ? 500 : 1500, eff === 'conf' ? 1900 : 800, .14, 'triangle', .03);
+}
+// 針ふぐ：ふくらんで、まわり全部に針
+function spikeU(x, y, R, dmg) { for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283 + Math.random() * .1; parts.push({ x: x + Math.cos(a) * 8, y: y + Math.sin(a) * 8, vx: Math.cos(a) * R * 3.4, vy: Math.sin(a) * R * 3, life: .28, col: k % 3 ? '#fff0c0' : '#ffb84a', g: 0, s: 3 }); } rings.push({ x, y: y + 10, r: R, t: 0, dur: .22, wave: true }); for (const m of famTargets(x, y, R)) damage(m, dmg, x, y, 'bolt'); S.famPuff = time + .35; tone(520, 180, .16, 'triangle', .05); noise(.08, .03, 3000); }
+// 墨だこ：墨だまり。入った敵は足が鈍り、ねらいを外しやすい
+function inkAtU(x, y, R, dur) { if (inks.length > 5) inks.shift(); inks.push({ x, y, R, t: 0, dur: Math.min(6, 2 + dur * .5), s: Math.random() * 9 }); for (let k = 0; k < 16; k++) { const a = Math.random() * 6.283, v = 60 + Math.random() * 120; parts.push({ x, y: y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .7 - 30, life: .45, col: k % 3 ? '#2a2448' : '#6a5a9a', g: 160, s: 3 }); } tone(180, 90, .25, 'sine', .06); }
+// 水晶亀：守ったとき、まわりの敵へ水晶のかけらを飛ばす（カードがなくても）
+{ const g0 = window.famGuarded; let last = -9; window.famGuarded = () => { if (S.eq.fam === 'turtle' && time - last > .5) { last = time; const D = FAMDEF.turtle, L = nearFoes(girl.x, girl.y - 16, 200), pw = D.pow * .8 * famPow('turtle') * famMul('turtle'); for (let k = 0; k < Math.min(6, L.length * 2); k++) quill('shard', girl.x, girl.y - 20, L[k % L.length], pw, { sp: (k - 2.5) * .5 }); if (L.length) tone(2200, 1500, .25, 'triangle', .04); } return g0(); }; }
 const _updBoltsF = updateBolts;
 updateBolts = function (dt) {
   _updBoltsF(dt);
+  for (let i = inks.length - 1; i >= 0; i--) { const q = inks[i]; q.t += dt; if (q.t > q.dur) { inks.splice(i, 1); continue; } for (const m of enemies) if (m.hp > 0 && !isBig(m) && Math.hypot(m.x - q.x, (m.y - q.y) * 1.3) < q.R) { m.chill = Math.max(m.chill || 0, .3); if (!(m.conf > 0) && Math.random() < dt * .5) { m.conf = .7; m.confA = Math.random() * 6.28; } } }
   for (let i = roots.length - 1; i >= 0; i--) { roots[i].t += dt; if (roots[i].t > roots[i].life) roots.splice(i, 1); }
   for (let i = quills.length - 1; i >= 0; i--) { FAMF = null; const q = quills[i]; q.t += dt; if (q.t > 2.2 || STAGE !== (q.s || (q.s = STAGE))) { quills.splice(i, 1); continue; }
     if (!(q.n.hp > 0)) { const L = nearFoes(q.x, q.y, 140); if (!L.length) { quills.splice(i, 1); continue; } q.n = L[0]; }
     const h = enemyHitbox(q.n), a = Math.atan2(h.y - q.y, h.x - q.x), c = Math.atan2(q.vy, q.vx); let da = a - c; da = Math.atan2(Math.sin(da), Math.cos(da)); const na = c + Math.max(-1, Math.min(1, da)) * (6 + q.t * 14) * dt, sp = 230 + q.t * 200; q.vx = Math.cos(na) * sp; q.vy = Math.sin(na) * sp; q.x += q.vx * dt; q.y += q.vy * dt;
-    if (q.kind !== 'feather' && Math.random() < .7) parts.push({ x: q.x, y: q.y, vx: 0, vy: -10, life: .3, col: q.kind === 'frost' ? '#bfe8ff' : q.kind === 'shell' ? 'rgba(170,160,160,.6)' : Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 });
+    if (q.kind !== 'feather' && q.kind !== 'shard' && Math.random() < .7) parts.push({ x: q.x, y: q.y, vx: 0, vy: -10, life: .3, col: q.kind === 'frost' ? '#bfe8ff' : q.kind === 'shell' ? 'rgba(170,160,160,.6)' : Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 });
     if (Math.hypot(h.x - q.x, h.y - q.y) < h.r + 6) { quills.splice(i, 1); FAMF = q.f || null; FAMN = 0; // 撃ったときのカードの効き目で当たる
-      if (q.kind === 'feather') { damage(q.n, q.dmg, q.x, q.y, 'bolt'); sparks(q.x, q.y, '#efe0c0', 2); }
+      if (q.kind === 'feather' || q.kind === 'shard') { damage(q.n, q.dmg, q.x, q.y, 'bolt'); sparks(q.x, q.y, q.kind === 'shard' ? '#a8f0e8' : '#efe0c0', 3); }
       else if (q.kind === 'shell') explodeAt(q.x, q.y + 10, q.R, q.dmg, { quiet: 1 });
       else { const ice = q.kind === 'frost'; for (const m of famTargets(q.x, q.y, q.R)) { damage(m, q.dmg, q.x, q.y, ice ? 'ice' : 'fire'); if (ice) { ccMark(m, 5); m.chill = Math.max(m.chill || 0, 1.5); } } for (let k = 0; k < 10; k++) sparks(q.x, q.y, ice ? '#e8fbff' : '#ffb060', 1); } } }
   FAMF = null;
 };
 const _drawShotsF = drawShots;
-drawShots = function () { _drawShotsF();
+drawShots = function () { for (const q of inks) { const k = Math.min(1, q.t * 5) * Math.min(1, (q.dur - q.t) * 2); g.fillStyle = `rgba(30,24,56,${.5 * k})`; g.beginPath(); for (let a = 0; a <= 24; a++) { const b = a / 24 * 6.283, r = q.R * k * (.8 + .13 * Math.sin(b * 5 + q.s) + .07 * Math.sin(b * 9 + q.s * 2)); g.lineTo(q.x + Math.cos(b) * r, q.y + Math.sin(b) * r / 1.3); } g.fill(); g.fillStyle = `rgba(130,115,190,${.28 * k})`; g.beginPath(); g.ellipse(q.x - q.R * .25, q.y - q.R * .22, q.R * .3, q.R * .1, -.2, 0, 7); g.fill(); } _drawShotsF();
   for (const r of roots) { if (r.t < 0) continue; const k = Math.min(1, r.t * 6) * Math.min(1, (r.life - r.t) * 4), H = 16 * k; g.strokeStyle = '#4a3018'; g.lineWidth = 3; g.beginPath(); g.moveTo(r.x, r.y); g.quadraticCurveTo(r.x + Math.sin(r.s) * 6, r.y - H * .6, r.x + Math.sin(r.s + 1) * 5, r.y - H); g.stroke(); g.strokeStyle = '#7ab04a'; g.lineWidth = 1; g.stroke(); }
   for (const q of quills) { const a = Math.atan2(q.vy, q.vx); g.save(); g.translate(q.x, q.y); g.rotate(a);
     if (q.kind === 'feather') { g.fillStyle = '#6a4a2a'; g.fillRect(-7, -.5, 13, 1); g.fillStyle = '#e8d0a0'; g.beginPath(); g.moveTo(7, 0); g.lineTo(1, -2.5); g.lineTo(-6, -1.5); g.lineTo(-6, 1.5); g.lineTo(1, 2.5); g.fill(); }
+    else if (q.kind === 'shard') { g.fillStyle = '#1a4a50'; g.beginPath(); g.moveTo(8, 0); g.lineTo(0, -4); g.lineTo(-7, 0); g.lineTo(0, 4); g.fill(); g.fillStyle = '#8af0e0'; g.beginPath(); g.moveTo(6, 0); g.lineTo(0, -2.6); g.lineTo(-5, 0); g.lineTo(0, 2.6); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(-1, -1, 4, 1); }
     else if (q.kind === 'shell') { g.fillStyle = '#1a1a22'; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill(); g.fillStyle = '#8a8a9a'; g.fillRect(-1, -3, 2, 2); }
     else { const f = q.kind === 'fire'; g.fillStyle = f ? '#ff6a2a' : '#7ac8ff'; g.beginPath(); g.moveTo(6, 0); g.quadraticCurveTo(0, -6, -10, 0); g.quadraticCurveTo(0, 6, 6, 0); g.fill(); g.fillStyle = f ? '#ffe090' : '#ffffff'; g.beginPath(); g.arc(1, 0, 2.5, 0, 7); g.fill(); } g.restore(); }
 };
@@ -142,6 +167,9 @@ const FA = (() => {
     hawk(c, f) { const u = f * 6; P(c, '#4a5468', 14, 14, 9, 7 - u, 0, 6 - u, 2, 10 - u * .7, 1, 13 - u * .5, 5, 15 - u * .2, 5, 18, 12, 19); P(c, '#8a96ac', 14, 14, 9, 7 - u, 2, 7 - u, 8, 12 - u * .4); R(c, '#c83a2a', 4, 9 - u * .7, 3, 2); P(c, '#3a4254', 9, 20, 1, 24, 3, 27, 12, 23); E(c, '#5a667c', 15, 19, 7, 5); for (let k = 0; k < 3; k++) R(c, '#c8a050', 11 + k * 3, 18, 1.4, 1.4); R(c, '#2a2e3a', 12, 22, 13, 4); R(c, '#7a8498', 12, 22, 13, 1.4); R(c, '#14141c', 24, 21.5, 3, 5); E(c, '#6a768c', 22, 12, 4.4, 4); R(c, '#c83a2a', 19, 8, 6, 2); P(c, '#e0a83a', 25, 11, 31, 14, 27, 16, 25, 14.5); R(c, '#14141c', 21, 11, 5, 2.4); R(c, '#ff5a3a', 23, 11, 2, 2); },
     hydra(c, f) { wing(c, 13, 16, 1, f, '#3a5a3a', '#7ab86a', '#4a8a4c'); L(c, '#3a7a4a', 3, 11, 23, 5, 27, 2, 24); E(c, '#4a9a5a', 14, 21, 7, 5); E(c, '#d8f0a0', 15, 23.5, 4.5, 2.2); L(c, '#c8502c', 3.8, 16, 19, 18, 13, 17, 8); L(c, '#4a9ac8', 3.8, 19, 20, 24, 18, 25, 14); E(c, '#d85a34', 18, 6, 4, 3.2); R(c, '#d85a34', 19, 6, 6, 3); P(c, '#ffd166', 15, 5, 12, 1, 18, 3); eye(c, 18, 4, '#fff06a'); R(c, '#ffd166', 24, 9, 2, 1.5); E(c, '#5ab0dc', 26, 12.5, 3.8, 3); R(c, '#5ab0dc', 26, 12.5, 5.5, 3); P(c, '#ffffff', 23, 11, 21, 7, 26, 10); eye(c, 26, 10.5, '#ffffff'); L(c, '#2a5a34', 2, 11, 25, 10, 29); L(c, '#2a5a34', 2, 18, 25, 18, 29); },
     timemoth(c, f) { const w = 1 - Math.abs(f) * .28; for (const s of [-1, 1]) { P(c, '#c8963a', 16, 14, 16 + s * 5 * w, 2, 16 + s * 14 * w, 1, 16 + s * 15 * w, 11, 16 + s * 8 * w, 17); P(c, '#fff0c8', 16, 14, 16 + s * 6 * w, 4, 16 + s * 12.5 * w, 3, 16 + s * 13 * w, 10, 16 + s * 8 * w, 15); P(c, '#6a5ab8', 16, 16, 16 + s * 11 * w, 17, 16 + s * 12 * w, 25, 16 + s * 8 * w, 29, 16 + s * 4 * w, 23); P(c, '#b0a0f0', 16, 17, 16 + s * 9 * w, 18, 16 + s * 9 * w, 24, 16 + s * 5 * w, 21); E(c, '#2a2438', 16 + s * 9.5 * w, 8, 3.4 * w, 3.4); E(c, '#fffbe8', 16 + s * 9.5 * w, 8, 2.6 * w, 2.6); L(c, '#2a2438', .9, 16 + s * 9.5 * w, 8, 16 + s * 9.5 * w, 6); L(c, '#2a2438', .9, 16 + s * 9.5 * w, 8, 16 + s * 11 * w, 8.7); } E(c, '#8a6420', 16, 17, 2.2, 7.5); for (let k = 0; k < 3; k++) R(c, '#ffe29a', 14, 14 + k * 3, 4, 1); E(c, '#ffe29a', 16, 9, 2.6, 2.3); L(c, '#ffe29a', 1, 15, 8, 12, 3, 10, 3); L(c, '#ffe29a', 1, 17, 8, 20, 3, 22, 3); },
+    puffer(c, f) { const r = 9 + f * 1.2; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; P(c, k % 2 ? '#fff0c0' : '#e8b050', 15 + Math.cos(a - .16) * r, 16 + Math.sin(a - .16) * r * .92, 15 + Math.cos(a) * (r + 5), 16 + Math.sin(a) * (r + 5) * .92, 15 + Math.cos(a + .16) * r, 16 + Math.sin(a + .16) * r * .92); } P(c, '#e8963a', 5, 16, 0, 11 + f * 2, 1, 16, 0, 21 - f * 2); E(c, '#e8a83a', 15, 15.5, r, r * .92); E(c, '#fff6e0', 16, 19.5, r * .8, r * .52); for (const [x, y] of [[10, 10], [15, 8], [8, 14], [14, 12]]) E(c, '#a8641c', x, y, 1.5, 1.2); P(c, '#c87a28', 13, 17, 8, 20 + f, 13, 21); E(c, '#ffffff', 20, 13.5, 3, 3); E(c, '#201828', 21, 13.5, 1.6, 1.8); R(c, '#ffffff', 21, 12.5, 1, 1); E(c, '#d8604a', 24, 18, 1.8, 1.4); E(c, '#ffb0a0', 19, 18, 1.5, 1); },
+    octopus(c, f) { for (let k = 0; k < 6; k++) { const x = 6.5 + k * 3.8, w = Math.sin(k * 1.7 + f * 2) * 2.2; L(c, '#4a3a7a', 3.4, 16 + (x - 16) * .7, 17, x + w * .4, 23, x + w + (x < 16 ? -2 : 2), 28); L(c, '#8a74c8', 1.6, 16 + (x - 16) * .7, 17, x + w * .4, 23, x + w + (x < 16 ? -2 : 2), 28); R(c, '#e0c8ff', x + w * .4 - .5, 23, 1.2, 1.2); } E(c, '#5a4894', 16, 11, 8.6, 9); E(c, '#8a74c8', 14.4, 9, 6, 6.2); E(c, '#b8a4ec', 12.6, 6.4, 2.4, 1.8); E(c, '#ffffff', 12.6, 13.6, 2.7, 2.9); E(c, '#ffffff', 19.6, 13.6, 2.7, 2.9); E(c, '#1a1228', 13.1, 14, 1.5, 1.8); E(c, '#1a1228', 20, 14, 1.5, 1.8); E(c, '#2a2050', 16.2, 18, 1.6, 1.3); E(c, 'rgba(255,140,190,.6)', 10, 17, 1.4, .9); E(c, 'rgba(255,140,190,.6)', 22.4, 17, 1.4, .9); },
+    turtle(c, f) { for (const [x, o] of [[8, f], [21, -f]]) { L(c, '#3a6a4a', 3.6, x, 22, x - 1 + o, 28); R(c, '#8ac890', x - 2.6 + o, 27, 3.4, 1.4); } P(c, '#4a8a5a', 5, 21, 0, 23 + f * .5, 5, 24); E(c, '#5aa06a', 26, 17.5, 4.4, 3.8); E(c, '#8ad09a', 25.6, 16, 2.6, 1.6); eye(c, 26, 15, '#80fff0'); R(c, '#2a4a34', 27, 19, 3, 1); E(c, '#2a5a60', 14, 21, 10.5, 4); P(c, '#1e5a64', 3, 21, 6, 13, 14, 9, 22, 13, 25, 21); P(c, '#3aa0a0', 5, 20, 8, 14, 14, 11, 14, 20); for (const [x, y, h, w] of [[9, 15, 9, 3], [14, 12, 12, 3.6], [19, 15, 8, 2.8]]) { P(c, '#4ac8c0', x - w, y, x - w * .5, y - h * .7, x + .4, y - h, x + w, y - h * .5, x + w, y); P(c, '#c8fff4', x - w * .6, y, x - w * .3, y - h * .65, x + .2, y - h * .9, x, y); } R(c, '#c8e8c0', 5, 20.4, 19, 1.4); },
     bellbat(c, f) { const u = f * 6; for (const s of [-1, 1]) { P(c, '#2e2a4a', 16, 13, 16 + s * 6, 7 - u, 16 + s * 15, 5 - u, 16 + s * 14, 15 - u * .3, 16 + s * 11, 13 - u * .3, 16 + s * 9, 18, 16 + s * 5, 16); P(c, '#5a5488', 16, 13, 16 + s * 6, 8 - u, 16 + s * 11, 9 - u * .7, 16 + s * 7, 15); } E(c, '#3e3a62', 16, 14, 4.6, 5); P(c, '#3e3a62', 12, 11, 11, 4, 15, 8); P(c, '#3e3a62', 20, 11, 21, 4, 17, 8); P(c, '#e0a0b8', 12.6, 9, 12, 5.5, 14.4, 8); P(c, '#e0a0b8', 19.4, 9, 20, 5.5, 17.6, 8); eye(c, 13, 12); eye(c, 18, 12); R(c, '#6a4a1a', 15, 18, 2, 3); P(c, '#c8963a', 11, 28, 12.4, 22, 16, 20, 19.6, 22, 21, 28); P(c, '#ffe29a', 12.6, 27, 13.6, 22.6, 15, 21.4, 14.6, 27); R(c, '#8a6020', 10, 27.5, 12, 1.8); E(c, '#5a3c14', 16 + f, 30, 1.6, 1.4); },
     dawndragon(c, f) { wing(c, 14, 13, 1.05, f, '#c8782a', '#ffc070', '#f07a5a'); L(c, '#e8a850', 3.4, 12, 21, 6, 26, 2, 24, 3, 20); P(c, '#fff4c8', 3, 21, 0, 17, 4, 15, 6, 19); E(c, '#f0c060', 15, 19.5, 6.8, 5.2); E(c, '#fff4d8', 16.5, 21.5, 4.6, 2.8); for (let k = 0; k < 3; k++) P(c, '#ff7a6a', 9 + k * 3, 16, 9 + k * 3, 11, 12 + k * 3, 15); L(c, '#f0c060', 4.6, 19, 17, 22, 12, 23, 9); E(c, '#ffd87a', 24, 8, 4.6, 3.6); R(c, '#ffd87a', 25, 8, 6, 3.6); P(c, '#ffffff', 22, 6, 17, 2, 24, 4); P(c, '#ffffff', 25, 5, 24, 0, 28, 5); eye(c, 25, 6, '#80f0ff'); R(c, '#a85a1c', 27, 10.5, 4, 1); wing(c, 19, 15, -.6, f, '#c8782a', '#ffd890', '#ff9a70'); E(c, '#80f0ff', 19, 18, 1.8, 1.8); L(c, '#c88a34', 2.2, 12, 24, 11, 28); L(c, '#c88a34', 2.2, 18, 24, 19, 28); },
   };
@@ -160,11 +188,11 @@ glyph = function (c, name, x, y, s = 1) {
 const _drawBirdF = drawBird;
 drawBird = function () {
   const t = S.eq.fam || 'bird'; if (!FA.A[t] || bird.st === 'broken' || bird.st === 'wind') return _drawBirdF();
-  const D = FAMDEF[t], air = ['fly', 'back', 'hop', 'pull'].includes(bird.st), hover = D.from || air, k = air ? 1 + (time * 14 | 0) % 3 : D.from ? [0, 1, 2, 3][(time * 7 | 0) % 4] : 0, im = FA.get(t, k), big = D.from ? 1 : .72, W = 34 * big;
+  const D = FAMDEF[t], air = ['fly', 'back', 'hop', 'pull'].includes(bird.st), hover = D.from || air, k = air ? 1 + (time * 14 | 0) % 3 : D.from ? [0, 1, 2, 3][(time * 7 | 0) % 4] : 0, im = FA.get(t, k), big = (D.from ? 1 : .72) * (t === 'puffer' && S.famPuff > time ? 1.4 : 1), W = 34 * big;
   let dir = girl.dir === 'left' ? -1 : 1; if (bird.st === 'fly' && bird.target) { const T = bird.target.enemy || bird.target; dir = T.x < bird.x ? -1 : 1; } else if (bird.st === 'back') dir = girl.x < bird.x ? -1 : 1;
   const bx = Math.round(bird.x + (bird.st === 'shoulder' && D.from ? -dir * 16 : 0)), by = Math.round(bird.y + 4 - W + (hover ? Math.sin(time * 4) * 2 : 0) + (D.from ? 1 : 0));
   g.save(); if (bird.cd > 0 && bird.st === 'shoulder') g.globalAlpha = .6; g.translate(bx, 0); g.scale(dir, 1); g.imageSmoothingEnabled = false; g.drawImage(im, -W / 2, by, W, W); g.restore();
-  if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070', bellbat: '#ffd890' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
+  if (D.from && Math.random() < .12) { const col = { salamander: '#ff8a3d', jelly: '#fff06a', owlet: '#e8d0a0', mandrake: '#8ae04a', griffin: '#ffd870', mirrorfox: '#c0f0ff', swan: '#ffffff', hawk: '#8a96ac', hydra: '#7ab86a', timemoth: '#ffe29a', dawndragon: '#ffc070', bellbat: '#ffd890', puffer: '#ffd890', octopus: '#8a74c8', turtle: '#8af0e0' }[t]; parts.push({ x: bird.x + (Math.random() - .5) * 24, y: bird.y - 8, vx: 0, vy: 12, life: .5, col, g: 0 }); }
 };
 
 // ---- カードの効き目を、体当たり（Q）と肩からの攻撃にかける。回数・数は倍率どおり（多すぎる分は一回の威力にまとめる）----
@@ -174,7 +202,7 @@ drawBird = function () {
   shot(n); if (f.inf) bird.cd *= .5;
   for (let j = 1; j < v; j++) later(j * .13, () => { if (S.eq.fam !== t) return; const h = enemyHitbox(n), m = n.hp > 0 ? n : nearFoes(h.x, h.y, 200)[0], c = bird.cd; if (m) shot(m); bird.cd = c; }); };
   const fp = famPassive; famPassive = function (dt) {
-    const c = curFam(); if (!c || famCat(c.t) !== 'attack') return fp(dt); const f = famFx(), M = famShots(f), m = Math.min(M, 5), X = famSoft(M) / m, was = S.famT || 0;
+    const c = curFam(); if (!c || !['attack', 'hinder'].includes(famCat(c.t))) return fp(dt); const f = famFx(), M = famShots(f), m = Math.min(M, 5), X = famSoft(M) / m, was = S.famT || 0;
     withFam(f, X, () => fp(dt)); if (was - dt > 0 || S.famT === .2) return; if (f.inf) S.famT *= .5;
     for (let j = 1; j < m; j++) later(j * .08, () => { if (S.eq.fam !== c.t) return; const T = S.famT; S.famT = 0; withFam(f, X, () => fp(0)); S.famT = T; }); };
   const ff = window.famFlySpeed; window.famFlySpeed = () => ff() * (1 + .3 * famFx().ghost); }
