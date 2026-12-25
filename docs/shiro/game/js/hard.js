@@ -41,6 +41,6 @@ function eliteLoot(n) {
 // ラスボス：カラクリ師の体力が尽きても、王の体が動くまでは倒れない。変身を飛ばして倒すこともできない
 { const f = defeat; defeat = function (n) { if (n.kind === 'tinkerer' && !hold20(n)) return; return f(n); }; }
 
-// ---- 当たったときの一瞬の止め：画面の外の出来事では止めない。続けて当たっても 0.16 秒に一度まで（連射や大勢を巻き込んだとき、カクカクしない） ----
+// ---- 当たったときの一瞬の止め：画面の外の出来事では止めない。続けて当たっても 0.45 秒に一度まで（連射や大勢を巻き込んだとき、カクカクしない） ----
 { const d = damage; let last = -9, deep = 0; damage = function (n, a, x, y, k) { if (deep) return d(n, a, x, y, k); const h0 = Math.max(0, hitStop); deep = 1; try { d(n, a, x, y, k); } finally { deep = 0; } if (hitStop <= h0) return;
-  if (n.x < cam.x - 30 || n.x > cam.x + VW + 30 || n.y < cam.y - 30 || n.y > cam.y + VH + 60 || (time >= last && time - last < .16)) hitStop = h0; else last = time; }; }
+  if (n.x < cam.x - 30 || n.x > cam.x + VW + 30 || n.y < cam.y - 30 || n.y > cam.y + VH + 60 || (time >= last && time - last < .45)) hitStop = h0; else last = time; }; }

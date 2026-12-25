@@ -81,7 +81,7 @@ window.boot = function () {
   toTitle(); fade = 1;
 };
 function toTitle() { mode = 'title'; loadSlots(); titleSel = SLOT - 1; titleConfirm = 0; titleDel = -1; }
-function openMap(n) { mode = 'map'; fade = 1; mapSel = [n, SAVE && SAVE.last, maxOpen()].find(k => k && ALL_ST.includes(k) && unlocked(k)) || 1; mapPos = null; }
+function openMap(n) { mapLook = 0; mode = 'map'; fade = 1; mapSel = [n, SAVE && SAVE.last, maxOpen()].find(k => k && ALL_ST.includes(k) && unlocked(k)) || 1; mapPos = null; }
 const maxOpen = () => { let m = 1; for (let n = 1; n <= STAGES_NOW; n++) if (unlocked(n)) m = n; return m; };
 
 // 面をクリアした（game.js から呼ばれる）
@@ -165,7 +165,10 @@ function mapDir(dx, dy) {
   let bs = -99, asg = []; const go = (i, used, sum, L) => { if (i === N.length) { if (sum > bs) { bs = sum; asg = L; } return; } for (let k = 0; k < 4; k++) if (!used.includes(k)) go(i + 1, [...used, k], sum + sc[i][k], [...L, k]); }; go(0, [], 0, []);
   const w = D4.map(d => dx * d[0] + dy * d[1]), k = w.indexOf(Math.max(...w)); let best = N[asg.indexOf(k)] || 0;
   if (!best) { let q = .55; N.forEach((n, i) => { if (sc[i][k] > q) { q = sc[i][k]; best = n; } }); }
-  if (best) { mapSel = best; SFX.pick && SFX.pick(); } else SFX.clank();
+  // 上に道がなければ、先のほうを見上げる（下で戻る）
+  const lk = mapLook; if (dy > Math.abs(dx) && mapLook > 0) { mapLook = Math.max(0, mapLook - 150); SFX.pick && SFX.pick(); return; }
+  if (!best && dy < 0 && -dy > Math.abs(dx) && mapSel >= 20 && mcam > MAP_TOP + 4) { mapLook = Math.min(1100, lk + 150); SFX.pick && SFX.pick(); return; }
+  if (best) { mapSel = best; mapLook = 0; SFX.pick && SFX.pick(); } else SFX.clank();
 }
 function mapMove(k) {
   const D = { arrowright: [1, 0], d: [1, 0], arrowleft: [-1, 0], a: [-1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] }[k];

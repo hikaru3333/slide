@@ -343,6 +343,12 @@ function hurtGirl(amt, fx, fy) {
   if (girl.hp <= 0 && S.heart > 0) { S.heart--; girl.hp = 1; girl.inv = 2.2; SFX.craft(); for (let k = 0; k < 30; k++) sparks(girl.x, girl.y - 20, k % 2 ? '#ffd27a' : '#ff6a5a', 1); return; }
   if (girl.hp <= 0) { mode = 'fall'; fade = 0; }
 }
+// 復活した場所が壁や柱の中だったら、いちばん近い、広く歩ける所へ出す（どの面でも）
+function freeGirl() {
+  const tx = girl.x / TS | 0, ty = (girl.y - 4) / TS | 0; if (!solidAt(tx, ty)) return;
+  const room = (x, y) => { const s = new Set(), q = [[x, y]]; while (q.length && s.size < 40) { const [a, b] = q.pop(), k = a + ',' + b; if (s.has(k) || solidAt(a, b)) continue; s.add(k); q.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } return s.size >= 25; };
+  for (let r = 1; r < 9; r++) { let best = null, bd = 1e9; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { if (Math.max(Math.abs(x), Math.abs(y)) !== r || solidAt(tx + x, ty + y) || !room(tx + x, ty + y)) continue; const d = x * x + y * y; if (d < bd) { bd = d; best = [tx + x, ty + y]; } } if (best) { girl.x = best[0] * TS + 16; girl.y = best[1] * TS + 20; return; } }
+}
 function respawn() {
   if (HOOK.respawn && STAGE !== 1) return HOOK.respawn();
   const cp = S.checkpoint === 'bench' ? [24.5, 4.2] : [2.5, 6.0];
@@ -527,14 +533,14 @@ const dirTo = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'lef
 function update(dt) {
   time += dt;
   if (hitStop > 0) { hitStop -= dt; return; }
-  if (mode === 'intro') { fade = Math.max(0, fade - dt * .6); if (fade === 0) mode = 'play'; }
+  if (mode === 'intro') { freeGirl(); fade = Math.max(0, fade - dt * .6); if (fade === 0) mode = 'play'; }
   if (mode === 'fall') { fade = Math.min(1, fade + dt * .8); if (fade >= 1) respawn(); }
   if (mode === 'next') { fade = Math.min(1, fade + dt * .7); if (fade >= 1) { if (window.stageClear) { fade = 1; mode = 'leaving'; stageClear(); } else { const f = window['startStage' + (STAGE + 1)]; if (f) f(); } } return; }
   if (mode === 'craft') { for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 60) * dt; p.life -= dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1); return; }
   // 足の鈍り（胞子・雪玉・ガスなど）は、どの面でも必ずここで減らす（長くても3秒）
   if (girl.slowT) girl.slowT = girl.slowT > 0 ? Math.max(0, Math.min(3, girl.slowT) - dt) : 0;
   if (mode === 'play') S.playT += dt; if (S.crankHint > 0) S.crankHint -= dt;
-  const FZ = HOOK.frozen && HOOK.frozen(); // 敵に時を止められている間は、少女も鳥も矢も動けない
+  const FZ = (HOOK.frozen && HOOK.frozen()) || girl.tsT > 0; // 敵に時を止められている間は、少女も鳥も矢も動けない
   if (!FZ) { updateGirl(dt); updateBird(dt); } if (STAGE === 1) updateGuard(dt); if (HOOK.update) HOOK.update(dt); if (window.secretUpdate) secretUpdate(dt);
   if (!FZ) updateBombs(dt);
   for (const n of enemies) updateEnemy(n, dt);

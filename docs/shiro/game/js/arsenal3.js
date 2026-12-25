@@ -13,7 +13,7 @@ Object.assign(RANGE_G, { cog: 230, bolter: 270 }); Object.assign(W_NAME, { cog: 
 
 // ---- 強さの表（21面〜）。武器の段階に合わせて一段2.2倍、さらに一面ごとに少しずつ硬く（11〜20面と同じ式の続き） ----
 for (let s = 21; s <= 30; s++) { DMGMUL[s] = 6.8 + .68 * (s - 10); HPMUL[s] = 18 * Math.pow(1.12, s - 10); EHP[s] = 2.9 * Math.pow(2.2, tierMax(s) - 7) * Math.pow(1.15, s - 10); }
-Object.assign(HARD, { 21: [2.3, 4.3, 4.8], 22: [1.6, 3, 3.2], 23: [1.7, 3.3, 3.6], 24: [1.2, 3, 3], 25: [1.2, 3, 3], 26: [1.1, 2.6, 2.7] });
+Object.assign(HARD, { 21: [2.3, 4.3, 4.8], 22: [1.6, 3, 3.2], 23: [1.7, 4, 5], 24: [1.2, 5, 6.5], 25: [1.2, 5, 7], 26: [1.1, 4.2, 6.5] });
 Object.assign(BOSS_W, { lookout: 'w:cog_13', grandbell: 'w:rocket_14', dialmaster: 'w:sickle_14', stormdragon: 'w:bolter_15', cagequeen: 'w:cog_15', gardenheart: 'w:sickle_16' });
 
 // ---- カード：共鳴 ----

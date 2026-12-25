@@ -10,11 +10,11 @@ function castleArt(c, RND) {
   const VG = (y0, y1, ...s) => { const gr = c.createLinearGradient(0, y0, 0, y1); s.forEach((q, i) => gr.addColorStop(i / (s.length - 1), q)); return gr; };
   const h2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
   // ---- 空：上ほど深い夜、地平だけがほんのり明るい ----
-  F(VG(MAP_TOP, MAP_GROUND, '#070a20', '#101638', '#1e2452', '#3c3564', '#6e4a6c'), 0, MAP_TOP, VW, MAP_GROUND - MAP_TOP);
-  for (let k = 0; k < 260; k++) { const x = RND() * VW | 0, y = MAP_TOP + RND() * 760 | 0, b = RND(); F(`rgba(226,232,255,${.25 + b * .6 * (1 - (y - MAP_TOP) / 1000)})`, x, y, b > .93 ? 2 : 1, b > .93 ? 2 : 1); }
-  c.save(); c.translate(560, -190); glow(0, 0, 110, 'rgba(200,214,255,.28)'); E('#f2ecd4', 0, 0, 30); E('#dcd4b8', -9, -7, 6); E('#dcd4b8', 8, 8, 8, 7); E('#dcd4b8', 11, -11, 4); E('#e6dfc6', -11, 11, 5); c.restore();
+{ const gr = c.createLinearGradient(0, MAP_TOP, 0, MAP_GROUND), at = (y, col) => gr.addColorStop((y - MAP_TOP) / (MAP_GROUND - MAP_TOP), col); at(MAP_TOP, '#ffc890'); at(-820, '#f09a78'); at(-640, '#b0607a'); at(-480, '#5e3c76'); at(-350, '#241f52'); at(-260, '#0b0e2a'); at(-40, '#101638'); at(210, '#1e2452'); at(455, '#3c3564'); at(MAP_GROUND, '#6e4a6c'); F(gr, 0, MAP_TOP, VW, MAP_GROUND - MAP_TOP); }
+  for (let k = 0; k < 260; k++) { const x = RND() * VW | 0, y = -470 + RND() * 940 | 0, b = RND(); F(`rgba(226,232,255,${.25 + b * .6 * (1 - (y + 470) / 1180)})`, x, y, b > .93 ? 2 : 1, b > .93 ? 2 : 1); }
+  c.save(); c.translate(570, -262); glow(0, 0, 110, 'rgba(200,214,255,.28)'); E('#f2ecd4', 0, 0, 30); E('#dcd4b8', -9, -7, 6); E('#dcd4b8', 8, 8, 8, 7); E('#dcd4b8', 11, -11, 4); E('#e6dfc6', -11, 11, 5); c.restore();
   const cloud = (x, y, w, a) => { for (let k = 0; k < 7; k++) E(`rgba(150,150,196,${a})`, x + (k - 3) * w * .16, y - Math.sin(k * 1.3) * 5, w * .15 + (k % 3) * 4, 6 + (k % 2) * 3); F(`rgba(200,196,226,${a * .5})`, x - w * .4, y + 3, w * .8, 1); };
-  cloud(90, -120, 150, .16); cloud(420, -40, 190, .12); cloud(60, 60, 130, .13); cloud(600, 90, 120, .12); cloud(30, 330, 120, .1);
+  cloud(40, -40, 130, .13); cloud(236, -20, 120, .1); cloud(610, 60, 110, .13); cloud(30, 330, 120, .1);
   // 遠くの山なみと森
   for (const [y0, amp, col, sd] of [[560, 60, '#2a2a56', 1], [620, 40, '#22204a', 2.3]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 700); for (let x = 0; x <= VW; x += 8) c.lineTo(x, y0 - Math.abs(Math.sin(x * .011 * sd + sd)) * amp - Math.sin(x * .05 + sd) * 6); c.lineTo(VW, 700); c.fill(); }
   for (let x = -6; x < VW + 10; x += 9) { const h = 22 + h2(x, 1) * 26, y = 700; P('#15142e', x - 7, y, x, y - h, x + 7, y); P('#1c1b3a', x - 5, y - h * .4, x, y - h, x + 1, y - h * .4); }
@@ -30,15 +30,10 @@ function castleArt(c, RND) {
   const tower = (x, y, w, h, col, rc, rh, wins = []) => { stone(x, y, w, h, col); F('#5c5a86', x - 4, y - 6, w + 8, 8); F('#8683b2', x - 4, y - 6, w + 8, 1); for (let k = 0; k < w; k += 8) F('#3c3a62', x + k, y + 2, 4, 4); roof(x - 2, y - 6, w + 4, rh, rc); for (const [wx, wy, l] of wins) win(x + wx, y + wy, 7, 12, l); };
   // ================= 城の断面 =================
   // 壁を大きく切り欠いて中をのぞく。部屋は小さく、床の高さをずらし、壁の中に隠し階段・はしご・抜け穴を通す
-  // 奥の塔（まだ行けない第3章）
-  tower(252, -180, 92, 330, W2, RED, 74, [[42, 34, 1], [18, 100, 0], [68, 100, 0], [42, 160, 1], [18, 220, 0], [68, 220, 0]]);
-  for (const y of [-78, -8, 62]) { F('#5c5a86', 246, y, 104, 5); F('#8683b2', 246, y, 104, 1); }
-  tower(66, 92, 58, 210, W2, BLU, 60, []); E('#1a1838', 95, 128, 16, 19); F('#1a1838', 79, 128, 32, 22); P('#c8963a', 84, 146, 87, 129, 95, 119, 103, 129, 106, 146); P('#ffe09a', 86, 144, 89, 130, 94, 121, 93, 144); F('#ffe09a', 83, 146, 24, 2); E('#8a6020', 95, 150, 3); win(91, 184, 8, 14, 1); win(91, 224, 8, 14, 0);
-  tower(494, -40, 72, 440, W1, BRN, 66, [[32, 104, 1], [32, 160, 0], [32, 220, 1], [32, 280, 0]]); glow(530, 6, 60, 'rgba(255,240,200,.3)'); E('#5a4424', 530, 6, 32); E('#c8a050', 530, 6, 30); E('#f6eed6', 530, 6, 26); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; F('#3a2a1a', 530 + Math.cos(a) * 22 - 1, 6 + Math.sin(a) * 22 - 1, k % 3 ? 2 : 3, k % 3 ? 2 : 3); }
-  tower(588, 190, 38, 420, W2, BLU, 44, [[15, 90, 1], [15, 160, 0], [15, 240, 1], [15, 330, 0]]); for (let k = 0; k < 4; k++) L('#c8a050', 1, 595 + k * 8, 206, 595 + k * 8, 236); L('#c8a050', 1, 592, 206, 607, 196, 622, 206); F('#c8a050', 592, 236, 30, 2);
+  tower(588, 190, 38, 420, W2, BLU, 44, [[15, 34, 0], [15, 90, 1], [15, 160, 0], [15, 240, 1], [15, 330, 0]]);
+  castleTop(c, { P, F, E, L, glow, VG, h2, stone, crenel, win, roof }); // 第3章（castletop.js）
   // 天守（20面のある所）
-  stone(164, 122, 262, 190, W3); crenel(164, 122, 262, 13);
-  P('#4c1f34', 158, 122, 190, 76, 400, 76, 432, 122); P('#73344e', 158, 122, 190, 76, 214, 76, 186, 122); for (let y = 82; y < 120; y += 7) for (let x = 164; x < 426; x += 9) if (x > 158 + (122 - y) * .7 && x < 424 - (122 - y) * .7) { F('rgba(0,0,20,.25)', x + (y % 14 ? 4 : 0), y, 7, 1); F('rgba(255,190,200,.07)', x + (y % 14 ? 4 : 0), y + 1, 7, 1); } stone(252, 66, 92, 20, W2);
+  stone(164, 140, 262, 172, W3);
   // 西の棟：かたむいた屋根の下に小部屋
   P('#3a4a6e', 18, 290, 52, 244, 166, 212, 166, 290); P('#546a94', 18, 290, 52, 244, 92, 233, 50, 290); for (let y = 222; y < 288; y += 7) for (let x = 24; x < 162; x += 9) if (y > 290 - (x - 18) * 1.35 && y > 258 - (x - 18) * .3) F('rgba(0,0,20,.25)', x + (y % 14 ? 4 : 0), y, 7, 1);
   stone(26, 286, 376, 414, W1); F('#5c5a86', 20, 284, 150, 5); F('#8683b2', 20, 284, 150, 1);
@@ -115,7 +110,6 @@ function castleArt(c, RND) {
   nook(226, 612, 0, 0, '#000', () => { });
   nook(212, 398, 14, 18, '#2a2236', (x, y) => { E('#e8e0d0', x + 7, y + 8, 4); F('#e8e0d0', x + 5, y + 10, 4, 3); F('#1a1018', x + 5, y + 7, 1.6, 2); F('#1a1018', x + 8, y + 7, 1.6, 2); L('#c8c0b0', 1.5, x + 2, y + 16, x + 12, y + 14); }); // しゃれこうべ
   // 旗と、正面の松明
-  for (const [x, y] of [[178, 76], [412, 76]]) { F('#c8a050', x, y - 26, 2, 28); P('#c83a4a', x + 2, y - 26, x + 20, y - 21, x + 2, y - 15); }
   for (const x of [14, 630]) { F('#4a2c18', x - 1, 668, 3, 14); glow(x, 662, 34, 'rgba(255,170,80,.45)'); P('#ff9a3a', x - 4, 668, x, 654, x + 4, 668); P('#ffe090', x - 2, 668, x, 660, x + 2, 668); }
 }
 // 部屋の形：上がまるい部屋・とがった部屋・角の欠けた部屋。q は外へ広げる幅
@@ -195,6 +189,7 @@ function undergroundArt(c) {
 // 部屋の絵は元の大きさの座標で描いてあるので、小さく切り抜いた窓に合わせて重ねる
 function inRoom(n, fn) { const [x, y, w, h] = AREA[n], V = VIEW[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x - V.sx * V.s, y + h - V.nh * V.s); g.scale(V.s, V.s); fn(); g.restore(); }
 function castleAnim(rev) {
+  castleTopAnim();
   const on = unlocked, fl = .7 + .3 * Math.sin(time * 9), C = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   if (on(11)) inRoom(11, () => { const [x, y] = [0, 0]; for (let k = 0; k < 6; k++) { const h = 12 + Math.sin(time * 11 + k * 2) * 5; g.fillStyle = k % 2 ? '#ffd060' : '#ff7a2a'; g.beginPath(); g.moveTo(x + 184 + k * 8, y + 74); g.lineTo(x + 189 + k * 8, y + 74 - h - 6); g.lineTo(x + 194 + k * 8, y + 74); g.fill(); } g.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 4; k++) { const t = (time * .5 + k * .25) % 1; C(x + 112 + Math.sin(t * 6 + k) * 6, y + 46 - t * 34, 2 + t * 4, `rgba(255,255,255,${.28 * (1 - t)})`); } });
   if (on(12)) inRoom(12, () => { const [x, y] = [0, 0]; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + 236, y + 54, 6 + k * 3, time * 5 + k * 2, time * 5 + k * 2 + 1.5); g.stroke(); } for (let k = 0; k < 5; k++) { const t = (time * .35 + k * .2) % 1; C(x + 24 + k * 9 + Math.sin(t * 7) * 3, y + 58 - t * 40, 1.5 + k % 2, `rgba(230,248,255,${.8 * (1 - t)})`); } });

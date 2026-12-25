@@ -4,7 +4,7 @@
 //            → 古い地下墓所 → 酒蔵 → 大昇降機で上へ → 城の床下の劇場。劇場の上は城の一階（第2章）。
 // 時計塔は地下の機関から地上の文字盤まで一本につながっている（23面は時計塔の上）。
 'use strict';
-const MAP_H = 1400, MAP_GROUND = 700, MAP_TOP = -280; // 上は塔と空のぶん、負の高さまである
+const MAP_H = 1400, MAP_GROUND = 700, MAP_TOP = -1000; // 上は塔と空のぶん、負の高さまである
 const ROOMS = { 1: 'cell', 2: 'water', 3: 'clock', 4: 'shop', 5: 'mine', 6: 'ice', 7: 'crypt', 8: 'cellar', 9: 'lift', 10: 'theater', 11: 'kitchen', 12: 'laundry', 13: 'library', 14: 'greenhouse', 15: 'vault', 16: 'mirror', 17: 'ballroom', 18: 'barracks', 19: 'lab', 20: 'bigLab' };
 // 部屋の入口（少女が立つ所）
 const NODES = [null, ...[
@@ -33,7 +33,7 @@ const AREA = { 24: [396, 26, 96, 70], 25: [560, 176, 74, 86], 26: [150, 10, 110,
   7.5: [478, 716, 146, 74], 8.5: [470, 612, 150, 76], 17.5: [408, 398, 156, 82], 18.5: [400, 308, 176, 78] };
 // 第2章の部屋：元の絵（nw×nh）のどこを、どの大きさで切り抜くか。top は天井の形
 const VIEW = { 11: { nw: 272, nh: 80, sx: 98, s: 1 }, 12: { nw: 280, nh: 80, sx: 130, s: 1 }, 13: { nw: 290, nh: 84, sx: 82, s: 1.215, top: 'arch' }, 14: { nw: 260, nh: 84, sx: 90, s: 1, top: 'gable' }, 15: { nw: 240, nh: 84, sx: 12, s: 1 }, 16: { nw: 312, nh: 84, sx: 100, s: .97 }, 17: { nw: 322, nh: 84, sx: 82, s: 1, top: 'arch' }, 18: { nw: 230, nh: 84, sx: 4, s: .94 }, 19: { nw: 280, nh: 92, sx: 34, s: .9 }, 20: { nw: 320, nh: 134, sx: 0, s: .738, top: 'gable' }, 17.5: { top: 'gable' } };
-let mcam = 0, mapAt = 1, mapQ = [], MAPBG = null, fogC = null;
+let mapLook = 0, mcam = 0, mapAt = 1, mapQ = [], MAPBG = null, fogC = null;
 
 // ---------------- 背景（一度だけ描いておく） ----------------
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -72,8 +72,6 @@ function mapAnim(rev) {
   if (on(9)) { const [x, y, w, h] = AREA[9], cy = y + 30 + (Math.sin(time * .5) * .5 + .5) * (h - 70); g.strokeStyle = '#8a8a9a'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + w / 2, y + 12); g.lineTo(x + w / 2, cy); g.stroke(); g.fillStyle = '#5a5a66'; g.fillRect(x + 10, cy, w - 20, 26); g.fillStyle = '#ffd27a'; g.fillRect(x + w / 2 - 2, cy + 10, 4, 4); }
   if (on(10)) { const [x, y, w, h] = AREA[10]; g.fillStyle = `rgba(255,240,200,${.08 + .04 * Math.sin(time * 2)})`; g.beginPath(); g.moveTo(x + w / 2 - 6, y + 8); g.lineTo(x + w / 2 - 34, y + h - 10); g.lineTo(x + w / 2 + 34, y + h - 10); g.lineTo(x + w / 2 + 6, y + 8); g.fill(); }
   castleAnim(rev);
-  // 時計の針（いつも回っている）
-  const hm = time * .05, hh = time * .004; g.strokeStyle = '#3a2a1a'; g.lineWidth = 2; g.beginPath(); g.moveTo(530, 6); g.lineTo(530 + Math.sin(hm) * 21, 6 - Math.cos(hm) * 21); g.moveTo(530, 6); g.lineTo(530 + Math.sin(hh) * 13, 6 - Math.cos(hh) * 13); g.stroke();
 }
 // 道の点（曲がり角をなめらかにたどる）
 function routePts(n, m) { const a = NODES[n], b = NODES[m], r = PATHS[m + '-' + n]; return [[a.x, a.y], ...(PATHS[n + '-' + m] || (r ? r.slice().reverse() : [])), [b.x, b.y]]; }
@@ -93,7 +91,7 @@ function drawMapScene() {
   // 次の部屋：開いた部屋の隣の、まだ開いていない表の部屋。裏の部屋は見つけるまで何も見せない
   const NEXT = []; for (let n = 2; n < NODES.length; n++) if (!LIVE.includes(n) && EDGES.some(([a, b]) => b === n && a === n - 1 && LIVE.includes(a))) NEXT.push(n);
   const t = NODES[mapSel]; if (!mapPos) { mapPos = { x: t.x, y: t.y }; mapAt = mapSel; mapQ = []; mcam = null; }
-  const want = Math.max(MAP_TOP, Math.min(MAP_H - VH, mapPos.y - VH * .58));
+  const want = Math.max(MAP_TOP, Math.min(MAP_H - VH, mapPos.y - VH * .58 - mapLook));
   mcam = mcam == null ? want : mcam + (want - mcam) * Math.min(1, .12);
   const cy = Math.round(mcam), vis = (y0, y1) => y1 > cy - 40 && y0 < cy + VH + 40;
   g.drawImage(MAPBG, 0, cy - MAP_TOP, VW, VH, 0, 0, VW, VH);
@@ -101,13 +99,13 @@ function drawMapScene() {
   // 暗闇：開いた部屋と、そこまでの道だけが見える。次の部屋はうっすら
   if (!fogC) { fogC = document.createElement('canvas'); fogC.width = VW; fogC.height = VH; }
   const f = fogC.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, VW, VH);
-  { const gy = Math.max(0, Math.min(VH, MAP_GROUND - cy)); f.fillStyle = 'rgba(7,7,22,.3)'; f.fillRect(0, 0, VW, gy); f.fillStyle = 'rgba(6,5,12,.6)'; f.fillRect(0, gy, VW, VH - gy); // 地上は月明かり、地下は真っ暗
+  { const gy = Math.max(0, Math.min(VH, MAP_GROUND - cy)); const sk = f.createLinearGradient(0, -420 - cy, 0, -300 - cy); sk.addColorStop(0, 'rgba(20,8,30,.12)'); sk.addColorStop(1, 'rgba(7,7,22,.3)'); f.fillStyle = sk; f.fillRect(0, 0, VW, gy); f.fillStyle = 'rgba(6,5,12,.6)'; f.fillRect(0, gy, VW, VH - gy); // 地上は月明かり、地下は真っ暗
     // まだ行けない抜け道と部屋は、灯りの消えた影
     f.lineCap = 'square'; f.lineJoin = 'miter'; f.strokeStyle = 'rgba(12,10,26,.86)'; f.lineWidth = 16; for (let n = 10; n < 20; n++) if (!(LIVE.includes(n) && LIVE.includes(n + 1))) { f.beginPath(); routePts(n, n + 1).slice(n === 10 ? 1 : 0).forEach(([x, y], i) => i ? f.lineTo(x, y - 2 - cy) : f.moveTo(x, y - 2 - cy)); f.stroke(); }
-    for (let n = 11; n <= 20; n++) if (!LIVE.includes(n) && vis(AREA[n][1], AREA[n][1] + AREA[n][3])) { f.save(); f.translate(0, -cy); roomPath(f, n, 2); f.globalCompositeOperation = 'destination-out'; f.fillStyle = '#000'; f.fill(); f.globalCompositeOperation = 'source-over'; f.fillStyle = NEXT.includes(n) ? 'rgba(6,5,16,.55)' : 'rgba(8,7,20,.9)'; f.fill(); f.restore(); } }
+    for (let n = 11; n <= 30; n++) if ((n <= 20 || TOPROOM.includes(n)) && !LIVE.includes(n) && vis(AREA[n][1], AREA[n][1] + AREA[n][3])) { f.save(); f.translate(0, -cy); roomPath(f, n, 2); f.globalCompositeOperation = 'destination-out'; f.fillStyle = '#000'; f.fill(); f.globalCompositeOperation = 'source-over'; f.fillStyle = n > 26 ? 'rgba(14,8,26,.42)' : NEXT.includes(n) ? 'rgba(6,5,16,.55)' : 'rgba(8,7,20,.9)'; f.fill(); f.restore(); } }
   f.globalCompositeOperation = 'destination-out';
   const hole = (x, y, rx, ry, a) => { if (!vis(y - ry, y + ry)) return; f.save(); f.translate(x, y - cy); f.scale(1, ry / rx); const gr = f.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.6, `rgba(0,0,0,${a * .85})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = gr; f.fillRect(-rx, -rx, rx * 2, rx * 2); f.restore(); };
-  const roomHole = (n, a) => { const A = AREA[n]; if (n > 20) { if (a === 1) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .8, A[3] * .8, .9); return; } if (n > 10) { if (a < 1 || !vis(A[1], A[1] + A[3])) return; f.save(); f.translate(0, -cy); f.fillStyle = '#000'; if (VIEW[n]) { roomPath(f, n, 7); f.fill(); } else f.fillRect(A[0], A[1], A[2], A[3]); f.restore(); return; } if (A) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .72 + 20, A[3] * .72 + 20, a); hole(NODES[n].x, NODES[n].y, 60, 50, a); };
+  const roomHole = (n, a) => { const A = AREA[n]; if (n > 20 && !TOPROOM.includes(n)) { if (a === 1) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .85, A[3] * .85, .95); return; } if (n > 10) { if (a < 1 || !vis(A[1], A[1] + A[3])) return; f.save(); f.translate(0, -cy); f.fillStyle = '#000'; if (VIEW[n]) { roomPath(f, n, 7); f.fill(); } else f.fillRect(A[0], A[1], A[2], A[3]); f.restore(); return; } if (A) hole(A[0] + A[2] / 2, A[1] + A[3] / 2, A[2] * .72 + 20, A[3] * .72 + 20, a); hole(NODES[n].x, NODES[n].y, 60, 50, a); };
   for (const n of LIVE) roomHole(n, 1);
   const EOPEN = EDGES.filter(([a, b]) => LIVE.includes(a) && LIVE.includes(b)); for (const [a, b] of EOPEN) for (const [x, y] of alongPts(routePts(a, b), 14)) if (a < 10 || y > 700) hole(x, y, 30, 30, .9);
   for (const n of NEXT) if (n <= 10) { roomHole(n, .45); for (const [x, y] of alongPts(routePts(n - 1, n), 16)) hole(x, y, 22, 22, .4); }

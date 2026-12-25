@@ -38,6 +38,15 @@ Object.assign(FAVOR, { drumkid: [['w:bolter', .04], ['c:shock', .04]], parasol: 
   // ボスが落とす武器：爆撃する気球はロケット砲、大鐘は大槌、人形は鞭、道化は星球、籠の女王は鞭、庭の心臓は種の散弾
   Object.assign(BOSS_W, { marionette: 'w:whip_8', pierrot: 'w:mstar_8', lookout: 'w:rocket_13', grandbell: 'w:hammer_14', cagequeen: 'w:whip_15', gardenheart: 'w:scatter_16' }); }
 
+// ---- 24〜26面のボス：ほかの技の最中にも、もう一つの攻撃を重ねてくる（目を回している間は止まる） ----
+{ const side = (k, gap, f) => { const F = FOES[k], u0 = F.update, M = u0.M; F.update = function (n, dt, dx, dy, d) { u0(n, dt, dx, dy, d); if (n.hp <= 0 || !SK.bossOn || mode !== 'play' || ['sleep', 'roar', 'daze'].includes(n.st) || n.hid) return; const p = P3(n); n.sdT = (n.sdT ?? 3) - dt; if (n.sdT <= 0) { n.sdT = gap[p - 1]; f(n, p, n.sdK = (n.sdK || 0) + 1); } }; F.update.M = M; };
+  // 機械竜：歩いている先へ雷を落とす
+  side('stormdragon', [3, 2.2, 1.6], (n, p, k) => { bolt24(girl.x + (girl.vx || 0) * .5, girl.y + (girl.vy || 0) * .5, .9); if (p >= 3 && k % 2) bolt24(girl.x - (girl.vx || 0) * .4 + RU(-40, 40), girl.y - (girl.vy || 0) * .4, 1.1); });
+  // 籠の女王：羽の扇を投げ、足もとに罠の籠を伏せる
+  side('cagequeen', [2.4, 1.8, 1.4], (n, p, k) => { if (k % 2) fanShot(n.x, n.y - 54, aimG(n.x, n.y - 54), 3 + p * 2, 230 + p * 15, .17, { col: '#ff8ab0', r: 5 }); else { snap25(girl.x, girl.y, 34, .85); if (p >= 2) snap25(girl.x + RU(-90, 90), girl.y + RU(-70, 70), 34, 1); } });
+  // 庭の心臓：足もとから根が噴き上がる
+  side('gardenheart', [3, 2.3, 1.7], (n, p) => { const a = Math.random() * 6.28, L = [[girl.x, girl.y]]; for (let k = 0; k < p; k++) L.push([girl.x + Math.cos(a + k * 6.28 / p) * 86, girl.y + Math.sin(a + k * 6.28 / p) * 60]); eruptAt(L, 36, .75, 2, '#8ad05a'); }); }
+
 // ---- 雷管杖 ----
 const BLT = [];
 { const e0 = emit; emit = function (w, dir, mul = 1) {
@@ -59,7 +68,7 @@ CARD_ART2.bond = (c, k, D) => { c.fillStyle = D; for (const s of [-1, 1]) { c.sa
 CARD_ART2.bloom = (c, k, D) => { c.fillStyle = D; for (let q = 0; q < 6; q++) { const a = q * 1.0472; c.beginPath(); c.ellipse(8 * k + Math.cos(a) * 3.3 * k, 7 * k + Math.sin(a) * 3.3 * k, 2.6 * k, 1.8 * k, a, 0, 7); c.fill(); } c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(8 * k, 7 * k, 1.8 * k, 0, 7); c.fill(); c.strokeStyle = D; c.lineWidth = 1.3 * k; c.beginPath(); c.moveTo(8 * k, 11 * k); c.lineTo(8 * k, 14.5 * k); c.stroke(); };
 const BLM = []; let blmST = 0;
 { const h0 = onHit; onHit = function (n, h, f, dmg) { h0(n, h, f, dmg); if (f.bloom && n.hp <= 0 && !n.blm && !n.bossPart) { n.blm = 1; if (BLM.length >= 7) BLM.shift(); BLM.push({ x: n.x, y: n.y, t: 0, cd: .3, d: dmg * (.35 + .12 * f.bloom), lv: f.bloom, sh: 0 }); tone(700, 1300, .25, 'sine', .035); } }; }
-{ const u0 = updateBolts; updateBolts = function (dt) { if (blmST !== STAGE) { blmST = STAGE; BLM.length = 0; BLT.length = 0; } for (let i = BLM.length - 1; i >= 0; i--) { const b = BLM[i]; b.t += dt; b.cd -= dt; b.sh = Math.max(0, b.sh - dt * 4); if (b.t > 5) { BLM.splice(i, 1); continue; } if (b.t > .4 && !b.got && Math.hypot(girl.x - b.x, girl.y - b.y) < 24 && girl.hp > 0 && girl.hp < girl.maxHp) { b.got = 1; girl.hp = Math.min(girl.maxHp, girl.hp + 1 + b.lv * .5); SFX.heal(); for (let k = 0; k < 8; k++) sparks(b.x, b.y - 14, '#ff9ac0', 1); } if (b.cd <= 0) { const e = nearFoes(b.x, b.y - 14, 190)[0]; if (!e) { b.cd = .2; continue; } b.cd = .5; b.sh = 1; quill('fire', b.x, b.y - 20, e, b.d, { R: 20 }); } } return u0(dt); }; }
+{ const u0 = updateBolts; updateBolts = function (dt) { if (girl.tsT > 0) return; if (blmST !== STAGE) { blmST = STAGE; BLM.length = 0; BLT.length = 0; } for (let i = BLM.length - 1; i >= 0; i--) { const b = BLM[i]; b.t += dt; b.cd -= dt; b.sh = Math.max(0, b.sh - dt * 4); if (b.t > 5) { BLM.splice(i, 1); continue; } if (b.t > .4 && !b.got && Math.hypot(girl.x - b.x, girl.y - b.y) < 24 && girl.hp > 0 && girl.hp < girl.maxHp) { b.got = 1; girl.hp = Math.min(girl.maxHp, girl.hp + 1 + b.lv * .5); SFX.heal(); for (let k = 0; k < 8; k++) sparks(b.x, b.y - 14, '#ff9ac0', 1); } if (b.cd <= 0) { const e = nearFoes(b.x, b.y - 14, 190)[0]; if (!e) { b.cd = .2; continue; } b.cd = .5; b.sh = 1; quill('fire', b.x, b.y - 20, e, b.d, { R: 20 }); } } return u0(dt); }; }
 { const x0 = window.extraObjs; window.extraObjs = function (objs) { if (x0) x0(objs); for (const b of BLM) objs.push({ y: b.y, d: () => { const s = Math.min(1, b.t * 4) * Math.min(1, (5 - b.t) * 3) * (1 + b.sh * .2); Cu('#2e4a1e', 3.4, b.x, b.y, b.x + 3, b.y - 9, b.x, b.y - 18 * s); Eo('#5a9038', b.x + 6 * s, b.y - 3, 6 * s, 2.6 * s, -.4); for (let k = 0; k < 6; k++) { const a = k * 1.047 + time; Eo('#8a1c4a', b.x + Math.cos(a) * 7 * s, b.y - 20 * s + Math.sin(a) * 6 * s, 5.6 * s, 4.4 * s, a); Eo(b.got ? '#d8b0c4' : '#ff9ac0', b.x + Math.cos(a) * 7 * s, b.y - 20 * s + Math.sin(a) * 6 * s, 4.4 * s, 3.3 * s, a); } Eo('#fff0a0', b.x, b.y - 20 * s, 4 * s); } }); }; }
 
 // ---- 使い魔：鳥の群れと花の小竜 ----
