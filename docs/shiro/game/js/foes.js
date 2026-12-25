@@ -17,18 +17,18 @@ function sweepBeam(x, y, len, a0, va, dur, dmg = 1) { hazards.push({ k: 'beam', 
 function later(t, fn) { pend.push({ t, fn }); }
 
 function foesUpdate(dt) {
-  for (let i = pend.length - 1; i >= 0; i--) { pend[i].t -= dt; if (pend[i].t <= 0) { const p = pend[i]; pend.splice(i, 1); if (mode === 'play' || mode === 'craft') p.fn(); } }
+  for (let i = pend.length - 1; i >= 0; i--) { if (!pend[i]) continue; /* 途中でボスが倒れると一覧が空になる */ pend[i].t -= dt; if (pend[i].t <= 0) { const p = pend[i]; pend.splice(i, 1); if (mode === 'play' || mode === 'craft') p.fn(); } }
   for (let i = fshots.length - 1; i >= 0; i--) {
-    const s = fshots[i]; if (window.TSTOP > 0) continue;
+    const s = fshots[i]; if (!s || window.TSTOP > 0) continue;
     // 追尾弾：少女の方へ少しずつ曲がる（曲がる強さ s.home、速さは変えない）。尾を引く
     if (s.home && mode === 'play') { const sp = Math.hypot(s.vx, s.vy) || 1, a = Math.atan2(s.vy, s.vx), ta = Math.atan2(girl.y - 16 - s.y, girl.x - s.x); let da = ta - a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; const na = a + Math.max(-s.home * dt, Math.min(s.home * dt, da)); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (Math.random() < .5) parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, life: .35, col: s.col, g: 0 }); }
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     let gone = s.life <= 0 || (s.over ? (at(s.x / TS | 0, (s.y + 14) / TS | 0) === '#' || at(s.x / TS | 0, (s.y + 14) / TS | 0) === 'w') : blocksSight(s.x / TS | 0, (s.y + 14) / TS | 0));
     if (!gone && mode === 'play' && Math.hypot(girl.x - s.x, girl.y - 16 - s.y) < s.r + 5) { hurtGirl(s.dmg, s.x - s.vx * .1, s.y - s.vy * .1); gone = true; }
-    if (gone) { sparks(s.x, s.y, s.col, 3); fshots.splice(i, 1); }
+    if (gone) { sparks(s.x, s.y, s.col, 3); if (fshots[i] === s) fshots.splice(i, 1); }
   }
   for (let i = hazards.length - 1; i >= 0; i--) {
-    const h = hazards[i];
+    const h = hazards[i]; if (!h) continue;
     if (h.k === 'wave') { h.r += h.speed * dt; const d = Math.hypot(girl.x - h.x, (girl.y - h.y) / .6); if (!h.hit && mode === 'play' && Math.abs(d - h.r) < 9) { h.hit = true; hurtGirl(h.dmg, h.x, h.y); } if (h.r > h.max) hazards.splice(i, 1); }
     else if (h.k === 'line') { h.t += dt; if (h.t > 0 && !h.hit && mode === 'play' && segD(girl.x, girl.y - 14, h.x, h.y, h.x + Math.cos(h.a) * h.len, h.y + Math.sin(h.a) * h.len) < 8) { h.hit = true; hurtGirl(h.dmg, h.x, h.y); } if (h.t > h.dur) hazards.splice(i, 1); }
     else if (h.k === 'beam') { h.t += dt; h.a += h.va * dt; const x1 = h.x + Math.cos(h.a) * h.len, y1 = h.y + Math.sin(h.a) * h.len * .7; if (mode === 'play' && segD(girl.x, girl.y - 12, h.x, h.y, x1, y1) < 9) hurtGirl(h.dmg, h.x, h.y); if (h.t > h.dur) hazards.splice(i, 1); }

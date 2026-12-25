@@ -292,6 +292,8 @@ function glyph(c, name, x, y, s = 1) {
   c.restore();
 }
 // 小さいカード（16×16）：落ちているとき・通知に使う。色の札に、太い記号ひとつ
+// 炎の形：根元の中央が (x, y)、大きさ k（1で約10×13）。先が三つに割れて、右へなびく
+function firePath(c, x, y, k) { const P = (a, b) => [x + a * k, y - b * k]; c.beginPath(); c.moveTo(...P(0, 0)); c.bezierCurveTo(...P(-5.5, 0), ...P(-6, 4.5), ...P(-3.8, 7.8)); c.quadraticCurveTo(...P(-3.2, 6.2), ...P(-2.2, 5.8)); c.bezierCurveTo(...P(-2.8, 8.6), ...P(-1.2, 11), ...P(1.6, 13)); c.bezierCurveTo(...P(1.2, 10.4), ...P(3.2, 9.4), ...P(3.4, 6.6)); c.quadraticCurveTo(...P(4.2, 7.4), ...P(4.1, 8.8)); c.bezierCurveTo(...P(6.4, 5), ...P(5.4, 0), ...P(0, 0)); c.closePath(); }
 function cardMini(c, t, lv) {
   const col = CARD_COL[t] || '#efe6d2', R = (x, y, w, h, cl) => { c.fillStyle = cl; c.fillRect(x, y, w, h); }, L = (x0, y0, x1, y1, cl, w) => { c.strokeStyle = cl; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
   R(1, 0, 14, 16, RARE_CARDS.includes(t) ? '#ffd27a' : '#efe6d2'); R(2, 1, 12, 14, col); const D = '#1a1520';
@@ -302,7 +304,7 @@ function cardMini(c, t, lv) {
     case 'fan': { c.strokeStyle = D; c.lineWidth = 1.6; for (let k = -1; k <= 1; k++) { const a = k * .6, tx = 3 + Math.cos(a) * 10, ty = 8 + Math.sin(a) * 10; c.beginPath(); c.moveTo(3, 8); c.lineTo(tx, ty); c.stroke(); c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = D; c.beginPath(); c.moveTo(2, 0); c.lineTo(-2, -2.5); c.lineTo(-2, 2.5); c.closePath(); c.fill(); c.restore(); } R(2, 7, 2, 2, D); break; } // 一点から広がる矢
     case 'blast': c.fillStyle = D; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? 2.5 : 6; c.lineTo(8 + Math.cos(a) * rr, 8 + Math.sin(a) * rr); } c.closePath(); c.fill(); break;
     case 'ghost': R(7, 2, 3, 12, '#6a5a4a'); c.globalAlpha = .6; ar(8, 8, 0, 10); c.globalAlpha = 1; break;
-    case 'fire': c.fillStyle = D; c.beginPath(); c.moveTo(8, 2); c.quadraticCurveTo(13, 8, 11, 12); c.quadraticCurveTo(8, 15, 5, 12); c.quadraticCurveTo(4, 8, 8, 2); c.fill(); R(7, 9, 2, 3, col); break;
+    case 'fire': c.fillStyle = D; firePath(c, 8, 14.5, 1); c.fill(); c.fillStyle = col; firePath(c, 8.2, 13.6, .5); c.fill(); break;
     case 'shock': c.fillStyle = D; c.beginPath(); c.moveTo(10, 1); c.lineTo(4, 9); c.lineTo(8, 9); c.lineTo(6, 15); c.lineTo(12, 7); c.lineTo(8, 7); c.closePath(); c.fill(); break;
     case 'ice': for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; L(8 - Math.cos(a) * 6, 8 - Math.sin(a) * 6, 8 + Math.cos(a) * 6, 8 + Math.sin(a) * 6, D, 2); } break;
     case 'homing': c.strokeStyle = D; c.lineWidth = 2; c.beginPath(); c.moveTo(3, 13); c.quadraticCurveTo(3, 4, 11, 5); c.stroke(); ar(11, 5, .2, 2); c.beginPath(); c.arc(12, 11, 2, 0, 7); c.stroke(); break;
@@ -345,7 +347,10 @@ function drawCard(c, card, x, y, s = 1) {
   if (t === 'fan') { const n = Math.min(5, lv + 1); c.strokeStyle = col; c.lineWidth = 2; for (let k = 0; k < n; k++) { const a = (k - (n - 1) / 2) * (n > 3 ? .32 : .45), tx = 5 + Math.cos(a) * 14, ty = 18 + Math.sin(a) * 14; c.beginPath(); c.moveTo(5, 18); c.lineTo(tx, ty); c.stroke(); c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(3, 0); c.lineTo(-2, -3); c.lineTo(-2, 3); c.closePath(); c.fill(); c.restore(); } c.fillStyle = col; c.beginPath(); c.arc(5, 18, 2, 0, 7); c.fill(); } // 一点から広がる
   if (t === 'blast') { arrow(8, 22, -.8, '#efe6d2', 7); c.fillStyle = col; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, r = k % 2 ? 4 : 8; c.lineTo(15 + Math.cos(a) * r, 11 + Math.sin(a) * r); } c.closePath(); c.fill(); c.fillStyle = '#fff0c0'; c.fillRect(14, 10, 3, 3); }
   if (t === 'ghost') { c.fillStyle = '#6a5a4a'; c.fillRect(10, 6, 5, 20); c.fillStyle = '#4a3a2e'; for (let k = 0; k < 4; k++) c.fillRect(10, 9 + k * 5, 5, 1); c.globalAlpha = .55; arrow(12, 16, 0, col, 14); c.globalAlpha = 1; arrow(19, 16, 0, col, 2); arrow(4, 16, 0, col, 2); }
-  if (t === 'fire') { arrow(15, 9, -Math.PI / 2 + .6, '#efe6d2', 6); for (let k = 0; k < 4; k++) { const fx2 = 13 - k * 2.6, fy = 13 + k * 3.6; c.fillStyle = k % 2 ? '#ffd166' : col; c.beginPath(); c.moveTo(fx2 - 3, fy + 2); c.quadraticCurveTo(fx2, fy - 5, fx2 + 3, fy + 2); c.closePath(); c.fill(); } }
+  if (t === 'fire') { // 大きな炎と、床を左右へ広がる小さな炎
+    c.fillStyle = '#5a2414'; c.beginPath(); c.ellipse(12, 26, 9, 2.6, 0, 0, 7); c.fill();
+    for (const [X, z] of [[5.6, .42], [18.6, .42]]) { c.fillStyle = col; firePath(c, X, 27, z); c.fill(); c.fillStyle = '#ffd166'; firePath(c, X, 26.6, z * .5); c.fill(); }
+    c.fillStyle = '#e8401c'; firePath(c, 12, 27, 1.55); c.fill(); c.shadowColor = 'transparent'; c.fillStyle = '#ff9a3c'; firePath(c, 12.2, 26.4, 1.08); c.fill(); c.fillStyle = '#ffe07a'; firePath(c, 12.2, 26, .64); c.fill(); c.fillStyle = '#fffbe0'; firePath(c, 12.2, 25.6, .3); c.fill(); }
   if (t === 'shock') { c.fillStyle = col; c.beginPath(); c.moveTo(14, 5); c.lineTo(7, 17); c.lineTo(12, 17); c.lineTo(9, 27); c.lineTo(17, 13); c.lineTo(12, 13); c.closePath(); c.fill(); }
   if (t === 'ice') { c.strokeStyle = col; c.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(12 - Math.cos(a) * 8, 16 - Math.sin(a) * 8); c.lineTo(12 + Math.cos(a) * 8, 16 + Math.sin(a) * 8); c.stroke(); } c.fillStyle = '#ffffff'; c.fillRect(11, 15, 2, 2); }
   if (t === 'homing') { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(5, 25); c.quadraticCurveTo(6, 8, 16, 10); c.stroke(); arrow(16, 10, .15, col, 2); c.strokeStyle = '#efe6d2'; c.lineWidth = 1; c.beginPath(); c.arc(17, 20, 3, 0, 7); c.stroke(); }
@@ -582,8 +587,8 @@ function laserShot(x, y, ux, uy, dmg, f) {
   const ghost = f.ghost > 0; let L = 0;
   for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)))) break;
   const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
-  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { KBK = gunKB(f); damage(n, dmg, x, y, 'laser'); KBK = 1; onHit(n, h, f, dmg); } }
-  if (f.fire) for (let t = 20; t < L; t += 34) flame(x + ux * t, y + uy * t + 14, f.fire);
+  for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { KBK = gunKB(f); damage(n, dmg, x, y, 'laser'); KBK = 1; onHit(n, h, f, dmg); if (f.fire) fireLand(h.x, Math.max(h.y + 12, Math.min(h.y + 34, n.y - 8)), f.fire, dmg); } }
+  if (f.fire) fireLand(x1 - ux * 6, y1 + 12 - uy * 6, f.fire, dmg);
   if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast), { kb: gunKB(f) });
   if (!ghost) { const tx = x1 / TS | 0, ty = (y1 + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty); }
 }
@@ -637,6 +642,16 @@ function explodeAt(x, y, Rr, dmg, o = {}) {
 explode = (x, y) => explodeAt(x, y, 40, 6);
 const flames = [];
 function flame(x, y, lv = 1, dm = 0) { if (flames.length > 70) flames.shift(); flames.push({ x, y, t: 0, life: 1.6 + .4 * Math.min(8, lv), tick: .1, dmg: dm || lv * (1 + .6 * (STAGE - 1)), r: 12 + 2 * Math.min(8, lv) }); }
+// 飛び道具の炎：着弾した所から外へ広がる。Lv が高いほど広く、数も多い。
+// 同じ所に続けて当たったときは、新しく置かずに燃え直す（連射しても重くならず、炎の傷だけが何重にもならない）
+const landed = [];
+function fireLand(x, y, lv, dmg = 0) {
+  while (landed.length && !(time - landed[0].t < 1.2 && time >= landed[0].t)) landed.shift();
+  const L = Math.min(8, lv), dm = Math.max(lv * (1 + .6 * (STAGE - 1)), dmg * .01), R = 16 + 5 * L, q = landed.find(e => Math.hypot(e.x - x, (e.y - y) * 1.4) < R * .6);
+  if (q) { for (const f of q.F) { f.t = Math.min(f.t, .3); f.dmg = Math.max(f.dmg, dm); } return; }
+  const N = 3 + Math.min(6, L), F = []; const put = (ax, ay) => { flame(x, y, lv, dm); const f = flames[flames.length - 1]; f.ox = x; f.oy = y; f.ax = ax; f.ay = ay; F.push(f); };
+  put(0, 0); const a0 = Math.random() * 6.28; for (let k = 0; k < N; k++) { const a = a0 + k / N * 6.283; put(Math.cos(a) * R, Math.sin(a) * R * .62); }
+  landed.push({ x, y, t: time, F }); if (landed.length > 14) landed.shift(); fireRing2(x, y - 4, R * 1.1, '#ff8a3d', '#ffd166'); }
 
 updateBolts = function (dt) {
   for (let i = bolts.length - 1; i >= 0; i--) {
@@ -646,7 +661,7 @@ updateBolts = function (dt) {
       let best = null, bd = 230; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || b.hits.has(n)) continue; const h = enemyHitbox(n), d = Math.hypot(h.x - b.x, h.y - b.y); if (d < bd) { bd = d; best = h; } }
       if (best) { const sp = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx), ta = Math.atan2(best.y - b.y, best.x - b.x); let da = ta - a; da = Math.atan2(Math.sin(da), Math.cos(da)); const na = a + Math.max(-1, Math.min(1, da)) * (3 + 2 * b.homing) * dt; b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
     }
-    if (b.fire) { b.fd += Math.hypot(b.vx, b.vy) * dt; if (b.fd > 24) { b.fd = 0; flame(b.x, b.y + 14, b.fire); } }
+    if (b.fire && b.kind !== 'jet') { b.fd += Math.hypot(b.vx, b.vy) * dt; if (b.fd > 14) { b.fd = 0; if (parts.length < 260) parts.push({ x: b.x, y: b.y, vx: 0, vy: -14, life: .22, col: Math.random() < .5 ? '#ff8a3d' : '#ffd166', g: 0 }); } } // 飛んでいる間は火の粉だけ。炎は着弾した所に広がる
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     let gone = false;
     for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep' || b.hits.has(n)) continue; const h = enemyHitbox(n);
@@ -654,17 +669,19 @@ updateBolts = function (dt) {
       if (b.kind === 'shell' && (h.x - b.x) * b.vx + (h.y - b.y) * b.vy <= 0 && Math.hypot(h.x - b.x, h.y - b.y) < h.r + b.R * .55) { shellBoom(b, b.x, b.y + 12); gone = true; break; }
       if (Math.hypot(h.x - b.x, h.y - b.y) < h.r + (b.kind === 'slash' ? 15 : b.kind === 'orb' ? 6 : 3)) { /* 斬撃は見た目の弧と同じ幅で当たる */
       if (b.kind === 'shell') { shellBoom(b, b.x, b.y + 12); gone = true; break; }
-      b.hits.add(n); KBK = b.kind === 'slash' ? 1 : gunKB(b.f); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); KBK = 1; onHit(n, h, b.f || {}, b.dmg);
+      b.hits.add(n); KBK = b.kind === 'slash' ? 1 : gunKB(b.f); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); KBK = 1; onHit(n, h, b.f || {}, b.dmg); if (b.fire) fireLand(h.x, Math.max(h.y + 12, Math.min(h.y + 34, n.y - 8)), b.fire, b.dmg);
       if (b.split && !b.frag) splitShot(b, n);
       if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
+    const onFoe = gone;
     if (!gone && !b.ghost && solidAt(b.x / TS | 0, (b.y + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at(b.x / TS | 0, (b.y + 14) / TS | 0)))) {
       gone = true; if (b.kind === 'shell') shellBoom(b, b.x - b.vx * .03, b.y + 12 - b.vy * .03); else if (b.kind !== 'pellet' && b.kind !== 'jet') SFX.thunk();
       const tx = b.x / TS | 0, ty = (b.y + 14) / TS | 0; if ('ock'.includes(at(tx, ty))) hitProp(tx, ty, b.kind === 'slash' ? 2 : 1);
       if (b.blast) explodeAt(b.x - b.vx * .03, b.y + 12 - b.vy * .03, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
     }
     if (b.life <= 0 || b.x < 0 || b.y < 0 || b.x > MW * TS || b.y > MH * TS) { if (!gone && b.kind === 'shell') shellBoom(b, b.x, b.y + 12); gone = true; }
+    if (gone && !onFoe && b.fire && b.kind !== 'shell') fireLand(b.x - b.vx * .04, b.y + 12 - b.vy * .04, b.fire, b.dmg); // 壁に当たった所、届く先で落ちた所
     if (gone) bolts.splice(i, 1);
   }
   for (let i = shocks.length - 1; i >= 0; i--) { shocks[i].t += dt; if (shocks[i].t > .25) shocks.splice(i, 1); }
@@ -929,7 +946,7 @@ function arsenalUpdate(dt, FZ) {
   for (let i = volleys.length - 1; i >= 0; i--) { volleys[i].t -= dt; if (volleys[i].t <= 0) { if (mode === 'play') emit(volleys[i].w, volleys[i].dir, volleys[i].mul); volleys.splice(i, 1); } }
   for (let i = beams.length - 1; i >= 0; i--) { beams[i].t += dt; if (beams[i].t > .16) beams.splice(i, 1); }
   for (let i = flames.length - 1; i >= 0; i--) {
-    const f = flames[i]; f.t += dt; f.tick -= dt;
+    const f = flames[i]; f.t += dt; f.tick -= dt; if (f.ax !== undefined) { const k = Math.min(1, f.t / .28), e = 1 - (1 - k) * (1 - k); f.x = f.ox + f.ax * e; f.y = f.oy + f.ay * e; if (solidAt(f.x / TS | 0, (f.y - 2) / TS | 0)) { f.ax *= .6; f.ay *= .6; f.x = f.ox + f.ax * e; f.y = f.oy + f.ay * e; } } // 着弾点から外へ広がる。壁の中へは入らない
     if (Math.random() < .5) parts.push({ x: f.x + (Math.random() - .5) * f.r, y: f.y - 4 + (Math.random() - .5) * f.r * .5, vx: 0, vy: -24 - Math.random() * 20, life: .35, col: Math.random() < .5 ? '#ff8a3d' : '#ffd166', g: -20 });
     if (f.tick <= 0) { f.tick = .35; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n); if (Math.hypot(h.x - f.x, (h.y + 12 - f.y) / .7) < f.r + h.r * .5) damage(n, f.dmg, f.x, f.y, 'fire'); } }
     if (f.t > f.life) flames.splice(i, 1);
@@ -1031,7 +1048,7 @@ const FAM_NAME = { bird: 'カラクリ鳥', puffer: '針ふぐ', octopus: '墨�
 const W_NAME = { wrench: 'スパナ', dagger: 'ダガー', sword: '長剣', spear: '槍', whip: '鞭', axe: '斧', hammer: '鎚', mstar: '星球', crossbow: 'ボウガン', blunder: 'ラッパ銃', beam: '光の杖', laser: '光線銃', bomb: '爆弾', flamer: '火炎放射', twinbow: '二連弓', bombgun: '爆弾銃', flameaxe: '炎の戦斧', thunderblade: '雷の大剣', shadowdagger: '影の短剣', scatter: '散弾銃', rocket: 'ロケット砲', prism: 'プリズム', repeater: '連弩', rifle: 'ライフル', icespear: '氷の槍', blueflamer: '蒼炎放射' };
 const wName = w => (W_NAME[WEAPONS[w.id].g] || '') + ' ★' + WEAPONS[w.id].tier + (w.lv ? ' +' + w.lv : '');
 const cName = k => { const [t, l] = k.split(':'); return (CARD_NAME[t] || t) + (t === 'inf' ? '' : CARD_MULT.includes(t) ? ' ' + (+l + 1) + '倍' : ' Lv' + l); };
-const cDesc = (t, l) => ({ multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '燃えて、しばらく傷を負いつづける。床も燃える', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '3回当てるごとに、まわりの敵を縛る。縛られた敵は受ける傷 +' + (10 + 5 * l) + '%', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる', ward: '受けるダメージを ' + wardPct(l) + '%減らす（どの枠でも効く。重ねると掛け算）', luck: '敵が物を落とす確率と素材の数を +' + luckPct(l) + '%（どの枠でも。足し算）', dodge: '攻撃を ' + wardPct(l) + '%で無効にする（どの枠でも効く。重ねると掛け算）' })[t] || '';
+const cDesc = (t, l) => ({ multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '当たった所から炎が広がり、床が燃える。敵は燃えつづける', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '3回当てるごとに、まわりの敵を縛る。縛られた敵は受ける傷 +' + (10 + 5 * l) + '%', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる', ward: '受けるダメージを ' + wardPct(l) + '%減らす（どの枠でも効く。重ねると掛け算）', luck: '敵が物を落とす確率と素材の数を +' + luckPct(l) + '%（どの枠でも。足し算）', dodge: '攻撃を ' + wardPct(l) + '%で無効にする（どの枠でも効く。重ねると掛け算）' })[t] || '';
 // 使い魔に挿したときの効き方（武器とちがうものだけ）
 const cDescF = (t, l) => ({ multi: '攻撃を ' + (l + 1) + '回つづける', para: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', fan: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', homing: '肩から、もっと遠くの敵を狙う', ghost: '飛ぶのが速くなる', giant: '攻撃の範囲と威力が増す', split: '当たると、まわりの ' + (l + 1) + '体にも傷が飛び散る', reflect: '当たったあと、次の敵へ ' + l + '回はね返る', inf: '攻撃の間隔が半分になる' })[t] || cDesc(t, l);
 // いま「できること」の相手（ボタンの上へ動いても忘れない）
@@ -1336,7 +1353,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.9', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v24.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
