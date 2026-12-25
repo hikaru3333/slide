@@ -1,11 +1,11 @@
 // 夜明けの城 — 第3章（21面〜）の武器・カードと、強さの表
 //   投げ歯車（21〜）… 敵を貫いて飛び、行きと帰りで二度当たる。壁に当たると戻ってくる。風で曲がる
 //   鎖鎌（23〜）    … とても長い近接。当てた雑魚を手元へ引き寄せる
-//   共鳴（22〜・カード）… 同じ敵に三回当てるごとに、音の輪が広がって、まわりにも当たる
+//   共鳴（22〜・カード）… 同じ敵に三回当てるごとに、鐘の音の輪が広がって、まわりの敵を縛る。縛られた雑魚は動けず、ボスは半分の速さ。受けるダメージも増える
 'use strict';
 const NEW_FAM3 = {
   cog:    { b: 'beam', t: 'gun',   from: 21, base: { dmg: 330, cd: .56, cost: { gear: 1 }, per: 2, pierce: 90, cog: 1 }, innate: T => ({ knock: 1 }) },
-  sickle: { b: 'whip', t: 'melee', from: 23, base: { dmg: 520, reach: 96, cd: .3, arc: .5, lash: 1 }, innate: T => ({ pull: 1 }) },
+  sickle: { b: 'whip', t: 'melee', from: 23, base: { dmg: 520, reach: 96, cd: .3, arc: 0, lash: 1 }, innate: T => ({ pull: 1 }) },
 };
 for (const [g0, F] of Object.entries(NEW_FAM3)) { NEW_FAM[g0] = F; for (let T = 7; T <= TIER_TOP; T++) { const k = T - 7, B = F.base, W = Object.assign({}, B, { g: g0, b: F.b, t: F.t, tier: T, from: F.from, innate: F.innate, dmg: +(B.dmg * Math.pow(2.2, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); WEAPONS[g0 + '_' + T] = W; } }
 Object.assign(RANGE_G, { cog: 230 }); Object.assign(W_NAME, { cog: '投げ歯車', sickle: '鎖鎌' });
@@ -20,10 +20,17 @@ CARD_T.splice(CARD_T.indexOf('timestop'), 0, 'reson');
 Object.assign(CARD_FROM, { reson: 22 }); Object.assign(CARD_COL, { reson: '#ffd890' }); Object.assign(CARD_MAX, { reson: 6 }); Object.assign(CARD_NAME, { reson: '共鳴' });
 CARD_ART2.reson = (c, k, D) => { c.fillStyle = D; c.beginPath(); c.moveTo(5 * k, 10 * k); c.quadraticCurveTo(5.5 * k, 4 * k, 8 * k, 3.5 * k); c.quadraticCurveTo(10.5 * k, 4 * k, 11 * k, 10 * k); c.fill(); c.fillRect(4 * k, 10 * k, 8 * k, 1.4 * k); c.beginPath(); c.arc(8 * k, 12.4 * k, 1.2 * k, 0, 7); c.fill(); c.strokeStyle = D; c.lineWidth = 1 * k; for (const s of [-1, 1]) { c.beginPath(); c.arc(8 * k, 7.5 * k, 6.2 * k, s > 0 ? -.7 : Math.PI - .7, s > 0 ? .7 : Math.PI + .7); c.stroke(); } };
 let resonBusy = false;
+// 縛り：雑魚 0.8＋0.2×Lv 秒、ボス 1＋0.25×Lv 秒を、面の耐性で縮める。解けたあと、雑魚1.2秒・ボス4秒は次が入らない。縛られている間、受けるダメージ +（10＋5×Lv）%
+function bindFoe(m, lv) {
+  if (m.hp <= 0 || m.bind > 0 || m.bindOff > time) return; const big = isBig(m) || m.bossPart, d = (big ? 1 + .25 * lv : .8 + .2 * lv) * ccRate(m, 2 + 1.2 * lv);
+  m.bind = m.bind0 = d; m.bindK = .1 + .05 * lv; m.bindOff = time + d + (big ? 4 : 1.2); const h = enemyHitbox(m); for (let k = 0; k < 6; k++) sparks(h.x, h.y, '#ffd890', 1); }
+damage = (d0 => function (n, a, x, y, k) { return d0(n, n.bind > 0 ? a * (1 + n.bindK) : a, x, y, k); })(damage);
+{ const d0 = drawShots; drawShots = function () { d0(); for (const n of enemies) { if (!(n.bind > 0) || n.hp <= 0) continue; const h = enemyHitbox(n), q = Math.max(0, 1 - (n.bind0 - n.bind) * 6), al = Math.min(1, n.bind * 4), r = Math.min(46, h.r + 5) * (1 + q * .8); // 音の輪が体に巻きついて締まる
+  for (const [o, s] of [[-.45, 1], [.05, -1], [.5, 1]]) { const y = h.y + o * h.r + Math.sin(time * 14 + o * 9) * .8; g.strokeStyle = `rgba(90,60,20,${.7 * al})`; g.lineWidth = 4; g.beginPath(); g.ellipse(h.x, y, r, r * .3, .12 * s, 0, Math.PI); g.stroke(); g.strokeStyle = `rgba(255,216,130,${al})`; g.lineWidth = 2; g.beginPath(); g.ellipse(h.x, y, r, r * .3, .12 * s, 0, Math.PI); g.stroke(); g.strokeStyle = `rgba(255,216,130,${.3 * al})`; g.lineWidth = 1; g.beginPath(); g.ellipse(h.x, y, r, r * .3, .12 * s, Math.PI, 6.283); g.stroke(); } } }; }
 { const h0 = onHit; onHit = function (n, h, f, dmg) {
   h0(n, h, f, dmg);
   // 共鳴：三回ごとに音の輪
-  if (f.reson && !resonBusy) { n.rsn = (n.rsn || 0) + 1; if (n.rsn >= 3) { n.rsn = 0; resonBusy = true; try { const R = 54 + 10 * f.reson, D = dmg * (.5 + .22 * f.reson); rings.push({ x: h.x, y: h.y + 10, r: R, t: 0, dur: .3, wave: true }); if (time - (h0.t || 0) > .12) { h0.t = time; tone(880, 860, .35, 'sine', .035); tone(1320, 1300, .25, 'sine', .018); } for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - h.x, q.y - h.y) < R + q.r * .6) damage(m, m === n ? D : D * .8, h.x, h.y, 'melee'); } } finally { resonBusy = false; } } }
+  if (f.reson && !resonBusy) { n.rsn = (n.rsn || 0) + 1; if (n.rsn >= 3) { n.rsn = 0; resonBusy = true; try { const R = 54 + 10 * f.reson, D = dmg * (.5 + .22 * f.reson); rings.push({ x: h.x, y: h.y + 10, r: R, t: 0, dur: .3, wave: true }); if (time - (h0.t || 0) > .12) { h0.t = time; tone(880, 860, .35, 'sine', .035); tone(1320, 1300, .25, 'sine', .018); } for (const m of enemies) { if (m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - h.x, q.y - h.y) < R + q.r * .6) { damage(m, m === n ? D : D * .8, h.x, h.y, 'melee'); bindFoe(m, f.reson); } } } finally { resonBusy = false; } } }
   // 鎖鎌：雑魚を手元へ
   if (f.pull && n.hp > 0 && !isBig(n) && !n.bossPart) { const ux = girl.x - n.x, uy = girl.y - n.y, d = Math.hypot(ux, uy) || 1; if (d > 44) { n.vx = ux / d * Math.min(460, d * 5); n.vy = uy / d * Math.min(460, d * 5); n.stun = Math.max(n.stun || 0, .22); } }
 }; }

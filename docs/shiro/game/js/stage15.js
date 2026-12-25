@@ -53,8 +53,8 @@ function s15tile(gg, x, y, c) {
 }
 // ---- 崩れる床 ----
 function collapse15(x, y) {
-  MAP[y][x] = 'O'; S15.hole[x + ',' + y] = 9; delete S15.crumb[x + ',' + y]; dirty = true; if (typeof reachT !== 'undefined') reachT = -1;
-  for (let k = 0; k < 8; k++) parts.push({ x: TC(x) + (Math.random() - .5) * 24, y: TC(y), vx: (Math.random() - .5) * 30, vy: 20 + Math.random() * 40, life: .7, col: k % 2 ? '#9a7a32' : '#5a4a2a', g: 200 }); noise(.3, .04, 300);
+  MAP[y][x] = 'O'; S15.hole[x + ',' + y] = 9; delete S15.crumb[x + ',' + y]; dirty = dirty || 'lite'; // lite：変わったマスのまわりだけ塗り直す if (typeof reachT !== 'undefined') reachT = -1;
+  for (let k = 0; k < 8; k++) parts.push({ x: TC(x) + (Math.random() - .5) * 24, y: TC(y), vx: (Math.random() - .5) * 30, vy: 20 + Math.random() * 40, life: .7, col: k % 2 ? '#9a7a32' : '#5a4a2a', g: 200 }); if (!(time - S15.sndT < .1 && time >= S15.sndT)) { S15.sndT = time; noise(.3, .04, 300); } // 音は0.1秒に一度まで
   const on = e => (e.x / TS | 0) === x && ((e.y - 4) / TS | 0) === y;
   if (mode === 'play' && on(girl)) fall15();
   for (const n of enemies) if (n.hp > 0 && on(n)) { if (n.kind === 'vaultlord') sink15(n); else if (!isBig(n)) { n.hp = 0; _damage(n, n.maxHp * 99, n.x, n.y, 'heavy'); } }
@@ -98,7 +98,9 @@ FOES.coinroll = {
     if (n.hp <= 0) return; n.rot += dt * n.sp * .2;
     if (n.st === 'idle') { if (seesGirl(n, 230)) { n.st = 'spin'; n.t = 0; } return; }
     if (n.st === 'spin') { n.sp = Math.max(0, n.sp - dt * 300); if (n.t > .7) { n.st = 'roll'; n.t = 0; n.a = Math.atan2(dy, dx); n.sp = 180; tone(900, 1300, .15, 'triangle', .03); } }
-    else if (n.st === 'roll') { n.sp = Math.min(260, n.sp + dt * 120); const vx = Math.cos(n.a) * n.sp * dt, vy = Math.sin(n.a) * n.sp * dt, ox = n.x, oy = n.y; move(n, vx, 0, 10); if (Math.abs(n.x - ox) < Math.abs(vx) * .5) { n.a = Math.PI - n.a; tone(2700, 2000, .08, 'triangle', .025); } move(n, 0, vy, 10); if (Math.abs(n.y - oy) < Math.abs(vy) * .5) { n.a = -n.a; tone(2700, 2000, .08, 'triangle', .025); }
+    else if (n.st === 'roll') { n.sp = Math.min(260, n.sp + dt * 120); const vx = Math.cos(n.a) * n.sp * dt, vy = Math.sin(n.a) * n.sp * dt, ox = n.x, oy = n.y; move(n, vx, 0, 10); let hit = 0; if (Math.abs(n.x - ox) < Math.abs(vx) * .5) { n.a = Math.PI - n.a; hit = 1; } move(n, 0, vy, 10); if (Math.abs(n.y - oy) < Math.abs(vy) * .5) { n.a = -n.a; hit = 1; }
+      // 跳ね返り：音は0.12秒に一度まで。すき間に挟まって跳ねつづけたら、止まって向き直る
+      n.bn = Math.max(0, (n.bn || 0) - dt * 4); if (hit) { n.bn++; if (!(time - n.bs < .12)) { n.bs = time; tone(2700, 2000, .08, 'triangle', .025); } if (n.bn > 5) { n.bn = 0; n.st = 'spin'; n.t = 0; } }
       if (d < 18 && n.cd <= 0) { hurtGirl(1, n.x, n.y); n.cd = .8; } n.cd -= dt; if (n.t > 3.5 + Math.random()) { n.st = 'spin'; n.t = 0; } }
   },
   draw(n) {
@@ -229,10 +231,11 @@ defineStage(15, {
   onRespawn() { for (const k in S15.hole) { const [x, y] = k.split(',').map(Number); if (MAP[y][x] === 'O') MAP[y][x] = 'u'; } S15.hole = {}; S15.crumb = {}; dirty = true; S15.safe = [girl.x, girl.y]; },
   update(dt) {
     // 穴は時間で元に戻る（上に誰かいたら少し待つ）
-    for (const k in S15.hole) { S15.hole[k] -= dt; if (S15.hole[k] <= 0) { const [x, y] = k.split(',').map(Number); if (enemies.some(n => n.hp > 0 && (n.x / TS | 0) === x && ((n.y - 4) / TS | 0) === y)) { S15.hole[k] = .5; continue; } MAP[y][x] = 'u'; delete S15.hole[k]; dirty = true; if (typeof reachT !== 'undefined') reachT = -1; } }
+    let nR = 0; for (const k in S15.hole) { S15.hole[k] -= dt; if (S15.hole[k] <= 0) { if (nR >= 2) continue; const [x, y] = k.split(',').map(Number); if (enemies.some(n => n.hp > 0 && (n.x / TS | 0) === x && ((n.y - 4) / TS | 0) === y)) { S15.hole[k] = .5; continue; } nR++; MAP[y][x] = 'u'; delete S15.hole[k]; dirty = dirty || 'lite'; if (typeof reachT !== 'undefined') reachT = -1; } }
     // ひびの床：乗っている間に時間がたまり、0.9秒で崩れる
     if (mode === 'play') { const gx = girl.x / TS | 0, gy = (girl.y - 4) / TS | 0; if (at(gx, gy) === 'u') S15.crumb[gx + ',' + gy] = (S15.crumb[gx + ',' + gy] || 0) + dt; else if (!solidAt(gx, gy)) S15.safe = [girl.x, girl.y]; }
-    for (const k in S15.crumb) { const [x, y] = k.split(',').map(Number); if (at(x, y) !== 'u') { delete S15.crumb[k]; continue; } const gx = girl.x / TS | 0, gy = (girl.y - 4) / TS | 0; if (!(gx === x && gy === y) && S15.crumb[k] < .55) S15.crumb[k] = Math.max(0, S15.crumb[k] - dt * .5); if (S15.crumb[k] >= .9) collapse15(x, y); else if (S15.crumb[k] >= .55) S15.crumb[k] += dt; }
+    let nC = 0; // 一コマに崩すのは2枚まで（まとめて崩れるときは、さざ波のように順に落ちる）
+    for (const k in S15.crumb) { const [x, y] = k.split(',').map(Number); if (at(x, y) !== 'u') { delete S15.crumb[k]; continue; } const gx = girl.x / TS | 0, gy = (girl.y - 4) / TS | 0; if (!(gx === x && gy === y) && S15.crumb[k] < .55) S15.crumb[k] = Math.max(0, S15.crumb[k] - dt * .5); if (S15.crumb[k] >= .9) { if (nC++ < 2) collapse15(x, y); } else if (S15.crumb[k] >= .55) S15.crumb[k] += dt; }
   },
   objs(objs) {
     // 崩れかけの床：揺れて、砂がこぼれる

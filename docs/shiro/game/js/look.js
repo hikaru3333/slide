@@ -132,9 +132,9 @@
     gg.restore(); if (c.fresh || c.soft || !h) c.soft = 0; c.fresh = 0; c.hard = null; }
   const chunk = (cx, cy) => { const k = cy * 512 + cx; let c = CK.get(k); if (!c) { c = { cv: null, gg: null, hard: null, soft: 0, fresh: 1, used: tick, cx, cy }; CK.set(k, c); } return c; };
   buildGround = function () {
-    dirty = false; window.GROUND_V = (window.GROUND_V || 0) + 1; const cur = MAP.map(r => typeof r === 'string' ? r : r.join('')).join(''), n = MW * MH;
+    const lite = dirty === 'lite'; dirty = false; window.GROUND_V = (window.GROUND_V || 0) + 1; const cur = MAP.map(r => typeof r === 'string' ? r : r.join('')).join(''), n = MW * MH;
     if (!ground || lastMap !== MAP || !last || last.length !== cur.length) { ground = {}; CK.clear(); last = cur; lastMap = MAP; return; }
-    for (const c of CK.values()) c.soft = 1; // いずれ塗り直す
+    if (!lite) for (const c of CK.values()) c.soft = 1; // いずれ塗り直す（lite のときは、変わったマスのまわりだけで足りる）
     for (let i = 0; i < n; i++) if (cur[i] !== last[i] || 'LGKREDdZqgxJ!'.includes(cur[i])) { const x = i % MW, y = i / MW | 0;
       for (let cy = Math.floor((y - 1) / CT); cy <= Math.floor((y + 1) / CT); cy++) for (let cx = Math.floor((x - 1) / CT); cx <= Math.floor((x + 1) / CT); cx++) { const c = CK.get(cy * 512 + cx); if (!c || !c.cv) continue; const x0 = Math.max(cx * CT, x - 1), x1 = Math.min(cx * CT + CT - 1, x + 1), y0 = Math.max(cy * CT, y - 1), y1 = Math.min(cy * CT + CT - 1, y + 1), h = c.hard; if (!h) c.hard = [x0, y0, x1, y1]; else { h[0] = Math.min(h[0], x0); h[1] = Math.min(h[1], y0); h[2] = Math.max(h[2], x1); h[3] = Math.max(h[3], y1); } } }
     last = cur;

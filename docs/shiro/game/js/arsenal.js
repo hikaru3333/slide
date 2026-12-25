@@ -25,9 +25,9 @@ const WEAPONS = {
   spear2: { g: 'spear', tier: 3, t: 'melee', dmg: 30, reach: 54, cd: .85 },
   spear3: { g: 'spear', tier: 4, t: 'melee', dmg: 55, reach: 58, cd: .8 },
   // arc：当たる向きの広さ（小さいほど後ろまで当たる。-1 で全周）　lash：鞭・鎖の絵　quake：当たった所のまわりにも衝撃
-  whip: { g: 'whip', tier: 2, t: 'melee', dmg: 4, reach: 70, cd: .3, arc: .45, lash: 1 },
-  whip2: { g: 'whip', tier: 3, t: 'melee', dmg: 9, reach: 74, cd: .28, arc: .45, lash: 1 },
-  whip3: { g: 'whip', tier: 4, t: 'melee', dmg: 17, reach: 78, cd: .26, arc: .45, lash: 1 },
+  whip: { g: 'whip', tier: 2, t: 'melee', dmg: 4, reach: 70, cd: .3, arc: 0, lash: 1 },
+  whip2: { g: 'whip', tier: 3, t: 'melee', dmg: 9, reach: 74, cd: .28, arc: 0, lash: 1 },
+  whip3: { g: 'whip', tier: 4, t: 'melee', dmg: 17, reach: 78, cd: .26, arc: 0, lash: 1 },
   axe: { g: 'axe', tier: 2, t: 'melee', dmg: 14, reach: 42, cd: .62, arc: -.15 },
   axe2: { g: 'axe', tier: 3, t: 'melee', dmg: 28, reach: 44, cd: .6, arc: -.15 },
   axe3: { g: 'axe', tier: 4, t: 'melee', dmg: 50, reach: 46, cd: .58, arc: -.15 },
@@ -40,7 +40,7 @@ const WEAPONS = {
   dagger4: { g: 'dagger', tier: 5, t: 'melee', dmg: 26, reach: 28, cd: .13 },
   sword4: { g: 'sword', tier: 5, t: 'melee', dmg: 72, reach: 40, cd: .48 },
   spear4: { g: 'spear', tier: 5, t: 'melee', dmg: 98, reach: 62, cd: .76 },
-  whip4: { g: 'whip', tier: 5, t: 'melee', dmg: 31, reach: 84, cd: .24, arc: .45, lash: 1 },
+  whip4: { g: 'whip', tier: 5, t: 'melee', dmg: 31, reach: 84, cd: .24, arc: 0, lash: 1 },
   axe4: { g: 'axe', tier: 5, t: 'melee', dmg: 90, reach: 48, cd: .55, arc: -.15 },
   hammer4: { g: 'hammer', tier: 5, t: 'melee', dmg: 180, reach: 50, cd: 1.05, arc: 0, quake: 56 },
   mstar3: { g: 'mstar', tier: 5, t: 'melee', dmg: 145, reach: 86, cd: 1.35, arc: -1.01, lash: 1 },
@@ -467,6 +467,8 @@ function slashWave(w, f) { // すり抜け・追尾のカード：振るたび�
 const BACK = -.35; // これより後ろは当たらない（約110度まで）
 function meleeBack(w, f) { const a = WEAPONS[w.id].arc ?? BACK; return Math.min(a, f.fan >= 3 ? -1.01 : f.fan >= 2 ? -.6 : 9); }
 function meleeR(w, f) { return WEAPONS[w.id].reach + Math.min(72, 6 * (f.para - 1) + 6 * (f.fan - 1)); }
+// 向きの判定：敵の中心ではなく、体のどこかがかかれば当たる。手元（体まで30点以内）は、どの武器でも横と斜め後ろまで当たる
+const inSwing = (c, back, d, r) => Math.acos(Math.max(-1, Math.min(1, c))) <= Math.max(Math.acos(Math.max(-1, back)), d - r < 30 ? 2.1 : 0) + Math.asin(Math.min(1, r / d)) * .8;
 function meleeTick(dt) {
   if (girl.reSwing > 0 && girl.atk <= 0) { girl.reT -= dt; if (girl.reT <= 0) { girl.reSwing--; girl.reT = girl.reGap || .1; girl.atk = girl.atkMax; girl.hitList = new Set(); SFX.swing(); const f = fx(girl.mw); if (f.ghost || f.homing) slashWave(girl.mw, f); if (WEAPONS[girl.mw.id].bolt) bladeBolt(girl.mw); } }
   if (!(girl.atk > 0) || !girl.hitList || girl.atk <= Math.min(.03, (girl.atkMax || .1) * .3)) return;
@@ -474,7 +476,7 @@ function meleeTick(dt) {
   const cx = girl.x, cy = girl.y - 16, R = meleeR(w, f), back = meleeBack(w, f);
   for (const n of enemies) {
     if (girl.hitList.has(n)) continue; const h = enemyHitbox(n), ex = h.x - cx, ey = h.y - cy, d = Math.hypot(ex, ey) || 1;
-    if (d - h.r <= R && ((ex * dx + ey * dy) / d >= back || d - h.r < 8)) { girl.hitList.add(n); meleeHit(n, h, w); }
+    if (d - h.r <= R && (d - h.r < 8 || inSwing((ex * dx + ey * dy) / d, back, d, h.r))) { girl.hitList.add(n); meleeHit(n, h, w); }
   }
   for (let ty = (cy - R) / TS | 0; ty <= (cy + R + 16) / TS; ty++) for (let tx = (cx - R) / TS | 0; tx <= (cx + R) / TS; tx++) {
     const k = 'p' + tx + ',' + ty; if (!'ock'.includes(at(tx, ty)) || girl.hitList.has(k)) continue;
@@ -493,8 +495,10 @@ function drawSwing() {
     if (W0.g === 'shadowdagger') for (let q = 1; q <= 3; q++) { g.fillStyle = `rgba(90,30,120,${.25 / q})`; g.beginPath(); g.arc(cx + Math.cos(a - q * .25) * R * .8, cy + Math.sin(a - q * .25) * R * .8, 6, 0, 7); g.fill(); } }
   for (let q = 0; q < 3; q++) { g.strokeStyle = `rgba(${col},${(.8 - q * .22) * (1 - k * .5)})`; g.lineWidth = 3 + q * 3; g.beginPath(); g.arc(cx, cy, R - 4 - q * 3, base - sweep, a); g.stroke(); }
   const WW = WEAPONS[w.id];
+  { const gr = g.createRadialGradient(cx, cy, 6, cx, cy, R); gr.addColorStop(0, `rgba(${col},${.1 * (1 - k * .5)})`); gr.addColorStop(1, `rgba(${col},${.3 * (1 - k * .5)})`); g.fillStyle = gr; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R - 2, base - sweep, a); g.closePath(); g.fill(); } // 振った範囲：手元から先まで当たることが見えるように塗る
   if (WW.lash) { // 鞭・モーニングスター：腕から先へ伸びる紐（鎖）と先端
     const tx = cx + Math.cos(a) * (R - 4), ty = cy + Math.sin(a) * (R - 4), mx = cx + Math.cos(a - .35) * R * .55, my = cy + Math.sin(a - .35) * R * .55;
+    for (let q = 3; q > 0; q--) { const b = a - q * .2; if (b < base - sweep) continue; g.strokeStyle = `rgba(${col},${.34 - q * .08})`; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + Math.cos(b - .35) * R * .55, cy + Math.sin(b - .35) * R * .55, cx + Math.cos(b) * (R - 4), cy + Math.sin(b) * (R - 4)); g.stroke(); } // 紐の残像
     g.strokeStyle = WB(WW) === 'whip' ? '#8a5a32' : '#a0a8b8'; g.lineWidth = 2; if (WB(WW) !== 'whip') g.setLineDash([3, 2]);
     g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(mx, my, tx, ty); g.stroke(); g.setLineDash([]);
     if (WB(WW) === 'mstar') { g.fillStyle = WW.tier >= 4 ? '#c8a050' : '#5a6070'; g.beginPath(); for (let q = 0; q < 16; q++) { const b = q * Math.PI / 8 + time * 9, rr = q % 2 ? 5 : 9; g.lineTo(tx + Math.cos(b) * rr, ty + Math.sin(b) * rr); } g.closePath(); g.fill(); g.fillStyle = '#d8e0ee'; g.fillRect(tx - 2, ty - 3, 3, 3); }
@@ -696,6 +700,8 @@ updateEnemy = function (n, dt) {
   if (n.burn > 0 && n.hp > 0) { n.burnT = (n.burnT || 0) + dt; if (n.burnT >= .25) { const d = Math.min(n.burn, Math.max(n.burn * n.burnT / 2.5, 1)); n.burn -= d; _damage(n, d, n.x, n.y - 10, 'fire'); n.burnT = 0; if (n.burn < .5) n.burn = 0; } if (Math.random() < .3) parts.push({ x: n.x + (Math.random() - .5) * 16, y: enemyHitbox(n).y + (Math.random() - .5) * 10, vx: 0, vy: -30, life: .35, col: Math.random() < .5 ? '#ffd166' : '#ff8a3d', g: 0 }); }
   if (mode === 'play' && leash(n, dt)) return;
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
+  // 共鳴の縛り：雑魚は動けない。ボスと部品は半分の速さ
+  if (n.bind > 0) { n.bind -= dt; if (!isBig(n) && !n.bossPart) { n.flash = Math.max(0, n.flash - dt); n.vx = n.vy = 0; return; } dt *= .5; }
   if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; } if (n.web > 0) n.web -= dt;
   // 混乱：雑魚はふらふら歩き回り、近くの仲間に当たる。大きな敵は動きがにぶる
   if (n.conf > 0) { n.conf -= dt;
@@ -1018,7 +1024,7 @@ const FAM_NAME = { bird: 'カラクリ鳥', puffer: '針ふぐ', octopus: '墨�
 const W_NAME = { wrench: 'スパナ', dagger: 'ダガー', sword: '長剣', spear: '槍', whip: '鞭', axe: '斧', hammer: '鎚', mstar: '星球', crossbow: 'ボウガン', blunder: 'ラッパ銃', beam: '光の杖', laser: '光線銃', bomb: '爆弾', flamer: '火炎放射', twinbow: '二連弓', bombgun: '爆弾銃', flameaxe: '炎の戦斧', thunderblade: '雷の大剣', shadowdagger: '影の短剣', scatter: '散弾銃', rocket: 'ロケット砲', prism: 'プリズム', repeater: '連弩', rifle: 'ライフル', icespear: '氷の槍', blueflamer: '蒼炎放射' };
 const wName = w => (W_NAME[WEAPONS[w.id].g] || '') + ' ★' + WEAPONS[w.id].tier + (w.lv ? ' +' + w.lv : '');
 const cName = k => { const [t, l] = k.split(':'); return (CARD_NAME[t] || t) + (t === 'inf' ? '' : CARD_MULT.includes(t) ? ' ' + (+l + 1) + '倍' : ' Lv' + l); };
-const cDesc = (t, l) => ({ multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '燃えて、しばらく傷を負いつづける。床も燃える', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '三回当てるごとに音の輪が広がり、まわりにも当たる', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる', ward: '受けるダメージを ' + wardPct(l) + '%減らす（どの枠でも効く。重ねると掛け算）', luck: '敵が物を落とす確率と素材の数を +' + luckPct(l) + '%（どの枠でも。足し算）', dodge: '攻撃を ' + wardPct(l) + '%で無効にする（どの枠でも効く。重ねると掛け算）' })[t] || '';
+const cDesc = (t, l) => ({ multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '燃えて、しばらく傷を負いつづける。床も燃える', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '3回当てるごとに、まわりの敵を縛る。縛られた敵は受ける傷 +' + (10 + 5 * l) + '%', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる', ward: '受けるダメージを ' + wardPct(l) + '%減らす（どの枠でも効く。重ねると掛け算）', luck: '敵が物を落とす確率と素材の数を +' + luckPct(l) + '%（どの枠でも。足し算）', dodge: '攻撃を ' + wardPct(l) + '%で無効にする（どの枠でも効く。重ねると掛け算）' })[t] || '';
 // 使い魔に挿したときの効き方（武器とちがうものだけ）
 const cDescF = (t, l) => ({ multi: '攻撃を ' + (l + 1) + '回つづける', para: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', fan: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', homing: '肩から、もっと遠くの敵を狙う', ghost: '飛ぶのが速くなる', giant: '攻撃の範囲と威力が増す', split: '当たると、まわりの ' + (l + 1) + '体にも傷が飛び散る', reflect: '当たったあと、次の敵へ ' + l + '回はね返る', inf: '攻撃の間隔が半分になる' })[t] || cDesc(t, l);
 // いま「できること」の相手（ボタンの上へ動いても忘れない）
@@ -1323,7 +1329,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.6', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.8', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
