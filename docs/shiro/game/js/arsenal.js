@@ -1353,7 +1353,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v24.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v24.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -1391,7 +1391,7 @@ drawHUD = function () {
   const b = enemies.find(n => n.kind === 'boss');
   if (b && S.bossLock && b.st !== 'dying') bossBarDraw(b.hp / b.maxHp, '#8e2233');
   const m = enemies.find(n => FOES[n.kind] && (FOES[n.kind].mid || FOES[n.kind].boss) && n.st !== 'sleep' && n.hp > 0);
-  if (m) { bossBarDraw(m.hp / m.maxHp, FOES[m.kind].boss ? '#8e2233' : '#b8742e', FOES[m.kind].boss ? 10 : 24); if (FOES[m.kind].bars) FOES[m.kind].bars(m); }
+  if (m && m.twin) twinBars(m); else if (m) { bossBarDraw(m.hp / m.maxHp, FOES[m.kind].boss ? '#8e2233' : '#b8742e', FOES[m.kind].boss ? 10 : 24); if (FOES[m.kind].bars) FOES[m.kind].bars(m); }
 };
 const MENU_BTN = { x: VW - 58, y: 3, w: 54, h: 22 };
 function drawMenuButton() {
@@ -1399,6 +1399,12 @@ function drawMenuButton() {
   const x = b.x + 5, y = b.y + 4; g.fillStyle = '#7c5232'; g.fillRect(x, y + 4, 16, 11); g.fillStyle = '#5a3a22'; g.fillRect(x, y + 4, 16, 5); g.fillStyle = '#a8752e'; g.fillRect(x + 7, y + 7, 3, 3); g.strokeStyle = '#5a3a22'; g.lineWidth = 2; g.beginPath(); g.arc(x + 8, y + 4, 5, Math.PI, 0); g.stroke();
   keycap(b.x + 30, b.y + 3, 'I');
 }
+// 二体組の中ボス：体力の帯を二本ならべる（左＝赤い方、右＝青い方）。倒れた方は灰色に×、残って怒っている方は点滅する
+function twinBars(m) {
+  const [a, b] = m.tint ? [m.twin, m] : [m, m.twin], y = 24, w = 98;
+  [[a, '#d0404a', '#f0a0a0'], [b, '#4a80d8', '#a8ccf4']].forEach(([n, c, c2], i) => { const x = VW / 2 - 102 + i * 106, dead = n.hp <= 0, mad = !dead && n.twin.hp <= 0;
+    g.fillStyle = 'rgba(10,10,18,.75)'; g.fillRect(x, y, w, 8); g.fillStyle = dead ? '#4a4658' : mad && (time * 6 | 0) % 2 ? c2 : c; g.fillRect(x + 2, y + 2, dead ? w - 4 : (w - 4) * Math.max(0, n.hp / n.maxHp), 4);
+    g.fillStyle = dead ? '#6a6478' : c2; g.fillRect(i ? x + w - 1 : x - 2, y - 1, 3, 10); if (dead) { g.strokeStyle = '#c8c0d8'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + w / 2 - 4, y); g.lineTo(x + w / 2 + 4, y + 8); g.moveTo(x + w / 2 + 4, y); g.lineTo(x + w / 2 - 4, y + 8); g.stroke(); } }); }
 function bossBarDraw(f, col, y = 10) { g.fillStyle = 'rgba(10,10,18,.75)'; g.fillRect(VW / 2 - 102, y, 204, 8); g.fillStyle = col; g.fillRect(VW / 2 - 100, y + 2, 200 * Math.max(0, f), 4); g.fillStyle = '#e8b85a'; g.fillRect(VW / 2 - 104, y - 1, 3, 10); g.fillRect(VW / 2 + 101, y - 1, 3, 10); }
 
 // ================= デバッグ =================

@@ -135,8 +135,8 @@ FOES.snuffer = {
 window.makeGraveKnight = (x, y) => mk('graveknight', x, y, 6500, { st: 'sleep', dir: 'down', dd: [0, 1] });
 // 墓守は二体ひと組。片方が倒れると、残った方が怒って速くなる。二体とも倒すと中ボス撃破
 window.makeGraveKnightPair = (x, y) => {
-  const a = mk('graveknight', x, y, 3800, { st: 'sleep', dir: 'down', dd: [0, 1] }); let bx = x + 4 * TS; if (solidAt(bx / TS | 0, (y - 4) / TS | 0)) bx = x - 4 * TS;
-  const b = mk('graveknight', bx, y, 3800, { st: 'sleep', dir: 'down', dd: [0, 1] }); a.twin = b; b.twin = a; a.tint = 0; b.tint = 1; enemies.push(b); return a;
+  const a = mk('graveknight', x, y, 5200, { st: 'sleep', dir: 'down', dd: [0, 1] }); let bx = x + 4 * TS; if (solidAt(bx / TS | 0, (y - 4) / TS | 0)) bx = x - 4 * TS;
+  const b = mk('graveknight', bx, y, 5200, { st: 'sleep', dir: 'down', dd: [0, 1] }); a.twin = b; b.twin = a; a.tint = 0; b.tint = 1; enemies.push(b); return a;
 };
 FOES.graveknight = {
   mid: 1, kb: 0, cfg: { on: n => n.st !== 'sleep', sum: [[0], [0], [11, ['armork']]] },

@@ -13,7 +13,9 @@ const W21 = { dir: 1, t: 6, warn: 0, k: 1, vanes: [], cd: 0, rain: 3 };
 const MER21 = [[8, 33], [20, 36], [29, 35], [44, 32], [53, 38], [45, 12], [54, 15], [75, 31], [80, 34], [93, 32], [90, 43], [72, 42]];
 // 帆の橋：[x0,y0,x1,y1, 風の向き]
 const BR21 = [[34, 34, 39, 37, 1], [61, 12, 66, 15, -1], [85, 30, 89, 33, 1], [80, 43, 85, 46, -1]];
-const VANE21 = [[82, 31], [95, 35], [96, 45], [30, 50]];
+// 中ボスのあとは柱でしか風を変えられないので、どの屋根から始めても必ず一本は手が届くように置く（開始の屋根・中央の屋根の橋の両側・東の二つ・ボスの屋根）
+const VANE21 = [[9, 35], [29, 37], [43, 34], [57, 13], [82, 31], [95, 35], [96, 45], [75, 44], [30, 50]];
+const onBr21 = () => brAt21(girl.x / TS | 0, (girl.y - 4) / TS | 0) >= 0; // 橋の上にいる間は、流れ弾が柱に当たっても風は変わらない
 const auto21 = () => !(S.mid && S.mid[21]);
 const brOn21 = i => W21.dir === BR21[i][4] ? 1 : 0;
 const brAt21 = (x, y) => BR21.findIndex(b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]);
@@ -157,7 +159,7 @@ defineStage(21, {
     W21.k = Math.min(1, W21.k + dt * 1.4); W21.cd -= dt; if (W21.warn > 0) W21.warn -= dt; if (mode !== 'play') return;
     if (auto21()) { W21.t -= dt; if (W21.t < 1.3 && W21.warn <= 0) { W21.warn = W21.t; tone(500, 380, .5, 'sine', .03); } if (W21.t <= 0) flip21(); }
     // 風見の柱（中ボスのあと）
-    for (const v of W21.vanes) { v.t = Math.max(0, v.t - dt); if (!auto21() && W21.cd <= 0 && hitU(v.x, v.y - 18, 40)) { W21.cd = 1.3; v.t = .5; SFX.clank(); flip21(); } }
+    for (const v of W21.vanes) { v.t = Math.max(0, v.t - dt); if (!auto21() && W21.cd <= 0 && !onBr21() && hitU(v.x, v.y - 18, 40)) { W21.cd = 1.3; v.t = .5; SFX.clank(); flip21(); } }
     // 体が流される・弾が流される
     const f = W21.dir * W21.k; if (!shel21(girl) && !(SK.bossDead && SK.bossOn)) move(girl, f * 24 * spdMul() * dt, 0);
     for (const b of bolts) if (!b.back) { b.vx += f * 85 * dt; if (b.vx * f > 0) b.life += dt * .35; }

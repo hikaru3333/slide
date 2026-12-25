@@ -62,7 +62,7 @@ FOES.chorist = {
 };
 
 // ---- 中ボス：鐘つき人形（赤と青） ----
-window.makeRinger = (x, y) => { const a = mk('ringer', x, y, 15500, { st: 'sleep', tint: 0, arm: 0 }), b = mk('ringer', x + 5 * TS, y, 15500, { st: 'sleep', tint: 1, arm: 0 }); a.twin = b; b.twin = a; enemies.push(b); return a; };
+window.makeRinger = (x, y) => { const a = mk('ringer', x, y, 25000, { st: 'sleep', tint: 0, arm: 0 }), b = mk('ringer', x + 5 * TS, y, 25000, { st: 'sleep', tint: 1, arm: 0 }); a.twin = b; b.twin = a; enemies.push(b); return a; };
 FOES.ringer = {
   mid: 1, kb: 0, cfg: { on: n => n.st !== 'sleep', sum: [[0], [0], [11, ['bellimp', 'bellimp']]] }, hit: n => ({ x: n.x, y: n.y - 34 - (n.h || 0), r: 24 }),
   armor: n => n.st === 'daze' ? { mul: 1.9, armored: false } : { mul: .75, armored: false },
