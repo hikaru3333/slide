@@ -2086,17 +2086,19 @@ function extraGlowDraw() {
     if (n.web > 0) { g.strokeStyle = 'rgba(240,240,255,.55)'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * .785; g.moveTo(h.x - Math.cos(a) * h.r, h.y - Math.sin(a) * h.r); g.lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r); } g.stroke(); g.beginPath(); g.arc(h.x, h.y, h.r * .6, 0, 7); g.stroke(); }
     if (n.resT > time - .5) { const sx = h.x - 4, sy = h.y - h.r - 16; g.globalAlpha = Math.min(1, (n.resT + .5 - time) * 4); g.fillStyle = '#1a1420'; g.beginPath(); g.moveTo(sx - 1, sy - 1); g.lineTo(sx + 9, sy - 1); g.lineTo(sx + 9, sy + 5); g.lineTo(sx + 4, sy + 11); g.lineTo(sx - 1, sy + 5); g.fill(); g.fillStyle = '#b0a8c8'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 8, sy); g.lineTo(sx + 8, sy + 5); g.lineTo(sx + 4, sy + 9.5); g.lineTo(sx, sy + 5); g.fill(); g.fillStyle = '#6a6284'; g.fillRect(sx + 4, sy, 4, 5); g.globalAlpha = 1; }
     if (n.conf > 0) { for (let k = 0; k < 3; k++) { const a = time * 4 + k * 2.09; g.fillStyle = k % 2 ? '#c8a0ff' : '#ffd27a'; g.beginPath(); g.arc(h.x + Math.cos(a) * 12, h.y - h.r - 8 + Math.sin(a) * 4, 2.5, 0, 7); g.fill(); } } }
-  for (const p of pops) { g.globalAlpha = Math.min(1, (0.7 - p.t) * 4); const s = String(p.v), w = s.length * 5 + 2; g.fillStyle = 'rgba(10,10,18,.7)'; g.fillRect(p.x - w / 2, p.y - 6, w, 8); digitsC(p.v, p.x - w / 2 + 1, p.y, p.col); }
+  for (const p of pops) { g.globalAlpha = Math.min(1, (0.7 - p.t) * 4); const s = popTxt(p.v), w = s.length * 5 + 2 - (s.includes('.') ? 2 : 0); g.fillStyle = 'rgba(10,10,18,.7)'; g.fillRect(p.x - w / 2, p.y - 6, w, 8); numTxt(s, p.x - w / 2 + 1, p.y, p.col); }
   g.restore();
 }
 
 // ================= 与えたダメージを数字で出す =================
 const pops = [];
+// 6けたまではそのまま、100万からは「1.23m」（m＝100万）、10億からは「1.23b」（b＝10億）
+const popTxt = v => { const f = (x, u) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + u; return v < 1e6 ? String(Math.round(v)) : v < 999.5e6 ? f(v / 1e6, 'm') : f(v / 1e9, 'b'); };
 const _damage = damage;
 function popAdd(n, v, col) { const h = enemyHitbox(n); pops.push({ n, x: h.x + 10 + (Math.random() - .5) * 8, y: h.y - h.r - 10, v: Math.max(1, Math.round(v)), t: 0, col }); if (pops.length > 50) pops.shift(); }
 damage = function (n, amt, fx2, fy, kind) {
   const before = n.hp; _damage(n, amt, fx2, fy, kind);
-  const dealt = before - Math.max(n.hp, before - 99999); if (!(dealt > 0) || !(before > 0)) return;
+  const dealt = before - n.hp; /* 数字に上限はない */ if (!(dealt > 0) || !(before > 0)) return;
   const h = enemyHitbox(n), v = Math.max(1, Math.round(dealt));
   const near = pops.find(p => p.n === n && p.t < .12 && kind === 'fire'); if (near) { near.v += v; return; }
   pops.push({ n, x: h.x + (Math.random() - .5) * 8, y: h.y - h.r - 4, v, t: 0, col: kind === 'fire' ? '#ffb060' : dealt < amt * .8 ? '#9aa4b8' : '#ffffff' });
@@ -2433,7 +2435,7 @@ function famStats(t, x, y, w) {
   });
 }
 // 小さな数字（3×5の点）。数字のほか . k m % s を書ける。大きな数は 12.3k・4.5m のように縮める
-const NUMG = { '.': '000000000000010', k: '100100101110101', m: '000110111101101', '%': '101001010100101', s: '000011010001110', '-': '000000111000000' };
+const NUMG = { b: '100100110101110', '.': '000000000000010', k: '100100101110101', m: '000110111101101', '%': '101001010100101', s: '000011010001110', '-': '000000111000000' };
 function numTxt(str, x, y, col) { g.fillStyle = col; let xx = x; for (const ch of String(str)) { const d = /[0-9]/.test(ch) ? DIG[+ch] : NUMG[ch]; if (d) for (let k = 0; k < 15; k++) if (d[k] === '1') g.fillRect(xx + (k % 3), y + (k / 3 | 0) - 2, 1, 1); xx += ch === '.' ? 3 : 5; } return xx - x; }
 const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'm' : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k' : v >= 100 ? String(Math.round(v)) : v >= 10 ? (Math.round(v * 10) / 10).toFixed(v >= 10 ? 0 : 1) : (Math.round(v * 10) / 10).toFixed(1);
 function statIcon(k, x, y) {
@@ -2470,7 +2472,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
@@ -2851,7 +2853,7 @@ const turrets = [], hornW = []; let moon = null, kitST = 0;
 const seeFrom = (x, y, h) => { const L = Math.hypot(h.x - x, h.y - y); for (let q = 8; q < L - 6; q += 8) { const tx = (x + (h.x - x) * q / L) / TS | 0, ty = (y + (h.y - y) * q / L + 14) / TS | 0; if (solidAt(tx, ty) && !(HOOK.shotThru && HOOK.shotThru(at(tx, ty)))) return false; } return true; };
 { const e0 = emit; emit = function (w, dir, mul = 1) {
   const W = WEAPONS[w.id]; if (!W.kit) return e0(w, dir, mul);
-  // 平行・扇の倍率は威力に、連射は続けて呼ばれるぶんをまとめる（合計の強さは、ほかの武器と同じく倍率どおり）
+  // 平行・扇の倍率はいったん威力に（砲台は、撃つときに弾の数へ分ける）、連射は続けて呼ばれるぶんをまとめる（合計の強さは、ほかの武器と同じく倍率どおり）
   const f = fx(w), pw = wDmg(w) * mul * Math.max(1, Math.round(f.fan)) * Math.max(1, Math.round(f.para)) * (1 + .12 * (f.giant || 0)), big = 1 + .12 * (f.giant || 0), [dx, dy] = aimDir(dir, 0);
   if (W.g === 'horn') { const R = 130 * big, half = .75 + .07 * Math.min(6, f.fan), x = girl.x, y = girl.y - 18, a = Math.atan2(dy, dx), inC = (X, Y, r) => { const d = Math.hypot(X - x, Y - y); if (d > R + r) return false; return d < 26 || Math.abs(Math.atan2(Math.sin(Math.atan2(Y - y, X - x) - a), Math.cos(Math.atan2(Y - y, X - x) - a))) < half + Math.min(.5, r / d); };
     hornW.push({ x, y, a, half, R, t: 0, f }); tone(233, 220, .32, 'sawtooth', .035); tone(349, 330, .3, 'triangle', .05); tone(466, 440, .25, 'sine', .03);
@@ -2874,7 +2876,11 @@ const moonPos = k => { const a = moon.a + k * 6.2832 / moon.n, r = moon.R * Math
   for (let i = turrets.length - 1; i >= 0; i--) { const q = turrets[i]; q.t += dt; q.cd -= dt; q.rec = Math.max(0, q.rec - dt * 8); if (q.t > 7) { turrets.splice(i, 1); SFX.clank(); for (let k = 0; k < 10; k++) sparks(q.x, q.y - 12, k % 2 ? '#c8a050' : '#8a8a9a', 1); continue; }
     let best = null, bd = 240; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - q.x, h.y - q.y + 16); if (d < bd && (q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))) { bd = d; best = h; } }
     if (!best) continue; const a = Math.atan2(best.y - q.y + 16, best.x - q.x); q.a += Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)) * Math.min(1, dt * 14);
-    if (q.cd <= 0) { q.cd = .32; q.rec = 1; bolts.push(mkShot('bolt', q.x + Math.cos(a) * 14, q.y - 16 + Math.sin(a) * 14, Math.cos(a) * 340, Math.sin(a) * 340, q.pw, q.f)); tone(700, 300, .07, 'square', .025); } }
+    if (q.cd <= 0) { // 連射＝撃つ間隔が短くなる（3.2倍まで。超えた分は威力）　平行＝並べて撃つ　扇＝その数の敵を同時に狙う（少なければ重ねる）。一度に8発まで、超えた分は威力。合計の強さは倍率どおり
+      const v = Math.min(3.2, Math.max(1, Math.round(q.f.vol))), fan = Math.min(8, Math.max(1, Math.round(q.f.fan))), par = Math.max(1, Math.min(Math.max(1, Math.round(q.f.para)), 8 / fan | 0)), D = q.pw / (v * fan * par);
+      const L = enemies.filter(n => n.hp > 0 && n.st !== 'sleep').map(n => enemyHitbox(n)).map(h => [h, h.x === best.x && h.y === best.y ? -1 : Math.hypot(h.x - q.x, h.y - q.y + 16)]).filter(([h, d]) => d < 240 && (d < 0 || q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))).sort((A, B) => A[1] - B[1]).slice(0, fan).map(A => A[0]); if (!L.length) L.push(best);
+      q.cd = Math.max(-.05, q.cd) + .32 / v; q.rec = 1; L.forEach((h, i) => { const n = (fan / L.length | 0) + (i < fan % L.length ? 1 : 0), m = n * par, b = Math.atan2(h.y - q.y + 16, h.x - q.x), gap = Math.min(5, 20 / m); for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * gap; bolts.push(mkShot('bolt', q.x + Math.cos(b) * 14 - Math.sin(b) * o, q.y - 16 + Math.sin(b) * 14 + Math.cos(b) * o, Math.cos(b) * 340, Math.sin(b) * 340, D, q.f)); } });
+      tone(700, 300, .07, 'square', .025); } }
   if (moon) { const m = moon; m.t += dt; m.a += dt * 4.6; if (m.t > 6 || girl.hp <= 0) moon = null; else for (let k = 0; k < m.n; k++) { const [X, Y] = moonPos(k);
     for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); damage(n, m.pw, X, Y, 'melee'); onHit(n, h, m.f, m.pw); } }
     for (let i = fshots.length - 1; i >= 0; i--) if (Math.hypot(fshots[i].x - X, fshots[i].y - Y) < 14) { sparks(fshots[i].x, fshots[i].y, '#e8f0ff', 3); fshots.splice(i, 1); }

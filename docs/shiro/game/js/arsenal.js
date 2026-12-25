@@ -937,17 +937,19 @@ function extraGlowDraw() {
     if (n.web > 0) { g.strokeStyle = 'rgba(240,240,255,.55)'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * .785; g.moveTo(h.x - Math.cos(a) * h.r, h.y - Math.sin(a) * h.r); g.lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r); } g.stroke(); g.beginPath(); g.arc(h.x, h.y, h.r * .6, 0, 7); g.stroke(); }
     if (n.resT > time - .5) { const sx = h.x - 4, sy = h.y - h.r - 16; g.globalAlpha = Math.min(1, (n.resT + .5 - time) * 4); g.fillStyle = '#1a1420'; g.beginPath(); g.moveTo(sx - 1, sy - 1); g.lineTo(sx + 9, sy - 1); g.lineTo(sx + 9, sy + 5); g.lineTo(sx + 4, sy + 11); g.lineTo(sx - 1, sy + 5); g.fill(); g.fillStyle = '#b0a8c8'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 8, sy); g.lineTo(sx + 8, sy + 5); g.lineTo(sx + 4, sy + 9.5); g.lineTo(sx, sy + 5); g.fill(); g.fillStyle = '#6a6284'; g.fillRect(sx + 4, sy, 4, 5); g.globalAlpha = 1; }
     if (n.conf > 0) { for (let k = 0; k < 3; k++) { const a = time * 4 + k * 2.09; g.fillStyle = k % 2 ? '#c8a0ff' : '#ffd27a'; g.beginPath(); g.arc(h.x + Math.cos(a) * 12, h.y - h.r - 8 + Math.sin(a) * 4, 2.5, 0, 7); g.fill(); } } }
-  for (const p of pops) { g.globalAlpha = Math.min(1, (0.7 - p.t) * 4); const s = String(p.v), w = s.length * 5 + 2; g.fillStyle = 'rgba(10,10,18,.7)'; g.fillRect(p.x - w / 2, p.y - 6, w, 8); digitsC(p.v, p.x - w / 2 + 1, p.y, p.col); }
+  for (const p of pops) { g.globalAlpha = Math.min(1, (0.7 - p.t) * 4); const s = popTxt(p.v), w = s.length * 5 + 2 - (s.includes('.') ? 2 : 0); g.fillStyle = 'rgba(10,10,18,.7)'; g.fillRect(p.x - w / 2, p.y - 6, w, 8); numTxt(s, p.x - w / 2 + 1, p.y, p.col); }
   g.restore();
 }
 
 // ================= 与えたダメージを数字で出す =================
 const pops = [];
+// 6けたまではそのまま、100万からは「1.23m」（m＝100万）、10億からは「1.23b」（b＝10億）
+const popTxt = v => { const f = (x, u) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + u; return v < 1e6 ? String(Math.round(v)) : v < 999.5e6 ? f(v / 1e6, 'm') : f(v / 1e9, 'b'); };
 const _damage = damage;
 function popAdd(n, v, col) { const h = enemyHitbox(n); pops.push({ n, x: h.x + 10 + (Math.random() - .5) * 8, y: h.y - h.r - 10, v: Math.max(1, Math.round(v)), t: 0, col }); if (pops.length > 50) pops.shift(); }
 damage = function (n, amt, fx2, fy, kind) {
   const before = n.hp; _damage(n, amt, fx2, fy, kind);
-  const dealt = before - Math.max(n.hp, before - 99999); if (!(dealt > 0) || !(before > 0)) return;
+  const dealt = before - n.hp; /* 数字に上限はない */ if (!(dealt > 0) || !(before > 0)) return;
   const h = enemyHitbox(n), v = Math.max(1, Math.round(dealt));
   const near = pops.find(p => p.n === n && p.t < .12 && kind === 'fire'); if (near) { near.v += v; return; }
   pops.push({ n, x: h.x + (Math.random() - .5) * 8, y: h.y - h.r - 4, v, t: 0, col: kind === 'fire' ? '#ffb060' : dealt < amt * .8 ? '#9aa4b8' : '#ffffff' });
@@ -1284,7 +1286,7 @@ function famStats(t, x, y, w) {
   });
 }
 // 小さな数字（3×5の点）。数字のほか . k m % s を書ける。大きな数は 12.3k・4.5m のように縮める
-const NUMG = { '.': '000000000000010', k: '100100101110101', m: '000110111101101', '%': '101001010100101', s: '000011010001110', '-': '000000111000000' };
+const NUMG = { b: '100100110101110', '.': '000000000000010', k: '100100101110101', m: '000110111101101', '%': '101001010100101', s: '000011010001110', '-': '000000111000000' };
 function numTxt(str, x, y, col) { g.fillStyle = col; let xx = x; for (const ch of String(str)) { const d = /[0-9]/.test(ch) ? DIG[+ch] : NUMG[ch]; if (d) for (let k = 0; k < 15; k++) if (d[k] === '1') g.fillRect(xx + (k % 3), y + (k / 3 | 0) - 2, 1, 1); xx += ch === '.' ? 3 : 5; } return xx - x; }
 const fmtN = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'm' : v >= 1e4 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'k' : v >= 100 ? String(Math.round(v)) : v >= 10 ? (Math.round(v * 10) / 10).toFixed(v >= 10 ? 0 : 1) : (Math.round(v * 10) / 10).toFixed(1);
 function statIcon(k, x, y) {
@@ -1321,7 +1323,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v23.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

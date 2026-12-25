@@ -16,7 +16,7 @@ const turrets = [], hornW = []; let moon = null, kitST = 0;
 const seeFrom = (x, y, h) => { const L = Math.hypot(h.x - x, h.y - y); for (let q = 8; q < L - 6; q += 8) { const tx = (x + (h.x - x) * q / L) / TS | 0, ty = (y + (h.y - y) * q / L + 14) / TS | 0; if (solidAt(tx, ty) && !(HOOK.shotThru && HOOK.shotThru(at(tx, ty)))) return false; } return true; };
 { const e0 = emit; emit = function (w, dir, mul = 1) {
   const W = WEAPONS[w.id]; if (!W.kit) return e0(w, dir, mul);
-  // 平行・扇の倍率は威力に、連射は続けて呼ばれるぶんをまとめる（合計の強さは、ほかの武器と同じく倍率どおり）
+  // 平行・扇の倍率はいったん威力に（砲台は、撃つときに弾の数へ分ける）、連射は続けて呼ばれるぶんをまとめる（合計の強さは、ほかの武器と同じく倍率どおり）
   const f = fx(w), pw = wDmg(w) * mul * Math.max(1, Math.round(f.fan)) * Math.max(1, Math.round(f.para)) * (1 + .12 * (f.giant || 0)), big = 1 + .12 * (f.giant || 0), [dx, dy] = aimDir(dir, 0);
   if (W.g === 'horn') { const R = 130 * big, half = .75 + .07 * Math.min(6, f.fan), x = girl.x, y = girl.y - 18, a = Math.atan2(dy, dx), inC = (X, Y, r) => { const d = Math.hypot(X - x, Y - y); if (d > R + r) return false; return d < 26 || Math.abs(Math.atan2(Math.sin(Math.atan2(Y - y, X - x) - a), Math.cos(Math.atan2(Y - y, X - x) - a))) < half + Math.min(.5, r / d); };
     hornW.push({ x, y, a, half, R, t: 0, f }); tone(233, 220, .32, 'sawtooth', .035); tone(349, 330, .3, 'triangle', .05); tone(466, 440, .25, 'sine', .03);
@@ -39,7 +39,11 @@ const moonPos = k => { const a = moon.a + k * 6.2832 / moon.n, r = moon.R * Math
   for (let i = turrets.length - 1; i >= 0; i--) { const q = turrets[i]; q.t += dt; q.cd -= dt; q.rec = Math.max(0, q.rec - dt * 8); if (q.t > 7) { turrets.splice(i, 1); SFX.clank(); for (let k = 0; k < 10; k++) sparks(q.x, q.y - 12, k % 2 ? '#c8a050' : '#8a8a9a', 1); continue; }
     let best = null, bd = 240; for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), d = Math.hypot(h.x - q.x, h.y - q.y + 16); if (d < bd && (q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))) { bd = d; best = h; } }
     if (!best) continue; const a = Math.atan2(best.y - q.y + 16, best.x - q.x); q.a += Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)) * Math.min(1, dt * 14);
-    if (q.cd <= 0) { q.cd = .32; q.rec = 1; bolts.push(mkShot('bolt', q.x + Math.cos(a) * 14, q.y - 16 + Math.sin(a) * 14, Math.cos(a) * 340, Math.sin(a) * 340, q.pw, q.f)); tone(700, 300, .07, 'square', .025); } }
+    if (q.cd <= 0) { // 連射＝撃つ間隔が短くなる（3.2倍まで。超えた分は威力）　平行＝並べて撃つ　扇＝その数の敵を同時に狙う（少なければ重ねる）。一度に8発まで、超えた分は威力。合計の強さは倍率どおり
+      const v = Math.min(3.2, Math.max(1, Math.round(q.f.vol))), fan = Math.min(8, Math.max(1, Math.round(q.f.fan))), par = Math.max(1, Math.min(Math.max(1, Math.round(q.f.para)), 8 / fan | 0)), D = q.pw / (v * fan * par);
+      const L = enemies.filter(n => n.hp > 0 && n.st !== 'sleep').map(n => enemyHitbox(n)).map(h => [h, h.x === best.x && h.y === best.y ? -1 : Math.hypot(h.x - q.x, h.y - q.y + 16)]).filter(([h, d]) => d < 240 && (d < 0 || q.f.ghost > 0 || seeFrom(q.x, q.y - 16, h))).sort((A, B) => A[1] - B[1]).slice(0, fan).map(A => A[0]); if (!L.length) L.push(best);
+      q.cd = Math.max(-.05, q.cd) + .32 / v; q.rec = 1; L.forEach((h, i) => { const n = (fan / L.length | 0) + (i < fan % L.length ? 1 : 0), m = n * par, b = Math.atan2(h.y - q.y + 16, h.x - q.x), gap = Math.min(5, 20 / m); for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * gap; bolts.push(mkShot('bolt', q.x + Math.cos(b) * 14 - Math.sin(b) * o, q.y - 16 + Math.sin(b) * 14 + Math.cos(b) * o, Math.cos(b) * 340, Math.sin(b) * 340, D, q.f)); } });
+      tone(700, 300, .07, 'square', .025); } }
   if (moon) { const m = moon; m.t += dt; m.a += dt * 4.6; if (m.t > 6 || girl.hp <= 0) moon = null; else for (let k = 0; k < m.n; k++) { const [X, Y] = moonPos(k);
     for (const n of enemies.slice()) { if (n.hp <= 0 || n.st === 'sleep' || m.hit.get(n) > time) continue; const h = enemyHitbox(n); if (Math.hypot(h.x - X, h.y - Y) < h.r + 11) { m.hit.set(n, time + .3); damage(n, m.pw, X, Y, 'melee'); onHit(n, h, m.f, m.pw); } }
     for (let i = fshots.length - 1; i >= 0; i--) if (Math.hypot(fshots[i].x - X, fshots[i].y - Y) < 14) { sparks(fshots[i].x, fshots[i].y, '#e8f0ff', 3); fshots.splice(i, 1); }
