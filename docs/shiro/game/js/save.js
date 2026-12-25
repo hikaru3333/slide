@@ -70,6 +70,7 @@ window.boot = function () {
   let h = ''; try { h = location.hash.slice(1); if (h) history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
   const [k, v] = h.split('='), n = +v || 1;
   if (k === 'new') { writeSave({ v: 1, cleared: {}, last: 1 }); mode = 'intro'; fade = 1; return; }
+  if (k === 'go' && SAVE && !(ALL_ST.includes(n) && unlocked(n))) { applySave(SAVE); openMap(); return; } // まだ開いていない面へは入れない
   if (k === 'go' && SAVE) {
     applySave(SAVE); SAVE.last = n; writeSave(SAVE);
     if (n > 1 && window['startStage' + n]) window['startStage' + n](); else { mode = 'intro'; fade = 1; }
