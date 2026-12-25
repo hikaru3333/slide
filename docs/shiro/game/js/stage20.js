@@ -275,7 +275,7 @@ FOES.tinkerer = {
   defeat(n) {
     bossDown(n); n.st = 'finale'; n.ft = 0; n.wx = n.x; n.wy = n.y; n.y += 70; S20.arm && (S20.arm.on = 0); for (const w of S20.wb) w.asm = 0; for (const D0 of [S20.doll]) if (D0 && ['run', 'bite'].includes(D0.st)) D0.st = 'after';
     S20.pic = { x: n.x + 30, y: n.y - 40, vy: -60, z: 40, t: 0 };
-    later(3.2, () => { drop('goldgear', n.x + 16, n.y + 20, 3); if (Math.random() < .3) drop('c:timestop:1', n.x - 16, n.y + 26, 1); for (let k = 0; k < 5; k++) tone([392, 494, 587, 784, 988][k], 392, .5, 'triangle', .04, k * .14); });
+    later(3.2, () => { drop('goldgear', n.x + 16, n.y + 20, 3); if (LKR(.3)) drop('c:timestop:1', n.x - 16, n.y + 26, 1); for (let k = 0; k < 5; k++) tone([392, 494, 587, 784, 988][k], 392, .5, 'triangle', .04, k * .14); });
   },
 };
 // ================= 「王の体」 =================

@@ -338,7 +338,7 @@ function finale10(dt) {
     // 鍵は砕けた所から舞台の真ん中へ、きらめきながら滑っていく
     S10.keyFly = { x0: n.x, y0: n.y, x: n.x, y: n.y, tx: 42 * TS, ty: 9.8 * TS, t: -.6, z: 0 };
     for (let q = 0; q < 5; q++) tone([523, 659, 784, 1046, 1318][q], 523, .5, 'triangle', .05, .6 + q * .15);
-    if (Math.random() < .4) drop('f:weaver', n.x - 40, n.y + 30, 1); }
+    if (LKR(.4)) drop('f:weaver', n.x - 40, n.y + 30, 1); }
 }
 // 鍵を拾うと、上への階段が開く（城の中、第2章へ）
 const _collect10 = collect;

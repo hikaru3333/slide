@@ -74,7 +74,7 @@ function favorItem(k) {
 { const df = defeat;
   defeat = function (n) {
     const r = df(n);
-    const L = FAVOR[n.kind]; if (L && !n.favored) { n.favored = 1; for (const [k, p] of L) if (Math.random() < p) { const it = favorItem(k); if (it) drop(it, n.x + (Math.random() - .5) * 20, n.y + 10, 1); } }
+    const L = FAVOR[n.kind]; if (L && !n.favored) { n.favored = 1; for (const [k, p] of L) if (LKR(p)) { const it = favorItem(k); if (it) drop(it, n.x + (Math.random() - .5) * 20, n.y + 10, 1); } }
     return r; }; }
 // 敵が出てくる面（図鑑で、どの面で倒すとどの段階が出るかを正しく示すため）
 const ENEMY_ST = {
@@ -103,7 +103,7 @@ const cPool = s => CARD_T.filter(t => !RARE_CARDS.includes(t) && (!CARD_FROM[t] 
 const beaten = k => !!(S.kills && S.kills[k]);
 // どこから出るか：[{ kind, st:[面…], p:確率 }]。確率の高い順。'*any' はどの敵でも、'*secret' は隠し部屋。何度倒しても同じ確率
 function dexSources(k) {
-  const out = [], add = (kind, sts, p) => { if (sts.length && p > 0) { const o = out.find(q => q.kind === kind); if (o) { o.p = Math.max(o.p, p); o.st = [...new Set([...o.st, ...sts])].sort((a, b) => a - b); } else out.push({ kind, st: sts, p }); } };
+  const out = [], add = (kind, sts, p) => { if (kind[0] !== '*' || (kind === '*any' && !k.startsWith('m:'))) p = Math.min(1, p * luckMul()); /* 幸運のカードの分も入れて見せる */ if (sts.length && p > 0) { const o = out.find(q => q.kind === kind); if (o) { o.p = Math.max(o.p, p); o.st = [...new Set([...o.st, ...sts])].sort((a, b) => a - b); } else out.push({ kind, st: sts, p }); } };
   const all = []; for (let s = 1; s <= STAGES_NOW; s++) all.push(s);
   if (k.startsWith('w:')) {
     const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier, at1 = s => wTierAt(T, s) && wFromOk(id, s);
@@ -120,7 +120,7 @@ function dexSources(k) {
     if (k.startsWith('c:')) { const t = k.slice(2), from = CARD_FROM[t] || 1, sts = all.filter(s => s >= from);
       if (t === 'timestop') add('tinkerer', [20], .3);
       else if (t === 'vamp' || t === 'inf') for (const [kind, sts2] of Object.entries(ENEMY_ST)) { if (FOES[kind] && FOES[kind].boss && !FOES[kind].phase1 || ['boss', 'pboss', 'tboss'].includes(kind)) add(kind, sts2, t === 'vamp' ? (FOES[kind] && FOES[kind].chapter ? .4 : .2) : .15); }
-      else { const g0 = Object.entries(GENP).filter(([q]) => (ENEMY_ST[q] || []).some(s => s >= from)).map(([, v]) => v[0]); add('*any', sts, g0.reduce((a, b) => a + b, 0) / g0.length / cPool(20).length); add('*secret', sts, .5 / cPool(20).length); } }
+      else if (!RARE_CARDS.includes(t)) { const g0 = Object.entries(GENP).filter(([q]) => (ENEMY_ST[q] || []).some(s => s >= from)).map(([, v]) => v[0]); add('*any', sts, g0.reduce((a, b) => a + b, 0) / g0.length / cPool(20).length); add('*secret', sts, .5 / cPool(20).length); } }
     if (k.startsWith('m:') && ['gear', 'nail', 'wood', 'powder'].includes(key)) add('*any', all, { gear: .96, nail: .94, wood: .88, powder: .81 }[key]);
     if (key === 'goldgear') for (const [q, p] of [['machine', .31], ['keeper', .3], ['mimic', .32]]) add(q, ENEMY_ST[q], p);
     if (key === 'core') for (const [q, p] of [['war', .25], ['pump', .12]]) add(q, ENEMY_ST[q], p);

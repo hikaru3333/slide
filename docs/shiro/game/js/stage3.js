@@ -243,7 +243,7 @@ function stage3Hooks() {
   HOOK.drawEnemy = { keeper: drawKeeper, tboss: drawTBoss };
   HOOK.armor = { tboss: n => n.st === 'spent' ? { mul: 1.6, armored: false } : n.st === 'wind' ? { mul: .4, armored: true } : { mul: 1, armored: false } };
   HOOK.defeat = {
-    keeper: n => { SFX.wound(); if (S3.stopper === n) endStop(); drop('gear', n.x - 8, n.y + 6, 2); drop('nail', n.x + 8, n.y + 6, 1); if (Math.random() < .3) drop('goldgear', n.x, n.y + 12, 1); if (n.st === 'wind') S3.stopCd = 2; },
+    keeper: n => { SFX.wound(); if (S3.stopper === n) endStop(); drop('gear', n.x - 8, n.y + 6, 2); drop('nail', n.x + 8, n.y + 6, 1); if (LKR(.3)) drop('goldgear', n.x, n.y + 12, 1); if (n.st === 'wind') S3.stopCd = 2; },
     tboss: n => { S3.bossDead = true; S3.deadT = 0; if (S3.stopper === n) endStop(); S3.knives.length = 0; SFX.boom(); shake = 10; for (let k = 0; k < 6; k++) tone(392 * (k % 2 ? 1.5 : 1), 392, 1.6, 'triangle', .07, k * .45); },
   };
   HOOK.lights = L => { for (const k of S3.knives) L.push({ x: k.x, y: k.y, r: 10 }); for (const n of enemies) if ((n.kind === 'keeper' || n.kind === 'tboss') && (n.st === 'wind' || n.st === 'stop')) L.push({ x: n.x, y: n.y - 40, r: 60 }); };

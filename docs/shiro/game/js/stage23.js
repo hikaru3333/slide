@@ -68,7 +68,7 @@ FOES.cogling = {
   },
   draw(n) { g.save(); corpseFade(n); shadow(n.x, n.y, 11); const flat = n.st === 'flop' || n.st === 'idle' ? .42 : 1; g.translate(n.x, n.y - 13 * flat); g.scale(1, flat); g.rotate(n.rot);
     flashDraw(() => { for (let k = 0; k < 8; k++) { g.save(); g.rotate(k * .7854); g.fillStyle = '#3a2814'; g.fillRect(-3.4, -15, 6.8, 7); g.fillStyle = '#a87a34'; g.fillRect(-2.4, -14, 4.8, 6); g.restore(); } Eo('#3a2814', 0, 0, 11.5); Eo('#c8963a', 0, 0, 10.5); Eo('#e8c068', -2, -2, 7.5); Eo('#5a3c1a', 0, 0, 6); Eo('#f4ead0', 0, 0, 4.6); Eo(n.st === 'roll' ? '#ff4a2a' : '#8a5a2a', 0, 0, 2.4); }, n.flash > 0); g.restore(); },
-  defeat(n) { SFX.clank(); n.st = 'dead'; lootMats(n, 6); cardDrop(n, .06); if (Math.random() < .1) drop('goldgear', n.x, n.y + 8, 1); },
+  defeat(n) { SFX.clank(); n.st = 'dead'; lootMats(n, 6); cardDrop(n, .06); if (LKR(.1)) drop('goldgear', n.x, n.y + 8, 1); },
 };
 
 // ---- 中ボス：秒針の騎士 ----

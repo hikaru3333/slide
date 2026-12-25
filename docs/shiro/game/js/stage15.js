@@ -87,7 +87,7 @@ FOES.mimic = {
         g.fillStyle = '#efe6d2'; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(x - 11 + k * 4, Y - 12); g.lineTo(x - 9 + k * 4, Y - 16); g.lineTo(x - 7 + k * 4, Y - 12); g.fill(); } }
       else if ((time * 2 + x) % 3 < .15) { g.fillStyle = '#ffffff'; g.fillRect(x + 8, Y - 10, 2, 2); } }, n.flash > 0);
   },
-  defeat(n) { SFX.squeak(); n.st = 'dead'; lootMats(n, 10, 18); cardDrop(n, .12); if (Math.random() < .3) drop('goldgear', n.x, n.y + 10, 1); for (let k = 0; k < 14; k++) parts.push({ x: n.x, y: n.y - 14, vx: (Math.random() - .5) * 90, vy: -Math.random() * 90, life: .9, col: '#ffd27a', g: 160 }); },
+  defeat(n) { SFX.squeak(); n.st = 'dead'; lootMats(n, 10, 18); cardDrop(n, .12); if (LKR(.3)) drop('goldgear', n.x, n.y + 10, 1); for (let k = 0; k < 14; k++) parts.push({ x: n.x, y: n.y - 14, vx: (Math.random() - .5) * 90, vy: -Math.random() * 90, life: .9, col: '#ffd27a', g: 160 }); },
 };
 // ================= 雑魚：転がる金貨 =================
 // 大きな金貨のカラクリ。まっすぐ転がって壁で跳ね返る。ときどき止まって回り、少女の方へ向き直る

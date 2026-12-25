@@ -69,9 +69,19 @@ Object.assign(WA.D, {
 const wardPct = l => Math.min(70, 5 * l);
 CARD_T.splice(CARD_T.indexOf('poison'), 0, 'ward', 'dodge');
 Object.assign(CARD_FROM, { ward: 3, dodge: 3 }); Object.assign(CARD_COL, { ward: '#8ab4e8', dodge: '#7ae0c0' }); Object.assign(CARD_MAX, { ward: 14, dodge: 14 }); Object.assign(CARD_NAME, { ward: '軽減', dodge: '無効' });
+// ---- 幸運（luck）：敵が物を落とす確率が上がる ----
+//   Lv1つにつき +20%、Lv5 で +100%＝2倍。何枚でも重ねられ、増える分どうしを足し算する（+100%を2枚で3倍）
+//   100%を超えても、一つの落とし物は一つまで。いくつかの面のボスが、まれに落とす
+const luckPct = l => 20 * l;
+CARD_T.splice(CARD_T.indexOf('vamp'), 0, 'luck'); RARE_CARDS.push('luck');
+Object.assign(CARD_FROM, { luck: 3 }); Object.assign(CARD_COL, { luck: '#f0c840' }); Object.assign(CARD_MAX, { luck: 5 }); Object.assign(CARD_NAME, { luck: '幸運' });
+const gearOn = () => [...new Set([wOf('melee'), wOf('right'), wOf('left'), curFam()])].filter(Boolean);
+function luckMul() { let s = 0; for (const E of gearOn()) for (const c of [...(E.ench || []), ...(E.bonus || [])]) if (c && c.t === 'luck') s += luckPct(c.lv); return 1 + s / 100; }
+function LKR(p) { return Math.random() < p * luckMul(); } // 落とし物のくじ
+CARD_ART2.luck = (c, k, D) => { c.fillStyle = D; for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4, X = 8 * k + Math.cos(a) * 3.1 * k, Y = 7.2 * k + Math.sin(a) * 3.1 * k; c.beginPath(); c.arc(X, Y, 2.5 * k, 0, 7); c.fill(); } c.strokeStyle = D; c.lineWidth = 1.4 * k; c.beginPath(); c.moveTo(8 * k, 8 * k); c.quadraticCurveTo(8.6 * k, 12 * k, 11 * k, 14 * k); c.stroke(); };
 function bodyDef() {
   let w = 1, d = 1; const see1 = c => { if (!c) return; if (c.t === 'ward') w *= 1 - wardPct(c.lv) / 100; else if (c.t === 'dodge') d *= 1 - wardPct(c.lv) / 100; };
-  for (const E of new Set([wOf('melee'), wOf('right'), wOf('left'), curFam()])) if (E) { (E.ench || []).forEach(see1); (E.bonus || []).forEach(see1); }
+  for (const E of gearOn()) { (E.ench || []).forEach(see1); (E.bonus || []).forEach(see1); }
   return { ward: 1 - w, dodge: 1 - d };
 }
 let guardFx = null; // 盾の光
@@ -83,5 +93,5 @@ CARD_ART2.dodge = (c, k, D) => { c.strokeStyle = D; c.lineWidth = 1.7 * k; shiel
 { const d0 = drawShots; drawShots = function () { d0(); if (!guardFx) return; const q = guardFx, k = q.t / .4; if (k >= 1) { guardFx = null; return; } const s = 2.1 + k * .8; g.save(); g.globalAlpha = (1 - k) * (q.k === 'ward' ? .55 : .9); g.translate(girl.x - 8 * s, girl.y - 18 - 8 * s); shieldPath(g, s); g.lineWidth = 2.5; g.strokeStyle = CARD_COL[q.k]; g.stroke(); if (q.k === 'dodge') { g.globalAlpha *= .3; g.fillStyle = CARD_COL.dodge; g.fill(); } g.restore(); }; }
 { const u0 = updateBolts; updateBolts = function (dt) { if (guardFx) guardFx.t += dt; return u0(dt); }; }
 // 持ち物画面：左の装備の下に、いま効いている合計を出す
-{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(); if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
+{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(), LM = luckMul(); if (LM > 1) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(16, 257, 186, 18); g.save(); g.translate(18, 258); cardMini(g, 'luck', 0); g.restore(); txt('幸運 +' + Math.round((LM - 1) * 100) + '%（落ちる確率 ' + (+LM.toFixed(1)) + '倍）', 38, 270, CARD_COL.luck, 11); } if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
   [['ward', B.ward], ['dodge', B.dodge]].forEach(([t, v], i) => { const x = 16 + i * 96, y = 236; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 90, 18); g.save(); g.translate(x + 2, y + 1); cardMini(g, t, 0); g.restore(); txt(CARD_NAME[t] + ' ' + (v ? pc(v) : '―'), x + 22, y + 13, v ? CARD_COL[t] : '#6a6480', 11); }); }; }

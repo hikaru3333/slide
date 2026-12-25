@@ -328,8 +328,8 @@ function defeat(n) {
   if (FOES[n.kind]) return FOES[n.kind].defeat(n);
   if (HOOK.defeat && HOOK.defeat[n.kind]) return HOOK.defeat[n.kind](n);
   if (n.kind === 'rat') SFX.squeak();
-  if (n.kind === 'war') { SFX.wound(); n.st = 'down'; drop('gear', n.x - 10, n.y + 6, 2); drop('nail', n.x + 10, n.y + 6, 2); if (Math.random() < .25) drop('core', n.x, n.y - 4, 1); }
-  if (n.kind === 'machine') { SFX.boom(); shake = 5; n.st = 'broken'; drop('nail', n.x - 14, n.y + 14, 3); drop('gear', n.x + 14, n.y + 14, 3); if (Math.random() < .3) drop('goldgear', n.x, n.y + 30, 1); for (const r of enemies) if (r.kind === 'rat' && r.home) r.hp = Math.min(r.hp, 0); }
+  if (n.kind === 'war') { SFX.wound(); n.st = 'down'; drop('gear', n.x - 10, n.y + 6, 2); drop('nail', n.x + 10, n.y + 6, 2); if (LKR(.25)) drop('core', n.x, n.y - 4, 1); }
+  if (n.kind === 'machine') { SFX.boom(); shake = 5; n.st = 'broken'; drop('nail', n.x - 14, n.y + 14, 3); drop('gear', n.x + 14, n.y + 14, 3); if (LKR(.3)) drop('goldgear', n.x, n.y + 30, 1); for (const r of enemies) if (r.kind === 'rat' && r.home) r.hp = Math.min(r.hp, 0); }
   if (n.kind === 'boss') { n.st = 'dying'; n.t = 0; SFX.boom(); shake = 8; S.bossDead = true; }
 }
 function hurtGirl(amt, fx, fy) {

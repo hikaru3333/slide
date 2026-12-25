@@ -205,7 +205,7 @@ HOOK.armor = {
   pboss: (n, kind) => allValvesDown() ? { mul: n.vuln > 0 ? 1.5 : 1, armored: false } : { mul: 0, armored: true },
 };
 HOOK.defeat = {
-  pump(n) { SFX.wound(); n.st = 'down'; drop('nail', n.x - 10, n.y + 6, 2); drop('gear', n.x + 10, n.y + 6, 1); if (Math.random() < .12) drop('core', n.x, n.y + 12, 1); },
+  pump(n) { SFX.wound(); n.st = 'down'; drop('nail', n.x - 10, n.y + 6, 2); drop('gear', n.x + 10, n.y + 6, 1); if (LKR(.12)) drop('core', n.x, n.y + 12, 1); },
   valve(n) { SFX.boom(); shake = 6; for (let k = 0; k < 20; k++) steam(n.x, n.y - 16); if (allValvesDown()) { const b = enemies.find(e => e.kind === 'pboss'); if (b) { b.vuln = 2.5; b.st = 'idle'; b.cd = 1.5; SFX.alert(); } } },
   pboss(n) { SFX.boom(); shake = 10; S2.bossDead = true; S2.deadT = 0; },
 };
