@@ -1,10 +1,12 @@
 // 夜明けの城 — 落とし物の重なりをなくす／15面の隠し宝箱と隠し武器庫／まとめて捨てる
 'use strict';
 // ---- 一体の敵からは、同じ武器・カード・使い魔は二つ落ちない（重なったら引き直す） ----
-let DROPSET = null;
+let DROPSET = null; const MATLUCK = new Set(['gear', 'nail', 'wood', 'powder']);
 { const f0 = defeat; defeat = function (n) { const was = DROPSET; DROPSET = new Set(); try { return f0(n); } finally { DROPSET = was; } };
   const d0 = drop; drop = function (kind, x, y, n) {
     if (DROPSET && /^[wcf]:/.test(kind)) { let k = kind; for (let q = 0; q < 12 && DROPSET.has(k); q++) k = kind[0] === 'w' ? rollWeapon() : kind[0] === 'c' ? rollCard() : kind; if (DROPSET.has(k)) return; DROPSET.add(k); kind = k; }
+    // 幸運：敵が必ず落とす小物は、数が倍率どおりに増える（床に置く粒は増やさず、一粒あたりの数で。端数は確率で）
+    if (DROPSET && MATLUCK.has(kind)) { const m = luckMul(); if (m > 1) { const v = (n || 1) * m; n = Math.floor(v) + (Math.random() < v % 1 ? 1 : 0); } }
     return d0(kind, x, y, n); }; }
 
 // ================= 15面「宝物庫」：隠し宝箱（二部屋）と隠し武器庫 =================
