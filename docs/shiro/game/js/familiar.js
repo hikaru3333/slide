@@ -8,7 +8,7 @@ Object.assign(FAMDEF, {
   salamander: { cat: 'attack', eff: 'fire',  R: 70,  pow: 13, spd: 190, cd: 3,   pR: 110, pPow: 3.5, pCd: 1.2, cap: 14, from: 11 },
   jelly:      { cat: 'hinder', eff: 'shock', R: 95,  dur: 2.2, spd: 200, cd: 3.2, prc: 3, pow: 5, cap: 15, from: 12 },
   owlet:      { cat: 'attack', eff: 'feather', R: 150, pow: 2.6, spd: 250, cd: 2.6, pR: 160, pPow: 1.3, pCd: 1.1, cap: 16, from: 13, n: 6 },
-  mandrake:   { cat: 'hinder', eff: 'web',   R: 115, dur: 4,   spd: 160, cd: 3.2, prc: 4, pow: 6, cap: 17, from: 14 },
+  mandrake:   { cat: 'hinder', eff: 'root',  R: 115, dur: 4,   spd: 160, cd: 3.2, prc: 4, pow: 6, cap: 17, from: 14 },
   griffin:    { cat: 'guard', def: 'reduce', base: .50, max: .80, pow: 26, spd: 210, cd: 2.6, cap: 19, from: 15 },
   mirrorfox:  { cat: 'hinder', eff: 'conf',  R: 130, dur: 4,   spd: 240, cd: 4,   prc: 5.5, pow: 6, cap: 19, from: 16 },
   swan:       { cat: 'guard', def: 'block',  base: .52, max: .82, pow: 18, spd: 220, cd: 2.6, heal: 14, cap: 20, from: 17 },
@@ -16,9 +16,9 @@ Object.assign(FAMDEF, {
   hydra:      { cat: 'attack', eff: 'duo',   R: 85,  pow: 22, spd: 200, cd: 3,   pR: 150, pPow: 6,  pCd: 1.1, cap: 99, from: 19 },
   timemoth:   { cat: 'hinder', eff: 'time',  R: 170, dur: 3,   spd: 280, cd: 6,   prc: 8, pow: 8, cap: 99, from: 20 },
   puffer:     { cat: 'attack', eff: 'spike', R: 80,  pow: 10, spd: 170, cd: 3,   pR: 92,  pPow: 2.6, pCd: 1.3, cap: 13, from: 8 },
-  octopus:    { cat: 'hinder', eff: 'web',   R: 90,  dur: 3.4, spd: 175, cd: 3.4, prc: 2, pow: 5, cap: 14, from: 9 },
+  octopus:    { cat: 'hinder', eff: 'web', ic: 'ink',   R: 90,  dur: 3.4, spd: 175, cd: 3.4, prc: 2, pow: 5, cap: 14, from: 9 },
   turtle:     { cat: 'guard', def: 'block',  base: .40, max: .70, pow: 20, spd: 140, cd: 2.8, cap: 17, from: 13 },
-  bellbat:    { cat: 'hinder', eff: 'shock', R: 150, dur: 2.6, spd: 270, cd: 3.6, prc: 9.5, pow: 9, cap: 99, from: 22 },
+  bellbat:    { cat: 'hinder', eff: 'ring',  R: 150, dur: 2.6, spd: 270, cd: 3.6, prc: 9.5, pow: 9, cap: 99, from: 22 },
   dawndragon: { cat: 'attack', eff: 'dawn',  R: 90,  pow: 26, spd: 260, cd: 3,   pR: 210, pPow: 7.5,  pCd: 1.3, cap: 99, from: 20 },
 });
 for (const [t, p] of [['bird', 1], ['firefly', 1.2], ['weaver', 1.2], ['moth', 1.4], ['frostmoth', 1.5]]) FAMDEF[t].prc = p;
@@ -92,18 +92,35 @@ famPassive = function (dt) {
   else if (t === 'dawndragon') dawnBeam(bird.x, bird.y - 8, h.x, h.y, pw, 2.5);
 };
 const roots = [], inks = [];
+damage = (d0 => function (n, a, x, y, k) { return d0(n, n.ringT > time ? a * (1 + RING_K) : a, x, y, k); })(damage);
+// 痺れの星を自分で描く敵を覚えておき、二重に描かない
+const stars0 = (x, y) => { for (let k = 0; k < 4; k++) { const a = time * 6 + k * 1.571, X = Math.round(x + Math.cos(a) * 10), Y = Math.round(y + Math.sin(a) * 3.5); g.fillStyle = 'rgba(50,30,10,.8)'; g.fillRect(X - 2, Y - 1, 5, 3); g.fillRect(X - 1, Y - 2, 3, 5); g.fillStyle = '#ffe25a'; g.fillRect(X - 1, Y, 3, 1); g.fillRect(X, Y - 1, 1, 3); } }, starQ = []; stars = function (x, y) { if (starQ.length > 60) starQ.length = 0; starQ.push([x, y]); stars0(x, y); };
+// 使い魔が何をするか（持ち物画面の一行）
+const FAM_DESC = {
+  bird: '一体を長めに痺れさせ、動きを止める', firefly: 'まわりの敵を痺れさせ、少しのあいだ止める', jelly: '広い範囲に放電。まわりの敵を痺れさせて止める',
+  weaver: '糸をかけ、まわりの敵の動きを半分の速さにする', octopus: '動きを半分に。残った墨だまりに入った雑魚は鈍り、ふらつく', mandrake: '根が足をつかむ。雑魚は動けず（攻撃はする）、解けても鈍い',
+  moth: '混乱。敵は攻撃をやめてふらつき、仲間を傷つける', mirrorfox: '広い範囲を長く混乱させる。敵はふらつき、仲間を傷つける', frostmoth: '一体を凍らせて止める。ボスは凍らず、鈍るだけ',
+  timemoth: '敵と弾の時間をすべて止め、近くの敵は凍らせる', bellbat: '鐘の音で広く気絶させる（電気が効かない敵にも）。響く間は傷 +20%',
+  bat: '音波でまわりの敵を傷つけ、雑魚を一瞬止める', wyvern: '炎を吐き、床も燃やす', puffer: 'ふくらんで、まわり全部に針を飛ばす', thunderbird: '稲妻が、近くの敵へ次々に伝わる', icedrake: '氷の爆発。まわりを鈍らせ、続けて当てると凍る',
+  salamander: '炎の輪で、まわりの敵と床を焼く', owlet: '敵を追いかける羽を、たくさん飛ばす', hawk: '砲弾を撃ち込み、まわりごと爆破する', hydra: '炎と氷を同時に吐き、焼きながら鈍らせる', dawndragon: '敵を貫く、三本の光線',
+  beetle: '受ける攻撃を、ときどき無効にする', stag: '受ける攻撃を、ときどき無効にする。体当たりが強い', scarab: '受けるダメージを減らす', pillbug: '受けるダメージを大きく減らす',
+  turtle: '攻撃をときどき無効にし、守ると水晶を飛ばして反撃', griffin: '受けるダメージを半分以下にする', swan: '攻撃をよく無効にし、少しずつ体力を回復する' };
+const FAM_BOSS = { shock: 'ボスは短く', ring: '', web: 'ボスは4分の3', root: 'ボスは鈍るだけ', conf: 'ボスは鈍るだけ' };
+function famDesc(t) { const D = FAMDEF[t]; if (!D) return ''; if (D.cat === 'hinder') { const b = FAM_BOSS[D.eff]; return (FAM_DESC[t] || '') + (b ? '。' + b : ''); } return FAM_DESC[t] || ''; }
 // 妨害系：肩にいる間、すぐ近くまで来た敵へ自動で妨害する。ダメージも効く時間も、飛ばしたとき（Q）の半分
 const HN_R = 74;
 function hinderNear(dt, t, D) {
   if (bird.st !== 'shoulder' || !curFam()) return; S.famT = (S.famT || 0) - dt; if (S.famT > 0) return;
   let L = nearFoes(girl.x, girl.y - 16, HN_R); if (!L.length) { S.famT = .2; return; } S.famT = D.cd * .75; L = D.R ? L.slice(0, 8) : L.slice(0, 1);
   const P = famPow(t), pw = .5 * (D.from ? D.pow * P * famMul(t) : t === 'bird' ? (1 + 2 * famLv('bird')) * P : 2 * P), eff = D.eff === 'time' ? 'ice' : D.eff, du = famDur(t) * .5;
-  const col = { shock: '#fff07a', web: t === 'octopus' ? '#6a5a9a' : '#f0f0ff', conf: '#e0a0ff', ice: '#c8f0ff' }[eff];
+  const col = { shock: '#fff07a', web: t === 'octopus' ? '#6a5a9a' : '#f0f0ff', conf: '#e0a0ff', ice: '#c8f0ff', ring: '#ffd890', root: '#8ac04a' }[eff];
   if (D.R) { rings.push({ x: girl.x, y: girl.y - 4, r: HN_R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; parts.push({ x: girl.x, y: girl.y - 14, vx: Math.cos(a) * 190, vy: Math.sin(a) * 150, life: .32, col, g: 0 }); } }
   for (const m of L) { const h = enemyHitbox(m); damage(m, pw, girl.x, girl.y - 16, eff === 'shock' ? 'shock' : eff === 'ice' ? 'ice' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, eff, du); } if (!D.R || eff === 'shock') zaps.push({ x0: bird.x, y0: bird.y - 6, x1: h.x, y1: h.y, t: 0 }); }
   // 時の蝶：まわりの時間も止める（Q の半分の長さ）　墨だこ：足元に小さな墨だまり（広さ・時間とも控えめ）
   if (t === 'timemoth') { TSTOP = Math.max(TSTOP, .5 * (1.6 * ccRate(L[0], famPrc(t)) + .02 * famLv(t))); tone(1200, 200, .5, 'sine', .05); tone(600, 100, .6, 'triangle', .03, .08); return; }
   if (t === 'octopus') { const h = enemyHitbox(L[0]); inkAtU(h.x, h.y + 10, D.R * .6, 0); const q = inks[inks.length - 1]; q.dur = (2 + famDur(t) * .5) * .5; }
+  if (eff === 'root') for (const m of L) for (let k = 0; k < 3; k++) roots.push({ x: m.x + (k - 1) * 8, y: m.y + 3, t: -k * .03, life: 1, s: Math.random() * 6 });
+  if (eff === 'ring') { tone(660, 650, .5, 'sine', .04); tone(1320, 1310, .3, 'sine', .02); return; }
   tone(eff === 'ice' ? 2400 : eff === 'web' ? 500 : 1500, eff === 'conf' ? 1900 : 800, .14, 'triangle', .03);
 }
 // 針ふぐ：ふくらんで、まわり全部に針

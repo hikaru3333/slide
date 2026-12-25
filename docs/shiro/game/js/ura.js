@@ -12,8 +12,7 @@ const RU = (a, b) => a + Math.random() * (b - a);
 // 技の表 M と、ふだんの歩き方から、ボスの動きを組み立てる。技は同じものが続かないように選ぶ
 //   M[技] = { w 重み, when(n,d,p), start(n,dx,dy,d,p), run(n,dt,dx,dy,d,p) → true で終わり, cd 次までの間 }
 function brainU(M, o = {}) {
-  const names = Object.keys(M);
-  return function (n, dt, dx, dy, d) {
+  const fn = function (n, dt, dx, dy, d) { const names = Object.keys(M); // 技はあとから足せる（fn.M）
     if (n.hp <= 0) return; d = d || 1; const p = P3(n);
     if (n.st === 'sleep') { if (o.wake ? o.wake(n) : !o.mid && SK.bossOn) { n.st = 'roar'; n.t = 0; SFX.alert(); tone(140, 80, 1, 'sawtooth', .07); shake = 6; } else if (o.mid) wakeMid(n, o.R || 230); return; }
     if (n.st === 'roar') { if (n.t > 1.2) { n.st = 'idle'; n.t = 0; n.cd = .6; } return; }
@@ -26,6 +25,7 @@ function brainU(M, o = {}) {
     const m = M[n.st]; if (!m) { n.st = 'idle'; return; }
     if (m.run(n, dt, dx, dy, d, p) && n.st !== 'daze') { n.st = 'idle'; n.t = 0; n.cd = (m.cd || .9) * (n.hidden ? (p >= 3 ? .6 : p >= 2 ? .8 : 1) : p >= 3 ? 1 : p >= 2 ? 1.05 : 1.1); }
   };
+  fn.M = M; return fn;
 }
 // 予告だけの線（当たらない）
 const teleU = (x, y, a, len, delay) => hazards.push({ k: 'line', x, y, a, len, t: -delay, dur: .02, dmg: 0, hit: true });

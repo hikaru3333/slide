@@ -84,6 +84,19 @@ const gearOn = () => [...new Set([wOf('melee'), wOf('right'), wOf('left'), curFa
 function luckMul() { let s = 0; for (const E of gearOn()) for (const c of [...(E.ench || []), ...(E.bonus || [])]) if (c && c.t === 'luck') s += luckPct(c.lv); return 1 + s / 100; }
 function LKR(p) { return Math.random() < p * luckMul(); } // 落とし物のくじ
 CARD_ART2.luck = (c, k, D) => { c.fillStyle = D; for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4, X = 8 * k + Math.cos(a) * 3.1 * k, Y = 7.2 * k + Math.sin(a) * 3.1 * k; c.beginPath(); c.arc(X, Y, 2.5 * k, 0, 7); c.fill(); } c.strokeStyle = D; c.lineWidth = 1.4 * k; c.beginPath(); c.moveTo(8 * k, 8 * k); c.quadraticCurveTo(8.6 * k, 12 * k, 11 * k, 14 * k); c.stroke(); };
+// ---- 体力（vital）と俊足（swift） ----
+//   そのカードが出る面（Lv×2）で想定する体力・足の速さの、ちょうど半分を足す。どの枠でも効き、何枚でも足し算
+//   想定：20面で体力42・速さ388%。Lv10（20面）で体力 +21・速さ +194%
+const vitalAt = l => Math.round(.5 * (3 + 3.9 * l)), swiftAt = l => Math.round(.5 * (100 + 28.8 * l));
+CARD_T.splice(CARD_T.indexOf('ward'), 0, 'vital', 'swift');
+Object.assign(CARD_FROM, { vital: 3, swift: 3 }); Object.assign(CARD_COL, { vital: '#ff7a8a', swift: '#9fe08a' }); Object.assign(CARD_MAX, { vital: 15, swift: 15 }); Object.assign(CARD_NAME, { vital: '体力', swift: '俊足' });
+const gearSum = (t, f) => { let s = 0; if (S.inv && S.inv.w) for (const E of gearOn()) for (const c of [...(E.ench || []), ...(E.bonus || [])]) if (c && c.t === t) s += f(+c.lv); return s; };
+window.vitalAdd = () => gearSum('vital', vitalAt); window.swiftAdd = () => gearSum('swift', swiftAt);
+CARD_ART2.vital = (c, k, D) => { c.fillStyle = D; c.beginPath(); c.moveTo(8 * k, 14 * k); c.quadraticCurveTo(1 * k, 8.6 * k, 2.4 * k, 5 * k); c.quadraticCurveTo(4.6 * k, 1.6 * k, 8 * k, 5 * k); c.quadraticCurveTo(11.4 * k, 1.6 * k, 13.6 * k, 5 * k); c.quadraticCurveTo(15 * k, 8.6 * k, 8 * k, 14 * k); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(7.1 * k, 5.8 * k, 1.8 * k, 5 * k); c.fillRect(5.5 * k, 7.4 * k, 5 * k, 1.8 * k); };
+CARD_ART2.swift = (c, k, D) => { c.fillStyle = D; c.beginPath(); c.moveTo(5.5 * k, 3 * k); c.lineTo(9 * k, 3 * k); c.lineTo(9 * k, 8.4 * k); c.lineTo(14 * k, 10.4 * k); c.lineTo(14 * k, 13 * k); c.lineTo(5.5 * k, 13 * k); c.closePath(); c.fill(); for (const [y, x] of [[4.5, 1.5], [7.5, .5], [10.5, 1.5]]) c.fillRect(x * k, y * k, 3.4 * k, 1.2 * k); };
+// 付け外しで上限が変わったら合わせる。増えた分は空のまま（付け直しでは回復しない）
+let vitalWas = -1;
+{ const u0 = updateBolts; updateBolts = function (dt) { const v = vitalAdd(); if (vitalWas < 0) vitalWas = v; if (v !== vitalWas) { vitalWas = v; girl.maxHp = maxHp(); girl.hp = Math.min(girl.hp, girl.maxHp); } return u0(dt); }; }
 function bodyDef() {
   let w = 1, d = 1; const see1 = c => { if (!c) return; if (c.t === 'ward') w *= 1 - wardPct(c.lv) / 100; else if (c.t === 'dodge') d *= 1 - wardPct(c.lv) / 100; };
   for (const E of gearOn()) { (E.ench || []).forEach(see1); (E.bonus || []).forEach(see1); }
@@ -98,5 +111,5 @@ CARD_ART2.dodge = (c, k, D) => { c.strokeStyle = D; c.lineWidth = 1.7 * k; shiel
 { const d0 = drawShots; drawShots = function () { d0(); if (!guardFx) return; const q = guardFx, k = q.t / .4; if (k >= 1) { guardFx = null; return; } const s = 2.1 + k * .8; g.save(); g.globalAlpha = (1 - k) * (q.k === 'ward' ? .55 : .9); g.translate(girl.x - 8 * s, girl.y - 18 - 8 * s); shieldPath(g, s); g.lineWidth = 2.5; g.strokeStyle = CARD_COL[q.k]; g.stroke(); if (q.k === 'dodge') { g.globalAlpha *= .3; g.fillStyle = CARD_COL.dodge; g.fill(); } g.restore(); }; }
 { const u0 = updateBolts; updateBolts = function (dt) { if (guardFx) guardFx.t += dt; return u0(dt); }; }
 // 持ち物画面：左の装備の下に、いま効いている合計を出す
-{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(), LM = luckMul(); if (LM > 1) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(16, 246, 186, 18); g.save(); g.translate(18, 247); cardMini(g, 'luck', 0); g.restore(); txt('幸運 +' + Math.round((LM - 1) * 100) + '%（落ちる確率 ' + (+LM.toFixed(1)) + '倍）', 38, 259, CARD_COL.luck, 11); } if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
+{ const d0 = drawCraft; drawCraft = function () { d0(); const B = bodyDef(), LM = luckMul(); const VA = vitalAdd(); [[LM > 1, 'luck', '幸運 +' + Math.round((LM - 1) * 100) + '%'], [VA > 0, 'vital', '体力 +' + VA]].forEach(([on, t, s], i) => { if (!on) return; const x = 16 + i * 96; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 246, 90, 18); g.save(); g.translate(x + 2, 247); cardMini(g, t, 0); g.restore(); txt(s, x + 22, 259, CARD_COL[t], 11); }); if (!(B.ward || B.dodge)) return; const pc = v => { const x = v * 100; return (x > 99 ? Math.min(99.9, Math.floor(x * 10) / 10) : Math.round(x)) + '%'; };
   [['ward', B.ward], ['dodge', B.dodge]].forEach(([t, v], i) => { const x = 16 + i * 96, y = 226; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y, 90, 18); g.save(); g.translate(x + 2, y + 1); cardMini(g, t, 0); g.restore(); txt(CARD_NAME[t] + ' ' + (v ? pc(v) : '―'), x + 22, y + 13, v ? CARD_COL[t] : '#6a6480', 11); }); }; }

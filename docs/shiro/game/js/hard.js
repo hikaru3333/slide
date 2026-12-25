@@ -3,7 +3,11 @@
 'use strict';
 // 動きの速さ：面が進むほど、敵も敵の弾も少しずつ速くなる（少女の足も強化で速くなるため）。ボスはひかえめ
 const hardK = () => Math.max(0, STAGE - 3), tempo = n => n.elite === 'fast' ? (1 + .02 * hardK()) * 1.3 : isBig(n) || n.bossPart ? 1 + .008 * hardK() : 1 + .02 * hardK();
-{ const u = updateEnemy; updateEnemy = function (n, dt) { return u(n, STAGE >= 4 ? dt * tempo(n) : dt); }; }
+{ const u = updateEnemy; const CC = ['stun', 'frozen', 'conf', 'chill', 'web'], b0 = [0, 0, 0, 0, 0];
+  updateEnemy = function (n, dt) {
+    if (STAGE < 4) return u(n, dt); const k = tempo(n), d = dt * k; for (let i = 0; i < 5; i++) b0[i] = n[CC[i]] || 0; const r = u(n, d);
+    // 妨害の残り時間は、敵の速さに関わらず本当の秒数で減らす（持ち物画面の秒数と同じになる）
+    for (let i = 0; i < 5; i++) { const v = n[CC[i]], w = b0[i] - v; if (v > 0 && w > 0 && w <= d * 1.5) n[CC[i]] = b0[i] - w / k; } return r; }; }
 { const s = fshot; fshot = function (x, y, vx, vy, o) { const k = STAGE >= 4 ? 1 + .018 * hardK() : 1; return s(x, y, vx * k, vy * k, o); }; }
 // 数：ふつうの雑魚を1.2倍（4面）〜1.5倍（20面）に。強い個体：8%（4面）〜30%（20面）
 //   fast 速い（青）　tough 硬い（金・はじかれない）　burst 倒すと少しして爆ぜる（赤）

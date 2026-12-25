@@ -106,7 +106,7 @@ const S = { gearInDrain: true, lever: false, gate: false, keyOnHook: true, hasKe
   bolts: 0, bossGate: false, bossLock: false, bossDead: false, windKey: false, windKeyDrop: null, exit: false, trays: {}, cracks: {}, checkpoint: 'cell',
   gears: 0, mats: { oldlamp: 0, spring2: 0, tin: 0, ratchet: 0, wood: 0, nail: 0, goldgear: 0, core: 0, magnet: 0, powder: 0, can: 0 }, up: { hp: 0, dmg: 0, quiver: 0, wing: 0, rapid: 0, wrench: 0, power: 0, reach: 0, shock: 0, twin: 0, spread: 0, fire: 0, homing: 0, bigbomb: 0, steam: 0 },
   heart: 0, bombs: false, seen: {}, known: {}, notes: [], propHit: {}, playT: 0 };
-const boltCap = () => S.up.quiver ? 20 : 10, boltDmg = () => S.up.dmg ? 4 : 3, maxHp = () => 3 + (S.grow ? S.grow.hp : 0);
+const boltCap = () => S.up.quiver ? 20 : 10, boltDmg = () => S.up.dmg ? 4 : 3, maxHp = () => 3 + (S.grow ? S.grow.hp : 0) + (window.vitalAdd ? vitalAdd() : 0);
 function addBolts(n) { S.bolts = Math.min(boltCap(), S.bolts + n); }
 // ボルトが尽きたら、木片1＋釘1から自動で4本つくる
 function autoBolts() { if (S.bolts > 0 || !S.mats.wood || !S.mats.nail) return false; S.mats.wood--; S.mats.nail--; addBolts(4); SFX.wind(); return true; }
