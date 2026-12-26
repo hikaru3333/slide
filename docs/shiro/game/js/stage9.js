@@ -102,7 +102,7 @@ function arrive9(fresh) {
   if (!fresh) return;
   if (S9.high) restore9(S9.high); for (let y = 20; y <= 25; y++) for (let x = 27; x <= 29; x++) MAP[y][x] = 'e';
   S.mid[9] = true; S9.rise = false; S9.phase = 'done'; SFX.gate(); shake = 14; SFX.slam(); for (let q = 0; q < 40; q++) parts.push({ x: (HIGH9[0] + Math.random() * (HIGH9[2] - HIGH9[0])) * TS, y: 19.6 * TS, vx: (Math.random() - .5) * 80, vy: -20 - Math.random() * 40, life: 1, col: 'rgba(140,130,120,.6)', g: 60 }); for (let k = 0; k < 5; k++) tone(392 * [1, 1.25, 1.5, 2, 1.5][k], 392, .6, 'triangle', .05, k * .25);
-  lootMats({ x: TC(34), y: TC(25) }, 14, 50); for (let k = 0; k < 3; k++) drop('bread', TC(32 + k * 2), TC(26), 1); drop(rollCard(), TC(36), TC(23), 1); drop('goldgear', TC(33), TC(23), 2);
+  lootMats({ x: TC(34), y: TC(25) }, 14, 50); for (let k = 0; k < 3; k++) drop('bread', TC(32 + k * 2), TC(26), 1); if (LKR(.6)) drop(rollCard(), TC(36), TC(23), 1); if (LKR(.6)) drop('goldgear', TC(33), TC(23), 2);
 }
 function lever9() { /* 乗っていないのに鳥で引いて、置いていかれるのを防ぐ */ if (S9.rise || S.mid[9] || !inRect(girl.x, girl.y, RIDE9)) { SFX.clank(); return; } S9.rise = true; S9.wave = 0; S9.waveT = 3; S9.phase = 'wave'; setVoid9([[16, 35], [17, 35], [16, 36], [17, 36]]); S9.low = snap9(LOW9, true); S9.high = snap9(HIGH9); S9.lowDrop = 0; hide9(LOW9); hide9(HIGH9); for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.wave && !(FOES[e.kind] && FOES[e.kind].boss) && !e.bossPart && (inRect(e.x, e.y, LOW9) || inRect(e.x, e.y, HIGH9))) enemies.splice(i, 1); } SFX.lever(); setTimeout(() => SFX.gate(), 200); shake = 6; for (let k = 0; k < 4; k++) tone(80, 60, .8, 'sawtooth', .06, k * .3); }
 function spawnWave(i) {

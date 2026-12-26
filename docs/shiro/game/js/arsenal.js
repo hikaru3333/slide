@@ -964,11 +964,19 @@ function arsenalUpdate(dt, FZ) {
   if (window.foesUpdate) foesUpdate(dt);
 }
 function extraObjs(objs) { if (window.foesObjs) foesObjs(objs); }
-function extraLights(L) { for (const f of flames) L.push({ x: f.x, y: f.y - 6, r: 18 }); for (const b of beams) L.push({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: 60 }); if (window.foesLights) foesLights(L); }
+function extraLights(L) { for (const f of flames) L.push({ x: f.x, y: f.y - 6, r: 18 }); const sb = new Set(); for (const b of beams) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2, k = (x / 14 | 0) + ',' + (y / 14 | 0); if (sb.has(k)) continue; sb.add(k); L.push({ x, y, r: 60 }); } /* ほぼ同じ所の明かりは一つ */ if (window.foesLights) foesLights(L); }
 function extraGlow(G) { for (const f of flames) G.push({ x: f.x, y: f.y - 6, r: 22, c: 'rgba(255,120,40,.25)' }); }
+// 稲妻：同じ明るさの線をまとめて一度に描く。まったく同じ二点を結ぶ線は三本まで（それ以上は重なって見分けがつかない）
+function drawZaps() {
+  if (!zaps.length) return; const B = [[], [], [], [], []], seen = new Map(), x0 = cam.x - 40, x1 = cam.x + VW + 40, y0 = cam.y - 40, y1 = cam.y + VH + 40;
+  for (let i = zaps.length - 1; i >= 0; i--) { const z = zaps[i]; if (Math.max(z.x0, z.x1) < x0 || Math.min(z.x0, z.x1) > x1 || Math.max(z.y0, z.y1) < y0 || Math.min(z.y0, z.y1) > y1) continue;
+    const k = (z.x0 / 3 | 0) + ',' + (z.y0 / 3 | 0) + ',' + (z.x1 / 3 | 0) + ',' + (z.y1 / 3 | 0), c = seen.get(k) || 0; if (c >= 3) continue; seen.set(k, c + 1); B[Math.min(4, Math.max(0, z.t / .03 | 0))].push(z); }
+  g.lineWidth = 2; const J = () => (Math.random() - .5) * 10;
+  B.forEach((L, b) => { if (!L.length) return; g.strokeStyle = `rgba(255,245,150,${1 - (b + .5) / 5})`; g.beginPath(); for (const z of L) { g.moveTo(z.x0, z.y0); for (let q = 1; q < 5; q++) { const f = q / 5; g.lineTo(z.x0 + (z.x1 - z.x0) * f + J(), z.y0 + (z.y1 - z.y0) * f + J()); } g.lineTo(z.x1, z.y1); } g.stroke(); });
+}
 function extraGlowDraw() {
   for (const b of beams) { const a = 1 - b.t / .16, k = Math.min(4, Math.sqrt(b.w || 1)); g.strokeStyle = `rgba(${b.col},${a})`; g.lineWidth = (6 * a + 1) * k; g.beginPath(); g.moveTo(b.x0, b.y0); g.lineTo(b.x1, b.y1); g.stroke(); g.strokeStyle = `rgba(255,240,240,${a})`; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(b.x0, b.y0); g.lineTo(b.x1, b.y1); g.stroke(); }
-  for (const z of zaps) { g.strokeStyle = `rgba(255,245,150,${1 - z.t / .15})`; g.lineWidth = 2; g.beginPath(); g.moveTo(z.x0, z.y0); for (let q = 1; q < 5; q++) { const f = q / 5; g.lineTo(z.x0 + (z.x1 - z.x0) * f + (Math.random() - .5) * 10, z.y0 + (z.y1 - z.y0) * f + (Math.random() - .5) * 10); } g.lineTo(z.x1, z.y1); g.stroke(); }
+  drawZaps();
   for (const f of flames) { const a = Math.min(1, (f.life - f.t) * 2); const r = g.createRadialGradient(f.x, f.y - 4, 0, f.x, f.y - 4, f.r + 6); r.addColorStop(0, `rgba(255,140,50,${.45 * a})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(f.x - f.r - 6, f.y - f.r - 10, (f.r + 6) * 2, (f.r + 6) * 2); }
   for (const b of bolts) if (b.kind === 'orb') { const r = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, 14); r.addColorStop(0, 'rgba(127,230,255,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(b.x - 14, b.y - 14, 28, 28); }
   if (window.foesGlowDraw) foesGlowDraw();
@@ -1370,7 +1378,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v27.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v27.4', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

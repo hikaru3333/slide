@@ -79,11 +79,17 @@ addEventListener('resize', resize);
 
 // ================= 音 =================
 let AC = null; if (!window.AudioContext && window.webkitAudioContext) window.AudioContext = window.webkitAudioContext;
+// 同じ音が同じ瞬間（0.04秒以内）に重なったら、一つだけ鳴らす。何百発も当たると毎秒数千個の音を作って重くなっていた
+const SNDT = new Map(); let SNDN = 0; const SNDC = { on: true };
+function sndDup(k) { if (!SNDC.on) return false; const t = performance.now(); if (t - (SNDT.get(k) || -1e9) < 40) return true; if (SNDT.size > 400) SNDT.clear(); SNDT.set(k, t); SNDN++; return false; }
 function tone(f0, f1, dur, type = 'square', vol = .06, delay = 0) {
+  if (sndDup((f0 / 12 | 0) + type + (dur * 50 | 0) + '_' + (delay * 40 | 0))) return;
   try { AC = AC || new AudioContext(); const t = AC.currentTime + delay, o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0005, t + dur); o.connect(v); v.connect(AC.destination); o.start(t); o.stop(t + dur + .02); } catch (e) { }
 }
+const NBUF = new Map(); // 雑音の波形は、長さごとに一度だけ作って使い回す
 function noise(dur, vol = .05, hp = 800, delay = 0) {
-  try { AC = AC || new AudioContext(); const n = AC.createBufferSource(), b = AC.createBuffer(1, Math.max(1, AC.sampleRate * dur | 0), AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const v = AC.createGain(); v.gain.value = vol; n.buffer = b; n.connect(f); f.connect(v); v.connect(AC.destination); n.start(AC.currentTime + delay); } catch (e) { }
+  if (sndDup('n' + (dur * 50 | 0) + '_' + hp + '_' + (delay * 40 | 0))) return;
+  try { AC = AC || new AudioContext(); const n = AC.createBufferSource(), len = Math.max(1, AC.sampleRate * dur | 0); let b = NBUF.get(len); if (!b) { b = AC.createBuffer(1, len, AC.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len); if (NBUF.size > 60) NBUF.clear(); NBUF.set(len, b); } const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const v = AC.createGain(); v.gain.value = vol; n.buffer = b; n.connect(f); f.connect(v); v.connect(AC.destination); n.start(AC.currentTime + delay); } catch (e) { }
 }
 const SFX = {
   step: () => noise(.04, .02, 1800), pick: () => { tone(880, 1320, .12, 'triangle', .07); tone(1320, 1760, .15, 'triangle', .05, .08); },
@@ -827,7 +833,8 @@ function buildGround() {
 }
 const ROW = { down: 0, up: 1, right: 2, left: 3 };
 const spr = (img, c, r, w, h, x, y) => g.drawImage(img, c * w, r * h, w, h, Math.round(x), Math.round(y), w, h);
-function flashDraw(fn, on) { fn(); if (on) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .7; fn(); fn(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
+let FLT = -1, FLN = 0; // 同時に光る敵が5体目からは、重ね描きを二度から一度に（濃く一度で、ほぼ同じ白さ）
+function flashDraw(fn, on) { fn(); if (on) { if (FLT !== time) { FLT = time; FLN = 0; } const one = ++FLN > 4; g.globalCompositeOperation = 'lighter'; g.globalAlpha = one ? 1 : .7; fn(); if (!one) fn(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
 
 function draw() {
   if (dirty) buildGround();
@@ -981,7 +988,8 @@ function idleHint(a) { // 止まっていると、移動キーを方向に置い
   for (const [dx, dy, ar, k] of [[0, -46, '↑', 'W'], [0, 30, '↓', 'S'], [-40, -6, '←', 'A'], [40, -6, '→', 'D']]) { keycap(x + dx - 8, y + dy - 8, ar, a); if (!window.TOUCH) keycap(x + dx + (dx ? (dx > 0 ? 10 : -26) : 10), y + dy - 8, k, a * .9); }
 }
 function burst(x, y, col, n = 12) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = 20 + Math.random() * 40; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: .6 + Math.random() * .4, col }); } }
-function sparks(x, y, col, n = 8) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 90; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .25 + Math.random() * .25, col, g: 300, fade: 3 }); } }
+let SPKT = -1, SPKN = 0; // 火花は画面に220粒まで残る。一コマで220粒を超えて作っても、すぐ消えるだけなので作らない
+function sparks(x, y, col, n = 8) { if (SPKT !== time) { SPKT = time; SPKN = 0; } if (SPKN >= 220) return; SPKN += n; for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 90; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .25 + Math.random() * .25, col, g: 300, fade: 3 }); } }
 function steam(x, y) { parts.push({ x: x + (Math.random() - .5) * 10, y, vx: (Math.random() - .5) * 14, vy: -20 - Math.random() * 20, life: .9, col: 'rgba(200,206,220,.5)', g: -5, s: 3 }); }
 
 function drawHUD() {
