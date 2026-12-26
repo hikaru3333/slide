@@ -203,7 +203,7 @@ function rollBonus(T) {
   return out;
 }
 function addWeapon(id, quiet) {
-  S.inv.w.push({ id, lv: 0, ench: [null, null], bonus: rollBonus(WEAPONS[id].tier) }); const i = S.inv.w.length - 1, W = WEAPONS[id];
+  S.inv.w.push({ id, lv: 0, ench: [null, null], bonus: rollBonus(WEAPONS[id].tier, WEAPONS[id]) }); const i = S.inv.w.length - 1, W = WEAPONS[id];
   // 持ち替えは自分で（装備画面）。手が空いているときだけ、そこに持たせる
   if (W.t !== 'melee') { if (S.eq.right < 0) S.eq.right = i; else if (S.eq.left < 0) S.eq.left = i; }
   if (!quiet) notify('w:' + id);
@@ -540,7 +540,7 @@ function fireHand(slot) {
   const W = WEAPONS[w.id], f = fx(w);
   if (!f.inf) { if (w.left > 0) w.left--; else if (pay(W.cost)) w.left = (W.per || 1) - 1; else { SFX.clank(); girl[cdk] = .3; S.noAmmo = { slot, t: .6 }; return; } }
   girl[cdk] = W.cd; girl.idleT = 0;
-  const dir = girl.dir, wV = Math.max(1, Math.round(f.vol)), nV = W.g === 'moon' || W.g === 'turret' ? 1 : Math.min(wV, 10), vk = wV / nV, gap = Math.min(.09, W.cd * .9 / nV); for (let k = 0; k < nV; k++) volleys.push({ t: k * gap, w, dir, mul: vk, nV }); // 連射：10回を超える分は1回の威力に。どの回も同じ威力（合計は倍率どおり）
+  const dir = girl.dir, wV = Math.max(1, Math.round(f.vol)), nV = W.g === 'moon' || W.tur ? 1 : Math.min(wV, 10), vk = wV / nV, gap = Math.min(.09, W.cd * .9 / nV); for (let k = 0; k < nV; k++) volleys.push({ t: k * gap, w, dir, mul: vk, nV }); // 連射：10回を超える分は1回の威力に。どの回も同じ威力（合計は倍率どおり）
 }
 shoot = () => fireHand('right');
 throwBomb = () => fireHand('left');
@@ -672,6 +672,7 @@ updateBolts = function (dt) {
       if (b.kind === 'shell') { shellBoom(b, b.x, b.y + 12); gone = true; break; }
       b.hits.add(n); KBK = b.kind === 'slash' ? 1 : gunKB(b.f); damage(n, b.dmg, b.x - b.vx * .05, b.y - b.vy * .05, b.kind === 'slash' ? 'melee' : b.kind === 'jet' ? 'fire' : 'bolt'); KBK = 1; onHit(n, h, b.f || {}, b.dmg); if (b.fire) fireLand(h.x, Math.max(h.y + 12, Math.min(h.y + 34, n.y - 8)), b.fire, b.dmg);
       if (b.split && !b.frag) splitShot(b, n);
+      if (b.ball) for (const m of enemies) { if (m === n || m.hp <= 0 || m.st === 'sleep') continue; const q = enemyHitbox(m); if (Math.hypot(q.x - b.x, q.y - b.y) < 36 + q.r) damage(m, b.dmg * .4, b.x, b.y, 'bolt'); } // 鉄の弾：破片が、まわりの敵にも4割
       if (b.blast) explodeAt(b.x, b.y + 12, 24 + 8 * Math.min(8, b.blast), b.dmg * (.3 + .1 * b.blast), { quiet: b.kind === 'pellet', kb: b.kind === 'slash' ? 1 : gunKB(b.f) });
       if (b.pierce > 0) b.pierce--; else { gone = true; break; }
     } }
@@ -691,7 +692,8 @@ updateBolts = function (dt) {
 function drawShots() {
   for (const b of bolts) {
     const tint = b.ice ? '#a8e8ff' : b.shock ? '#fff06a' : b.fire ? '#ff9a4d' : null;
-    if (b.kind === 'bolt') { g.strokeStyle = tint || '#c8a070'; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .025, b.y - b.vy * .025); g.stroke(); g.fillStyle = b.ghost ? '#d8c0ff' : '#e8eef8'; g.fillRect(b.x - 1, b.y - 1, 2, 2); }
+    if (b.ball) { const c = tint || '#6a6a7c'; g.fillStyle = '#14141c'; g.beginPath(); g.arc(b.x, b.y, 4.6, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, 3.6, 0, 7); g.fill(); g.fillStyle = '#d8dcea'; g.fillRect(b.x - 2, b.y - 2.4, 2, 2); }
+    else if (b.kind === 'bolt') { g.strokeStyle = tint || '#c8a070'; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .025, b.y - b.vy * .025); g.stroke(); g.fillStyle = b.ghost ? '#d8c0ff' : '#e8eef8'; g.fillRect(b.x - 1, b.y - 1, 2, 2); }
     else if (b.kind === 'jet') { const age = .38 - b.life, rr = 3 + age * 16; g.fillStyle = tint ? tint : age < .12 ? 'rgba(255,240,170,.9)' : `rgba(255,${150 - age * 200 | 0},60,${Math.max(0, .85 - age * 1.8)})`; g.beginPath(); g.arc(b.x, b.y, rr, 0, 7); g.fill(); }
     else if (b.kind === 'shell') { g.fillStyle = '#1a1a22'; g.beginPath(); g.arc(b.x, b.y, 5, 0, 7); g.fill(); g.fillStyle = '#4a4a58'; g.fillRect(b.x - 2, b.y - 3, 2, 2); g.fillStyle = (time * 20 | 0) % 2 ? '#ffd166' : '#ff6a3d'; g.fillRect(b.x - b.vx * .02 - 1, b.y - b.vy * .02 - 1, 3, 3); }
     else if (b.kind === 'pellet') { g.fillStyle = tint || '#ffe29a'; g.fillRect(b.x - 1.5, b.y - 1.5, 3, 3); }
@@ -1355,7 +1357,7 @@ function drawInfo(info, x, y, w) {
     });
     if (k2(W)) drawCostList(W.cost, x + w - 40, y + 4);
     // 素で纏う効果（上位の種類）：小さなカードの絵と Lv
-    let ix = x + 42; if (W.innate) { const o = W.innate(W.tier); for (const [t2, lv2] of Object.entries(o)) { g.save(); g.translate(ix, y + 26); g.scale(.75, .75); cardMini(g, t2, lv2); g.restore(); g.strokeStyle = '#ffd27a'; g.lineWidth = 1; g.strokeRect(ix - .5, y + 25.5, 13, 13); ix += 16; } }
+    let ix = x + 42; if (W.innate) { const o = W.innate(W.tier); for (const [t2, lv2] of Object.entries(o)) { g.save(); g.translate(ix, y + 26); g.scale(.75, .75); cardMini(g, t2, lv2); g.restore(); g.strokeStyle = '#ffd27a'; g.lineWidth = 1; g.strokeRect(ix - .5, y + 25.5, 13, 13); ix += 16; } if (W.shield) { txt('無効 ' + wardPct(shieldLv(W.tier)) + '%', ix, y + 36, '#7ae0c0', 11); ix += 62; } }
     // おまけのエンチャント（紫の縁）
     if (it.bonus && it.bonus.length) { ix += 4; for (const b of it.bonus) { g.save(); g.translate(ix, y + 26); g.scale(.75, .75); cardMini(g, b.t, b.lv); g.restore(); g.strokeStyle = '#d080ff'; g.lineWidth = 1; g.strokeRect(ix - .5, y + 25.5, 13, 13); ix += 16; } }
   } else if (info.card) { const [ct, cl] = [info.card.t, +info.card.lv]; drawCard(g, info.card, x + 6, y + 2, 1); txt(cName(ct + ':' + cl), x + 40, y + 15, '#ffe29a', 12); txt(info.onFam ? cDescF(ct, cl) : cDesc(ct, cl), x + 40, y + 29, '#d8d0e6', 11); }
@@ -1368,7 +1370,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v27.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v27.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

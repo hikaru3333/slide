@@ -187,6 +187,22 @@ function allyTick(dt) {
 }
 const carpet27 = (x, y) => (y >= 52 && y <= 55 && x >= 3 && x <= 66) || (x >= 78 && x <= 81 && y >= 36 && y <= 48) || (x >= 38 && x <= 42 && y >= 6 && y <= 41) || (y >= 15 && y <= 17 && x >= 43 && x <= 74);
 
+// ---- 大剣の列：剣の真下に敵が湧き、剣が斬る（8面の大樽と同じく、待っていれば素材が集まる） ----
+// 湧くのは、少女が部屋にいる間だけ。剣が落ちる0.8秒前に、近くの剣の真下へ（少女の足もとは避ける）。落ちるまで、その場から動けない
+const BLADE_EVERY = 1.1, HALL27 = [67, 13, 93, 38];
+function bladeFarm(dt) {
+  if (SK.bossOn && !SK.bossDead || !inRect(girl.x, girl.y, HALL27)) { for (const n of enemies) n.pin = 0; return; }
+  const now = [], fell = []; for (const r of ROWS27) for (let i = 68.5; i < 93; i += 3) { const t = bladeT(r, i), X = i * TS, Y = (r[0] + .5) * TS + 6; if (t >= .1 && t - dt < .1) now.push([X, Y]); if (t >= .9 && t - dt < .9) fell.push([X, Y]); }
+  for (const [X, Y] of fell) for (const n of enemies.slice()) { if (n.hp <= 0 || isBig(n) || n.bossPart || n.st === 'sleep' || Math.abs(n.x - X) > 40 || Math.abs(n.y - Y) > 30) continue;
+    const hs = hitStop; n.pin = 0; window.BARREL_KILL = 1; try { sndAt(n.x, n.y, () => damage(n, n.maxHp * 4, X, Y - 30, 'heavy')); } finally { window.BARREL_KILL = 0; hitStop = hs; } for (let k = 0; k < 6; k++) sparks(n.x, n.y - 16, k % 2 ? '#ffe9a0' : '#cfdcff', 1); }
+  for (const n of enemies) if (n.pin && n.hp > 0) { n.pin -= dt; if (n.pin > 0) { n.x = n.px; n.y = n.py; } else n.pin = 0; }
+  for (const p of pickups) if (!p.mag && p.kind !== 'bread' && AUTO.includes(p.kind) && inRect(p.x, p.y, HALL27) && (p.lie = (p.lie || 0) + dt) > .8) p.mag = 1; // この部屋の素材は、ひとりでに手元へ集まる（武器・カードは自分で拾う）
+  S27.sp = (S27.sp || 0) - dt; if (S27.sp > 0 || enemies.filter(n => n.hall && n.hp > 0).length >= 8) return;
+  const L = now.filter(([X, Y]) => Math.abs(X - girl.x) < 340 && Math.abs(Y - girl.y) < 230 && Math.hypot(X - girl.x, Y - girl.y) > 74 && !solidAt(X / TS | 0, Y / TS | 0) && !enemies.some(n => n.hp > 0 && Math.hypot(n.x - X, n.y - Y) < 30)); if (!L.length) return;
+  const [X, Y] = L[Math.random() * L.length | 0], q = Math.random(), n = q < .75 ? makeGuard27(X, Y) : q < .92 ? makeStoneimp(X, Y) : makeArcher(X, Y); n.minion = true; n.hall = 1; n.pin = .86; n.px = X; n.py = Y; enemies.push(n); S27.sp = BLADE_EVERY;
+  puffU(X, Y, 8, '#a8b8e8', 50, 60); rings.push({ x: X, y: Y, r: 30, t: 0, dur: .4, wave: true });
+}
+
 defineStage(27, {
   build: build27, start: [6, 54], cp: [6.5, 50.7], benches: [[5, 49, 6.5, 50.7], [90, 58, 91.5, 59.7], [69, 36, 70.5, 37.4]],
   loot: { '13,58': 'card', '61,48': 'goldgear', '92,44': 'card', '92,62': 'goldgear', '68,14': 'w:aegis_15', '92,37': 'card', '68,26': 'card' },
@@ -195,7 +211,7 @@ defineStage(27, {
   lantern: 210, ambient: .85, tint: 'rgba(255,170,110,.05)',
   solid: c => c === 'Y' || c === 'Q' ? true : c === 'g' ? !S27.gate : undefined, sight: c => c === 'Y' ? false : c === 'Q' ? true : c === 'g' ? !S27.gate : undefined,
   tile(gg, x, y, c) { if (!'.YQg'.includes(c)) return false; const X = x * TS, Y = y * TS, th = lookTheme(27); gg.drawImage(th.f, x % 8 * TS, y % 8 * TS, TS, TS, X, Y, TS, TS); if (carpet27(x, y)) { const q = (a, b) => carpet27(x + a, y + b), W = (a, b) => !q(a, b); gg.fillStyle = (x + y) % 2 ? '#8e2438' : '#96283e'; gg.fillRect(X, Y, TS, TS); gg.fillStyle = 'rgba(255,200,170,.08)'; for (let k = 0; k < 4; k++) gg.fillRect(X + 4 + k * 8, Y + (k % 2) * 16 + 4, 3, 3); gg.fillStyle = '#e0b050'; if (W(-1, 0)) gg.fillRect(X + 3, Y, 3, TS); if (W(1, 0)) gg.fillRect(X + 26, Y, 3, TS); if (W(0, -1)) gg.fillRect(X, Y + 3, TS, 3); if (W(0, 1)) gg.fillRect(X, Y + 26, TS, 3); } return true; },
-  onStart() { Object.assign(S27, { st: STAT27.map(([x, y, k], i) => ({ x: TC(x), y: TC(y) + 14, tx: x, ty: y, i, on: 0, t: 0, k: (i * 2 + (i >> 1)) % 3, brk: i in BROKEN27 })), ally: [], gate: 0, blade: 0, pil: PILL27.map(([x, y]) => ({ x, y, on: true, t: 9, up: 0 })), lance: 0, orb: 0, spears: [] }); for (const i in BROKEN27) { const s = S27.st[i]; S27.ally.push({ x: s.x, y: s.y, tx: s.tx, ty: s.ty, k: BROKEN27[i], st: 'broken', f: 1 }); } WALL27.length = RAIN27.length = cutQ.length = 0; girl.tsT = 0; TSTOP = 0; HOOK.shotThru = c => c === 'Y'; },
+  onStart() { Object.assign(S27, { st: STAT27.map(([x, y, k], i) => ({ x: TC(x), y: TC(y) + 14, tx: x, ty: y, i, on: 0, t: 0, k: (i * 2 + (i >> 1)) % 3, brk: i in BROKEN27 })), ally: [], gate: 0, blade: 0, pil: PILL27.map(([x, y]) => ({ x, y, on: true, t: 9, up: 0 })), lance: 0, orb: 0, spears: [], sp: 0 }); for (const i in BROKEN27) { const s = S27.st[i]; S27.ally.push({ x: s.x, y: s.y, tx: s.tx, ty: s.ty, k: BROKEN27[i], st: 'broken', f: 1 }); } WALL27.length = RAIN27.length = cutQ.length = 0; girl.tsT = 0; TSTOP = 0; HOOK.shotThru = c => c === 'Y'; },
   onRespawn() { for (const P of S27.pil) if (!P.on) { P.on = true; P.t = 9; P.up = 0; pilTiles(P, 'Q'); } for (const a of allies27()) { a.hall = 0; a.x = girl.x; a.y = girl.y + 10; } WALL27.length = RAIN27.length = cutQ.length = 0; S27.spears = []; HOOK.shotThru = c => c === 'Y'; dirty = true; },
   update(dt) {
     if (S27.gate) S27.gate += dt; if (mode !== 'play') return; const fz = window.TSTOP > 0; if (!fz) { S27.blade += dt; S27.orb += dt * 1.5; }
@@ -205,6 +221,7 @@ defineStage(27, {
     // 大剣の列
     if (!fz && inRect(girl.x, girl.y, [67, 14, 93, 37])) for (const r of ROWS27) { const x = girl.x / TS, i = Math.round((x - 68.5) / 3) * 3 + 68.5; if (Math.abs(x - i) < 1.2 && Math.abs(girl.y / TS - r[0] - .5) < .85) { const t = bladeT(r, i); if (t > .9 && t < 1.4) hurtGirl(2, i * TS, girl.y - 20); } }
     if (inRect(girl.x, girl.y, [67, 14, 93, 37])) for (const r of ROWS27) { const t = bladeT(r, girl.x / TS); if (t > .9 && t - dt <= .9 && Math.abs(girl.y / TS - r[0]) < 5) { SFX.clank(); shake = Math.max(shake, 2); } }
+    if (!fz) bladeFarm(dt);
     // 落ちてくる剣
     for (let i = RAIN27.length - 1; i >= 0; i--) { const s = RAIN27[i]; if (fz) continue; const was = s.t; s.t += dt; if (was < 0 && s.t >= 0) { if (Math.hypot(girl.x - s.x, (girl.y - s.y) / .75) < 27) hurtGirl(2, s.x, s.y - 10); puffU(s.x, s.y, 4, '#d8c8b8', 60, 80); if (i % 3 === 0) SFX.thunk(); } if (s.t > .8) RAIN27.splice(i, 1); }
     for (let i = cutQ.length - 1; i >= 0; i--) { if (fz) continue; cutQ[i].t += dt; if (cutQ[i].T ? cutQ[i].t >= 0 : cutQ[i].t > .5) cutQ.splice(i, 1); }
