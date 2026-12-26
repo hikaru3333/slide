@@ -160,7 +160,7 @@ const matN = k => k === 'gear' ? S.gears : (S.mats[k] || 0);
 const canPay = c => Object.entries(c).every(([k, n]) => matN(k) >= n);
 function pay(c) { if (!canPay(c)) return false; for (const [k, n] of Object.entries(c)) { if (k === 'gear') S.gears -= n; else S.mats[k] -= n; } return true; }
 const wOf = slot => { const i = S.eq[slot]; return i >= 0 ? S.inv.w[i] : null; };
-const wDmg = w => WEAPONS[w.id].dmg * (1 + .12 * w.lv) * (window.curseOf ? 1 + .2 * curseOf(w) : 1);
+const wDmg = w => WEAPONS[w.id].dmg * (1 + .12 * w.lv) * (window.curseOf ? 1 + .2 * curseOf(w) : 1) * (window.blessPow ? blessPow() : 1);
 // 足の速さ：強化で上がるのは「上限」（1段 +8%）。実際の速さは S.grow.run（%、0＝いつも上限）で、100%〜上限のあいだに決める
 const spdMax = () => 100 + 8 * (S.grow ? S.grow.spd : 0) + (window.swiftAdd ? swiftAdd() : 0);
 const spdNow = () => S.grow && S.grow.run ? Math.min(spdMax(), Math.max(100, S.grow.run)) : spdMax();
@@ -456,7 +456,7 @@ attack = function () {
   girl.idleT = 0; girl.mw = w; girl.atkMax = Math.max(.045, Math.min(.22, slot * .7)); girl.atk = girl.atkMax; girl.atkCd = W.cd; girl.hitList = new Set(); SFX.swing();
   girl.reSwing = vol - 1; girl.reGap = Math.max(.02, slot - girl.atkMax); girl.reT = girl.reGap;
   if (f.ghost || f.homing) slashWave(w, f);
-  if (W.bolt) bladeBolt(w);
+  if (W.bolt) bladeBolt(w); if (W.dawn) dawnWave(w, f);
 };
 // 分裂：当たると、その先へ小さな弾が割れて飛ぶ（Lv+1 個。威力は 35%。割れた弾はもう割れない）
 function splitShot(b, n) {
@@ -744,7 +744,7 @@ updateEnemy = function (n, dt) {
 // ================= 使い魔（Q） =================
 // 威力は種類ごとに決まった値（FAMDEF の P）で、どの面でも同じ。強くするのは強化とカードだけ。値の表は familiar.js
 const foeHard = st => (HPMUL[st] || 1) * (EHP[st] || 1);
-const famPow = (t = S.eq.fam || 'bird') => ((FAMDEF[t] || {}).P || 1) * FAMX * (window.bondMul ? bondMul() : 1) * (window.curseOf ? 1 + .2 * curseOf(curFam()) : 1);
+const famPow = (t = S.eq.fam || 'bird') => ((FAMDEF[t] || {}).P || 1) * FAMX * (window.bondMul ? bondMul() : 1) * (window.curseOf ? 1 + .2 * curseOf(curFam()) : 1) * (window.blessPow ? blessPow() : 1);
 const famPrc = t => ((FAMDEF[t] || {}).prc || 1) * (1 + .08 * famLv(t));
 // 使い魔の強化（作業台）。系統ごとに伸びるものがちがう（FAMDEF の説明を参照）
 const famLv = t => { if (FAMV && FAMV.t === t) return FAMV.lv; const c = curFam(); return c && c.t === t ? c.lv : S.inv.fams.reduce((m, f) => f.t === t ? Math.max(m, f.lv) : m, 0); }, famMul = t => 1 + ((FAMDEF[t] || {}).from ? .12 : .25) * famLv(t); // 第2章の使い魔は、武器と同じ1段12%
@@ -1378,7 +1378,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v28.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v29.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

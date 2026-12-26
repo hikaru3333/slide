@@ -113,7 +113,7 @@ function dexSources(k) {
   if (k.startsWith('w:')) {
     const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier, at1 = s => wTierAt(T, s) && wFromOk(id, s);
     for (const [kind, w] of Object.entries(BOSS_W)) if (w === k && isBossK(kind)) add(kind, ENEMY_ST[kind] || [], DROP_P.bossW); if (id === 'bombgun2') add('driller', [5], DROP_P.bossW);
-    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, ENEMY_ST[kind] || [], S.inv.w.some(w => w.id === id) ? DROP_P.midW / Math.max(1, wPool((ENEMY_ST[kind] || [1])[0]).length) : DROP_P.midW);
+    for (const [kind, w] of Object.entries(MID_W)) if (w === id) add(kind, (ENEMY_ST[kind] || []).filter(s => s !== 29) /* 29面の「記憶」は、その面の武器を落とす */, S.inv.w.some(w => w.id === id) ? DROP_P.midW / Math.max(1, wPool((ENEMY_ST[kind] || [1])[0]).length) : DROP_P.midW);
     for (const [kind, L] of Object.entries(FAVOR)) for (const [it, p] of L) if (it === fam) { const st = (ENEMY_ST[kind] || []).filter(at1); if (st.length) add(kind, st, Math.max(...st.map(s => p / wPool(s, W.g).length))); }
     for (const [kind, [, p]] of Object.entries(GENP)) if (p > 0) { const st = (ENEMY_ST[kind] || []).filter(at1); if (st.length) add(kind, st, Math.max(...st.map(s => p / wPool(s).length))); }
     const sec = all.filter(s => wTierSecret(T, s) && wFromOk(id, s)); if (sec.length) add('*secret', sec, Math.max(...sec.map(s => { const n = Object.keys(WEAPONS).filter(q => q !== 'wrench' && WEAPONS[q].tier === T && wFromOk(q, s)).length; return .5 * (T === tierMax(s) + 1 ? .2 : .8) / n; })));
