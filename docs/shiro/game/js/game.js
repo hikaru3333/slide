@@ -325,7 +325,7 @@ function damage(n, amt, fromX, fromY, kind) {
   else if (HOOK.armor && HOOK.armor[n.kind]) { const a = HOOK.armor[n.kind](n, kind); mul = a.mul; armored = a.armored; if (mul === 0) { SFX.armor(); sparks(n.x, enemyHitbox(n).y, '#cfd6e6', 5); return; } }
   else if (n.kind === 'boss') { if (n.vuln > 0) mul = 1.5; else { mul = kind === 'bomb' ? .7 : .45; armored = true; } }
   const quiet = kind === 'fire' || kind === 'poison'; // 燃える・毒の継続ダメージは、止まりも音もなし
-  n.hp -= amt * mul; n.flash = .12; if (!quiet) hitStop = .05;
+  n.hp -= amt * mul; n.flash = .12; if (!quiet && kind !== 'shock') hitStop = .05; /* 電撃の追加ダメージは、元の一撃がもう止めている。ここでも止めると、連射のとき5コマのうち4コマが止まる */
   const ux = n.x - fromX, uy = n.y - fromY, d = Math.hypot(ux, uy) || 1;
   const kb = (n.kind === 'rat' ? 220 : n.kind === 'war' ? 90 : FOES[n.kind] ? FOES[n.kind].kb || 0 : 0) * (kind === 'heavy' ? 2.2 : 1) * KBK; n.vx += ux / d * kb; n.vy += uy / d * kb;
   if (!quiet) armored ? SFX.armor() : SFX.hit();

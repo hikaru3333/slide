@@ -395,7 +395,9 @@ const cardPrc = lv => 1 + .45 * (Math.min(15, lv) - 1);
 const ccK = () => STAGE >= 11 ? .35 : STAGE >= 6 ? .5 : .75, ccGap = () => STAGE >= 11 ? 6 : STAGE >= 6 ? 4.5 : 3;
 function ccCheck(n) {
   const big = isBig(n) || n.bossPart, R = RESIST[n.kind] || {}, P = n._ccp || 0; n._ccp = 0;
-  const fz = n.frozen || 0, pf = n._pfz || 0, st = n.stun || 0, ps = n._pst || 0, ch = n.chill || 0, pc = n._pch || 0, cf = n.conf || 0, pcf = n._pcf || 0;
+  // 前の残り：前に見てから過ぎた時間を引く（引かないと、毎コマ当て続けたとき「前の残り」に戻るだけで、いつまでも切れない）
+  const el = Math.max(0, time - (n._cct ?? time)), pr = v => Math.max(0, (v || 0) - el); n._cct = time;
+  const fz = n.frozen || 0, pf = pr(n._pfz), st = n.stun || 0, ps = pr(n._pst), ch = n.chill || 0, pc = pr(n._pch), cf = n.conf || 0, pcf = pr(n._pcf);
   const res = ccRes(big), k = P ? 1 / (1 + res / P) : big ? ccK() : 1, wait = big ? ccGap() / (1 + .06 * Math.max(0, P - 1)) : P ? .5 * res / P : 0, imm = n.ccImm > time; let used = 0, cut = 0;
   // 効く長さを耐性ぶん縮める。前の残りより短ければ、そのまま
   const put = (now, was) => { if (imm) { cut = 1; return was; } const v = big && !P ? was + (now - was) * k : Math.max(was, now * k); used = Math.max(used, v); if (k < .6) cut = 1; return v; };
@@ -405,7 +407,8 @@ function ccCheck(n) {
   // 痺れ：ボスの仕掛けで止まった時（vuln が付く。1面・2面のボスの壁や柱）は、そのまま
   if (st > ps + .01 && !(n.vuln > 0)) { if (R.shock === 0 && !big && !n._rg) n.stun = ps; else if (n.kind !== 'boss' && (big || P)) n.stun = put(st, ps); }
   if (cf > pcf + .01 && (big || P)) n.conf = put(cf, pcf);
-  if (big ? used > 0 : used > .3) n.ccImm = time + used + (big ? Math.max(wait, used * 1.3) : wait); // ボスは、止まった時間の1.3倍は次が入らない（止めっぱなしにはできない） if (cut && P && !(n.resT > time - 2.5)) n.resT = time;
+  if (big ? used > 0 : used > .3) n.ccImm = time + used + (big ? Math.max(wait, used * 1.3) : wait); // ボスは、止まった時間の1.3倍は次が入らない（止めっぱなしにはできない）
+  if (cut && P && !(n.resT > time - 2.5)) n.resT = time;
   n._rg = 0; n._pfz = n.frozen || 0; n._pst = n.stun || 0; n._pch = n.chill || 0; n._pcf = n.conf || 0;
 }
 
@@ -1378,7 +1381,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v29.7', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v29.8', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;
