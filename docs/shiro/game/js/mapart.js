@@ -78,16 +78,18 @@ function routePts(n, m) { const a = NODES[n], b = NODES[m], r = PATHS[m + '-' + 
 function alongPts(pts, step) { const out = []; for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.hypot(x1 - x0, y1 - y0); for (let d = 0; d < L; d += step) out.push([x0 + (x1 - x0) * d / L, y0 + (y1 - y0) * d / L]); } out.push(pts[pts.length - 1]); return out; }
 
 const BRART = {}; // 見つけた裏の部屋の絵（開いたものだけ作る）
-function branchLayer(n) { if (BRART[n]) return BRART[n]; const x0 = 384, y0 = n > 10 ? 190 : 590, w = 256, h = n > 10 ? 400 : 340, v = document.createElement('canvas'); v.width = w; v.height = h; const c = v.getContext('2d'); c.translate(-x0, -y0);
+function branchLayer(n) { if (BRART[n]) return BRART[n]; const mo = n > 20, x0 = 384, y0 = mo ? -440 : n > 10 ? 190 : 590, w = 256, h = mo ? 490 : n > 10 ? 400 : 340, v = document.createElement('canvas'); v.width = w; v.height = h; const c = v.getContext('2d'); c.translate(-x0, -y0);
   const own = EDGES.filter(e => e.includes(n) && e.every(k => unlocked(k)));
+  if (mo) { moonBranch(c, own); return (BRART[n] = { v, x: x0, y: y0 }); }
   if (n < 10) { c.lineCap = 'round'; c.lineJoin = 'round'; for (const [a, b] of own) { const pts = routePts(a, b); for (const [q, col] of [[20, '#120c0a'], [13, '#3a4a3c'], [8, '#4e6450']]) { c.strokeStyle = col; c.lineWidth = q; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); } alongPts(pts, 17).forEach(([x, y], i) => { c.fillStyle = i % 3 ? '#5a9a4c' : '#8ad05a'; c.beginPath(); c.ellipse(x + (i % 2 ? 5 : -5), y + 5, 4, 2.4, 0, 0, 7); c.fill(); }); } } else { passageArt(c, own); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; for (const k of [14, 17.5, 20]) if (k !== n) { roomPath(c, k, 7); c.fill(); } c.globalCompositeOperation = 'source-over'; }
   branchArt(c, n); if (n < 10) undergroundRe(c, n); return (BRART[n] = { v, x: x0, y: y0 }); }
 // 道の端が元の部屋（4面・10面）にかかった所は、部屋の絵を上に戻す
 function undergroundRe(c) { for (const k of [4, 10]) { const [x, y, w, h] = AREA[k]; c.drawImage(MAPBG, x - 6, y - 6 - MAP_TOP, w + 12, h + 12, x - 6, y - 6, w + 12, h + 12); } }
-const badge = n => BRANCH[n] ? '裏' + ([7.5, 8.5, 17.5, 18.5].indexOf(n) + 1) : n;
+const BRS = Object.keys(BRANCH).map(Number).sort((a, b) => a - b); // 裏の面
+const badge = n => BRANCH[n] ? '裏' + (BRS.indexOf(n) + 1) : n;
 function drawMapScene() {
   if (!MAPBG) MAPBG = buildMapBG();
-  const reveal = maxOpen(), OPEN = NODES.map((_, n) => n).filter(n => n > 0 && n <= STAGES_NOW && unlocked(n)), BR = [7.5, 8.5, 17.5, 18.5].filter(unlocked), LIVE = [...OPEN, ...BR];
+  const reveal = maxOpen(), OPEN = NODES.map((_, n) => n).filter(n => n > 0 && n <= STAGES_NOW && unlocked(n)), BR = BRS.filter(unlocked), LIVE = [...OPEN, ...BR];
   // 次の部屋：開いた部屋の隣の、まだ開いていない表の部屋。裏の部屋は見つけるまで何も見せない
   const NEXT = []; for (let n = 2; n < NODES.length; n++) if (!LIVE.includes(n) && EDGES.some(([a, b]) => b === n && a === n - 1 && LIVE.includes(a))) NEXT.push(n);
   const t = NODES[mapSel]; if (!mapPos) { mapPos = { x: t.x, y: t.y }; mapAt = mapSel; mapQ = []; mcam = null; }

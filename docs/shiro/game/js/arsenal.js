@@ -94,7 +94,8 @@ for (const [g0, F] of Object.entries(NEW_FAM)) for (let T = 7; T <= TIER_TOP; T+
 // 武器の動き：上位の種類は元の系統と同じ動き
 const WB = W => W.b || W.g;
 // その面でもう出てくる武器か（上位の新しい種類は from の面から）
-const wAvail = id => !WEAPONS[id].from || STAGE + (STAGE % 1 ? 1.5 : 0) >= WEAPONS[id].from || S.debug;
+// only：その面だけに出る武器（裏5 の重力砲）
+const wAvail = id => WEAPONS[id].only ? STAGE === WEAPONS[id].only || S.debug : !WEAPONS[id].from || STAGE + (STAGE % 1 ? 1.5 : 0) >= WEAPONS[id].from || S.debug;
 // 面ごとに出る武器の段階：1〜3面は面+1まで、そこからは2面ごとに1段ずつ上がる（4,5面→4、6,7面→5、8,9面→6、10,11面→7 …）
 // 裏の面（7.5・8.5・17.5・18.5 のように小数の番号）は、強さは番号どおりで、出る物だけ一段上
 const tierMax = st => (st % 1 ? 1 : 0) + (st <= 3 ? st + 1 : 4 + Math.floor((st - 4) / 2));
@@ -1381,7 +1382,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v30.8', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v31.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

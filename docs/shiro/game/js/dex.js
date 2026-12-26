@@ -95,7 +95,7 @@ const MID_W = { flytrap: 'scatter_9', goldgolem: 'rocket_9', prismknight: 'prism
 const wTierAt = (T, s) => T <= tierMax(s) && T >= tierMax(s) - 1;
 // 上位の新しい種類は from の面から
 const sEff = s => s + (s % 1 ? 1.5 : 0); // 裏の面（7.5 など）は、出る物が一つ先の面と同じ
-const wFromOk = (id, s) => !WEAPONS[id].from || sEff(s) >= WEAPONS[id].from;
+const wFromOk = (id, s) => WEAPONS[id].only ? s === WEAPONS[id].only : !WEAPONS[id].from || sEff(s) >= WEAPONS[id].from;
 const wTierSecret = (T, s) => T <= tierMax(s) + 1 && T >= tierMax(s);
 // ふだんの落とし物の確率 [カード, 武器]（種類を問わない。実際に倒して数えた値）
 const GENP = { rat: [.005, 0], war: [.036, .008], machine: [.078, .017], spider: [.008, 0], bat: [.009, 0], brute: [.058, .025], beetle: [.019, 0], wyvern: [.026, 0], pump: [.020, .005], keeper: [.042, .014], golem: [.054, 0], sentry: [.044, 0], mole: [.030, 0], pickman: [.040, 0], snowman: [.038, 0], wraith: [.043, 0], armork: [.046, 0], snuffer: [.030, 0], corker: [.032, 0], tapster: [.044, 0], cook: [.038, 0], potlid: [.048, 0], pincrab: [.035, 0], eel: [.046, 0], bookworm: [.041, 0], flybook: [.020, 0], inkblob: [.037, 0], vineflower: [.043, 0], beebot: [.016, 0], mimic: [.064, 0], coinroll: [.032, 0], mirrorling: [.032, 0], lampbot: [.034, 0], dancer: [.032, 0], drummer: [.033, 0], pikeman: [.031, 0], cannoncart: [.032, 0], chimera: [.044, 0], protodrone: [.027, 0] };
@@ -104,7 +104,7 @@ const cPool = s => CARD_T.filter(t => !RARE_CARDS.includes(t) && (!CARD_FROM[t] 
 const beaten = k => !!(S.kills && S.kills[k]);
 // どこから出るか：[{ kind, st:[面…], p:確率 }]。確率の高い順。'*any' はどの敵でも、'*secret' は隠し部屋。何度倒しても同じ確率
 // 中ボス・面のボス（ボスの第一形態は何も落とさないので除く）。HB：4面・14面の隠しボス
-const HB = ['mossguard', 'rootking'], isMidK = k => !HB.includes(k) && !!(FOES[k] && FOES[k].mid), isBossK = k => HB.includes(k) || ['boss', 'pboss', 'tboss'].includes(k) || !!(FOES[k] && FOES[k].boss && !FOES[k].phase1);
+const HB = ['mossguard', 'rootking', 'armillary'], isMidK = k => !HB.includes(k) && !!(FOES[k] && FOES[k].mid), isBossK = k => HB.includes(k) || ['boss', 'pboss', 'tboss'].includes(k) || !!(FOES[k] && FOES[k].boss && !FOES[k].phase1);
 const stOf = q => [...new Set(Object.keys(ENEMY_ST).filter(q).flatMap(k => ENEMY_ST[k]))].sort((a, b) => a - b);
 const lk = (p, s, flat) => Math.min(DROP_MAX, p * (flat ? 1 : chMul(s)) * luckMul()), byCh = L => [0, 1, 2].map(c => L.filter(s => chOf(s) === c)).filter(A => A.length) /* 章ごとに確率がちがうので分けて載せる */, any1 = L => 1 - L.reduce((a, p) => a * (1 - p), 1); // 何回かのくじの、どれかで出る確率
 function dexSources(k) {

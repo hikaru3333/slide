@@ -3,7 +3,7 @@
 //   14面 → 裏3（17.5）根の突き抜けた天井裏 → 裏4（18.5）蔦の屋根 → 20面
 // 番号が小数なので、敵の強さ・落とし物・守りの式はそのまま「三つ先の面」なみになる（表は arsenal.js）
 'use strict';
-const URA = { 7.5: { no: 1, prev: 4, next: 8.5 }, 8.5: { no: 2, prev: 7.5, next: 10 }, 17.5: { no: 3, prev: 14, next: 18.5 }, 18.5: { no: 4, prev: 17.5, next: 20 } };
+const URA = { 7.5: { no: 1, prev: 4, next: 8.5 }, 8.5: { no: 2, prev: 7.5, next: 10 }, 17.5: { no: 3, prev: 14, next: 18.5 }, 18.5: { no: 4, prev: 17.5, next: 20 }, 26.5: { no: 5, prev: 23, next: 27 } };
 
 // ================= 部品：ボスの頭 =================
 const P3 = n => n.hp > n.maxHp * .6 ? 1 : n.hp > n.maxHp * .3 ? 2 : 3;
@@ -142,20 +142,22 @@ const HR = { st: 0, open: false, hits: 0, hitT: 0, on: false, dead: false, deadT
 const hidD = () => HID[STAGE];
 function hidBoss(D) { const n = window['make' + D.kind[0].toUpperCase() + D.kind.slice(1)](TC(D.at[0]), TC(D.at[1])); n.bsc = 1; n.hp = n.maxHp = D.ref * 1.6 * (EHP[STAGE] || 1) * HARD[STAGE][2]; n.hidden = 1; enemies.push(n); return n; }
 const hidGate = (D, shut) => { for (const [x, y] of D.gate) MAP[y][x] = shut ? '#' : '.'; dirty = true; reachT = -1; };
-function hidOpen(D) { if (HR.open) return; HR.open = true; for (const [x, y, c] of D.diff) MAP[y][x] = c; MAP[D.door[1]][D.door[0]] = '.'; scanLights(); D.mobs((mkf, L) => { for (const [x, y] of L) enemies.push(mkf(TC(x), TC(y))); }); hidBoss(D); dirty = true; reachT = -1; const X = TC(D.door[0]), Y = TC(D.door[1]); SFX.boom(); shake = 9; for (let k = 0; k < 40; k++) parts.push({ x: X + RU(-14, 14), y: Y + RU(-14, 14), vx: RU(-120, 120), vy: RU(-140, 10), life: 1.1, col: k % 3 ? '#6a6a74' : STAGE === 4 ? '#6ab04a' : '#7a5030', g: 260, s: 3 }); for (let k = 0; k < 4; k++) tone(330 * [1, 1.25, 1.5, 2][k], 330, .6, 'triangle', .05, .3 + k * .16); }
+function hidOpen(D) { if (HR.open) return; HR.open = true; for (const [x, y, c] of D.diff) MAP[y][x] = c; MAP[D.door[1]][D.door[0]] = '.'; scanLights(); D.mobs((mkf, L) => { for (const [x, y] of L) enemies.push(mkf(TC(x), TC(y))); }); hidBoss(D); dirty = true; reachT = -1; const X = TC(D.door[0]), Y = TC(D.door[1]); SFX.boom(); shake = 9; for (let k = 0; k < 40; k++) parts.push({ x: X + RU(-14, 14), y: Y + RU(-14, 14), vx: RU(-120, 120), vy: RU(-140, 10), life: 1.1, col: k % 3 ? '#6a6a74' : STAGE === 4 ? '#6ab04a' : STAGE === 23 ? '#c8963a' : '#7a5030', g: 260, s: 3 }); for (let k = 0; k < 4; k++) tone(330 * [1, 1.25, 1.5, 2][k], 330, .6, 'triangle', .05, .3 + k * .16); }
 // 面の地図に、通路と奥の部屋を彫り足す。面が始まったら、通路の雑魚とボスを置く
 // 見つけるまでは、ただの岩のまま（通路が透けて見えないように）。違いだけを覚えておき、壁が崩れたときに彫る
 const hidExt = (D, m) => { const full = D.ext(m.map(r => (typeof r === 'string' ? r.split('') : r).slice())), W = full[0].length; D.diff = []; for (const r of m) while (r.length < W) r.push('#'); for (let y = 0; y < m.length; y++) for (let x = 0; x < W; x++) if (full[y][x] !== m[y][x]) D.diff.push([x, y, full[y][x]]); return m; };
 buildStage4 = (f => function () { return hidExt(HID[4], f().map(r => typeof r === 'string' ? r.split('') : r)); })(buildStage4);
 STAGE_D[14].build = (f => () => hidExt(HID[14], f()))(STAGE_D[14].build);
-for (const n of [4, 14]) window['startStage' + n] = (f => function () {
+const hidWrap = n => { window['startStage' + n] = (f => function () {
   const r = f.apply(this, arguments), D = HID[n]; Object.assign(HR, { st: n, open: false, hits: 0, hitT: 0, on: false, dead: false, deadT: 0, stairs: false, hint: 0 }); S.exitTo = 0;
   const t0 = HOOK.tile; HOOK.tile = (gg, x, y, c) => hidTile(gg, x, y, c, D) || (t0 ? t0(gg, x, y, c) : false);
   const r0 = HOOK.respawn; HOOK.respawn = () => { r0(); if (HR.dead || !HR.open) return; for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].hidden) enemies.splice(i, 1); hidBoss(D); HR.on = false; hidGate(D, false); };
   const i0 = HOOK.interact; HOOK.interact = (L, P) => { i0(L, P); if (!HR.open) return; const b = D.bench; L.push({ p: P(b[0] + .5, b[1] + 1.2), act: () => { if (n === 4) S4.cp = [b[2], b[3]]; else SK.cp = [b[2], b[3]]; workbench(); }, bench: true }); };
-  return r; })(window['startStage' + n]);
+  return r; })(window['startStage' + n]); };
+hidWrap(4); hidWrap(14); // 23面は moonkit.js
 // 通路の床と壁：4面は苔むした岩、14面は根のからむ石
 function hidTile(gg, x, y, c, D) {
+  if (D.tile) return D.tile(gg, x, y, c);
   const [x0, y0, x1, y1] = D.area; if (x < x0 || x > x1 || y < y0 || y > y1 || (x === x0 && STAGE === 4) || (STAGE === 14 && y < 24 && x !== 65)) return false; const X = x * TS, Y = y * TS, th = lookTheme(D.th);
   if (c === 'U') { gg.drawImage(th.f, (x % 8) * TS, (y % 8) * TS, TS, TS, X, Y, TS, TS); for (let k = 0; k < 5; k++) { gg.fillStyle = k % 2 ? '#3a4a44' : '#6a8074'; gg.fillRect(X + 2, Y + 2 + k * 6, 28, 6); } return true; }
   if (c === '.' || c === 'W' || c === 'P') { gg.drawImage(th.f, (x % 8) * TS, (y % 8) * TS, TS, TS, X, Y, TS, TS); if (STAGE === 14 && hsh(x, y) < .5) rootBit(gg, X, Y, x, y); return true; }
@@ -168,7 +170,7 @@ window.secretUpdate = (f => function (dt) {
   f(dt); const D = hidD(); if (!D || HR.st !== STAGE || mode !== 'play') return; S.exitTo = 0; HR.hitT -= dt;
   const X = TC(D.door[0]), Y = TC(D.door[1]);
   // 壁：まわりよりほんの少し色がちがうだけ。その前で壁に向いて三回叩く（矢や弾でもよい）。爆発なら一発。叩くとひびが見えてくる
-  if (!HR.open) { const w = bolts.some(b => Math.hypot(b.x - X, b.y + 10 - Y) < 24) || (girl.atk > .03 && girl.dir === (D.side ? 'right' : 'down') && Math.abs(D.side ? girl.y - 6 - Y : girl.x - X) < 20 && Math.hypot(girl.x - X, girl.y - 6 - Y) < 48);
+  if (!HR.open) { const w = bolts.some(b => Math.hypot(b.x - X, b.y + 10 - Y) < 24) || (girl.atk > .03 && girl.dir === ['down', 'right', 'up'][D.side] && Math.abs(D.side === 1 ? girl.y - 6 - Y : girl.x - X) < 20 && Math.hypot(girl.x - X, girl.y - 6 - Y) < 54);
     if (w && HR.hitT <= 0) { HR.hitT = .3; HR.hits++; SFX.thunk(); shake = Math.max(shake, 3); puffU(X, Y, 10, STAGE === 4 ? '#7a8a7a' : '#7a5030', 80, 200); if (HR.hits >= 3) hidOpen(D); }
   }
   const b = enemies.find(n => n.hidden);
@@ -178,13 +180,13 @@ window.secretUpdate = (f => function (dt) {
 })(window.secretUpdate);
 window.secretExplode = (f => function (x, y, R) { f(x, y, R); const D = hidD(); if (D && HR.st === STAGE && !HR.open && Math.hypot(TC(D.door[0]) - x, TC(D.door[1]) - y) < R + 26) hidOpen(D); })(window.secretExplode);
 window.secretLights = (f => function (L) { f(L); const D = hidD(); if (!D || HR.st !== STAGE) return; const X = TC(D.door[0]), Y = TC(D.door[1]);
-  if (!HR.open && HR.hits) L.push({ x: X - (D.side ? 12 : 0), y: Y - (D.side ? 0 : 12), r: 34 + 5 * Math.sin(time * 2.3) });
+  if (!HR.open && HR.hits) L.push({ x: X - (D.side === 1 ? 12 : 0), y: Y + (D.side === 1 ? 0 : D.side ? 14 : -12), r: 34 + 5 * Math.sin(time * 2.3) });
   if (girl.x > (D.area[0] - 6) * TS && girl.y > (D.area[1] - 4) * TS && (HR.open)) { for (const [x, y, r] of hidShafts(D)) L.push({ x, y, r: r * (.75 + .25 * moonK(x)) }); L.push({ x: girl.x, y: girl.y - 14, r: 120 }); if (HR.on || HR.dead) L.push({ x: TC((D.arena[0] + D.arena[2]) / 2), y: TC((D.arena[1] + D.arena[3]) / 2), r: 330 }); } })(window.secretLights);
 const moonK = x => { const v = Math.sin(time * .9 + x * .013) + Math.sin(time * 2.3 + x * .031) * .5; return Math.max(.15, Math.min(1, .62 + v * .4)); };
-const hidShafts = D => D._s || (D._s = (STAGE === 4 ? [[70, 34], [76, 39], [86, 43], [92, 40], [84, 38], [88, 32], [95, 30], [80, 28], [70, 25], [92, 26]] : [[65, 21], [70, 26], [78, 26], [83, 29], [74, 31], [66, 36], [69, 43], [73, 39], [79, 35]]).map(([x, y]) => [TC(x), TC(y), 74]));
+const hidShafts = D => D._s || (D._s = (D.lamps ? D.lamps : STAGE === 4 ? [[70, 34], [76, 39], [86, 43], [92, 40], [84, 38], [88, 32], [95, 30], [80, 28], [70, 25], [92, 26]] : [[65, 21], [70, 26], [78, 26], [83, 29], [74, 31], [66, 36], [69, 43], [73, 39], [79, 35]]).map(([x, y]) => [TC(x), TC(y), 74]));
 window.secretObjs = (f => function (objs) {
   f(objs); const D = hidD(); if (!D || HR.st !== STAGE) return; const X = D.door[0] * TS, Y = D.door[1] * TS, on = (x, y, r) => x > cam.x - r && x < cam.x + VW + r && y > cam.y - r && y < cam.y + VH + r;
-  if (on(X, Y, 80)) objs.push({ y: HR.open ? -1e5 : Y + TS + 1, d: () => { const a = .5 + .3 * Math.sin(time * 2.3), h = HR.hits;
+  if (D.objs) { D.objs(objs, X, Y, on); return; } if (on(X, Y, 80)) objs.push({ y: HR.open ? -1e5 : Y + TS + 1, d: () => { const a = .5 + .3 * Math.sin(time * 2.3), h = HR.hits;
     if (!HR.open && !h) { g.fillStyle = STAGE === 4 ? 'rgba(120,170,150,.13)' : 'rgba(190,130,70,.15)'; g.fillRect(X, Y, TS, TS); return; }
     if (STAGE === 4) { // 苔のしみ出したひび。奥から月の光がもれる
       if (HR.open) { Eo('rgba(170,220,255,.12)', X + 4, Y + 18, 26, 18); return; }

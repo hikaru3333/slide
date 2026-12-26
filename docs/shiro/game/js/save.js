@@ -52,12 +52,12 @@ function applySave(d) {
 window.moveKnown = () => !!(SAVE && SAVE.cleared && SAVE.cleared[1]);
 const cleared = n => !!(SAVE && SAVE.cleared && SAVE.cleared[n]);
 // 開いている部屋：1面と、クリアした面のすぐ次まで。先の面をクリアしていれば、途中の面（とばした面）も開いている
-// 裏の面（7.5・8.5・17.5・18.5）は、隠し階段を見つけたとき（SAVE.open）か、手前の裏の面をクリアしたときに開く
-const BRANCH = { 7.5: [4, 8.5], 8.5: [7.5, 10], 17.5: [14, 18.5], 18.5: [17.5, 20] }; // 番号: [手前, 先]
+// 裏の面（7.5・8.5・17.5・18.5・26.5）は、隠し階段を見つけたとき（SAVE.open）か、手前の裏の面をクリアしたときに開く
+const BRANCH = { 7.5: [4, 8.5], 8.5: [7.5, 10], 17.5: [14, 18.5], 18.5: [17.5, 20], 26.5: [23, 27] }; // 番号: [手前, 先]
 const ALL_ST = Array.from({ length: STAGES_NOW }, (_, i) => i + 1).concat(Object.keys(BRANCH).map(Number));
-const EDGES = Array.from({ length: 29 }, (_, i) => [i + 1, i + 2]).concat([[4, 7.5], [7.5, 8.5], [8.5, 10], [14, 17.5], [17.5, 18.5], [18.5, 20]]);
+const EDGES = Array.from({ length: 29 }, (_, i) => [i + 1, i + 2]).concat([[4, 7.5], [7.5, 8.5], [8.5, 10], [14, 17.5], [17.5, 18.5], [18.5, 20], [23, 26.5], [26.5, 27]]);
 const nextTo = n => EDGES.filter(e => e.includes(n)).map(e => e[0] === n ? e[1] : e[0]);
-const unlocked = n => { if (n === 1) return true; const B = BRANCH[n]; if (B) return !!(SAVE && SAVE.open && SAVE.open[n]) || cleared(n) || (B[0] % 1 > 0 && cleared(B[0])); if ((n === 10 && cleared(8.5)) || (n === 20 && cleared(18.5))) return true; for (let k = n - 1; k <= STAGES_NOW; k++) if (cleared(k)) return true; return false; };
+const unlocked = n => { if (n === 1) return true; const B = BRANCH[n]; if (B) return !!(SAVE && SAVE.open && SAVE.open[n]) || cleared(n) || (B[0] % 1 > 0 && cleared(B[0])); if ((n === 10 && cleared(8.5)) || (n === 20 && cleared(18.5)) || (n === 27 && cleared(26.5))) return true; for (let k = n - 1; k <= STAGES_NOW; k++) if (cleared(k)) return true; return false; };
 const clearedCount = () => { let c = 0; for (let n = 1; n <= STAGES_NOW; n++) if (cleared(n)) c++; return c; };
 
 // ページを読み直して、次の場面へ（#go=面 / #map=面 / #new）
@@ -162,6 +162,7 @@ function mapDir(dx, dy) {
   // 隣の部屋ひとつずつに、上下左右を重ならないように割り当てる（部屋の向き＋道の出だしの向きの合計が一番よい組み合わせ）
   const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], cur = NODES[mapSel], N = nextTo(mapSel).filter(n => n <= STAGES_NOW && unlocked(n)), cosTo = (vx, vy, d) => (vx * d[0] + vy * d[1]) / (Math.hypot(vx, vy) || 1);
   const sc = N.map(n => { const p = routePts(mapSel, n); return D4.map(d => cosTo(NODES[n].x - cur.x, NODES[n].y - cur.y, d) + .5 * cosTo(p[1][0] - cur.x, p[1][1] - cur.y, d)); });
+  { const K = window.MAPKEY && MAPKEY[mapSel]; if (K) N.forEach((n, i) => { if (K[n]) D4.forEach((d, k) => { sc[i][k] += d[0] === K[n][0] && d[1] === K[n][1] ? 3 : -3; }); }); }
   let bs = -99, asg = []; const go = (i, used, sum, L) => { if (i === N.length) { if (sum > bs) { bs = sum; asg = L; } return; } for (let k = 0; k < 4; k++) if (!used.includes(k)) go(i + 1, [...used, k], sum + sc[i][k], [...L, k]); }; go(0, [], 0, []);
   const w = D4.map(d => dx * d[0] + dy * d[1]), k = w.indexOf(Math.max(...w)); let best = N[asg.indexOf(k)] || 0;
   if (!best) { let q = .55; N.forEach((n, i) => { if (sc[i][k] > q) { q = sc[i][k]; best = n; } }); }
