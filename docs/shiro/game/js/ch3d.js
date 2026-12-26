@@ -11,7 +11,7 @@ Object.assign(SECRET, { 27: { room: [93, 18, 99, 23], door: [93, 20], kind: 'tri
 { const S0 = window.AMB_SCN, C = window.AMB_KIT; if (S0 && C) S0[27] = { bed: () => C.bed(300, 1400, .004), ev: [[4, 9, C.chain], [6, 12, () => C.chime(C.R(500, 800), .007)], [9, 16, C.squeak]] }; } // 広い石の間・鎧のきしみ・遠い鐘
 Object.assign(CRISP_BOX, { guard27: [110, 120, 24], guardlord: [260, 210, 90], kingblade: [420, 330, 110], kingshield: [170, 170, 30] });
 BIGK.push('kingshield'); NO_RESPAWN.includes('guard27') || NO_RESPAWN.push('guardlord', 'kingblade', 'kingshield');
-Object.assign(HARD, { 27: [1.1, 4.6, 4.4] });
+Object.assign(HARD, { 27: [1.1, 4.6, 3.4] });
 Object.assign(ENEMY_ST, { guard27: [27], guardlord: [27], kingblade: [27], kingshield: [27] });
 for (const [k, st] of [['stoneimp', 27], ['peacock', 27], ['archer', 27]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), st])].sort((a, b) => a - b);
 Object.assign(FAVOR, { guard27: [['w:aegis', .03], ['c:ward', .05], ['c:reflect', .04]], guardlord: [['w:aegis', .3], ['c:ward', .35], ['c:vital', .3]], kingblade: [['c:reflect', .35], ['c:luck', .12], ['c:swift', .25]] });

@@ -187,20 +187,19 @@ function allyTick(dt) {
 }
 const carpet27 = (x, y) => (y >= 52 && y <= 55 && x >= 3 && x <= 66) || (x >= 78 && x <= 81 && y >= 36 && y <= 48) || (x >= 38 && x <= 42 && y >= 6 && y <= 41) || (y >= 15 && y <= 17 && x >= 43 && x <= 74);
 
-// ---- 大剣の列：剣の真下に敵が湧き、剣が斬る（8面の大樽と同じく、待っていれば素材が集まる） ----
-// 湧くのは、少女が部屋にいる間だけ。剣が落ちる0.8秒前に、近くの剣の真下へ（少女の足もとは避ける）。落ちるまで、その場から動けない
-const BLADE_EVERY = 1.1, HALL27 = [67, 13, 93, 38];
+// ---- 大剣の列：剣の真下に敵が湧き、剣が斬る（8面の大樽と同じく、待っていれば素材が貯まる） ----
+// 湧き方はふだんの復活と同じで、少女から見えない所に、何の合図もなく立っている。素材は床に残る
+// 中ボスを倒したあと、中ボスの間（とそこからの通路）にいる間も、剣は斬り続ける
+const BLADE_EVERY = 1.1, HALL27 = [67, 13, 93, 38], WAIT27 = [67, 39, 93, 62];
+const unseen27 = (x, y) => x < cam.x - 30 || x > cam.x + VW + 30 || y < cam.y - 20 || y > cam.y + VH + 70; // 体も剣の下の影も、画面に入らない所
 function bladeFarm(dt) {
-  if (SK.bossOn && !SK.bossDead || !inRect(girl.x, girl.y, HALL27)) { for (const n of enemies) n.pin = 0; return; }
-  const now = [], fell = []; for (const r of ROWS27) for (let i = 68.5; i < 93; i += 3) { const t = bladeT(r, i), X = i * TS, Y = (r[0] + .5) * TS + 6; if (t >= .1 && t - dt < .1) now.push([X, Y]); if (t >= .9 && t - dt < .9) fell.push([X, Y]); }
-  for (const [X, Y] of fell) for (const n of enemies.slice()) { if (n.hp <= 0 || isBig(n) || n.bossPart || n.st === 'sleep' || Math.abs(n.x - X) > 40 || Math.abs(n.y - Y) > 30) continue;
-    const hs = hitStop; n.pin = 0; window.BARREL_KILL = 1; try { sndAt(n.x, n.y, () => damage(n, n.maxHp * 4, X, Y - 30, 'heavy')); } finally { window.BARREL_KILL = 0; hitStop = hs; } for (let k = 0; k < 6; k++) sparks(n.x, n.y - 16, k % 2 ? '#ffe9a0' : '#cfdcff', 1); }
-  for (const n of enemies) if (n.pin && n.hp > 0) { n.pin -= dt; if (n.pin > 0) { n.x = n.px; n.y = n.py; } else n.pin = 0; }
-  for (const p of pickups) if (!p.mag && p.kind !== 'bread' && AUTO.includes(p.kind) && inRect(p.x, p.y, HALL27) && (p.lie = (p.lie || 0) + dt) > .8) p.mag = 1; // この部屋の素材は、ひとりでに手元へ集まる（武器・カードは自分で拾う）
+  if (!S.mid[27] || SK.bossOn && !SK.bossDead || !(inRect(girl.x, girl.y, HALL27) || inRect(girl.x, girl.y, WAIT27))) return;
+  for (const r of ROWS27) for (let i = 68.5; i < 93; i += 3) { const t = bladeT(r, i); if (!(t >= .9 && t - dt < .9)) continue; const X = i * TS, Y = (r[0] + .5) * TS + 6;
+    for (const n of enemies.slice()) { if (n.hp <= 0 || isBig(n) || n.bossPart || n.st === 'sleep' || Math.abs(n.x - X) > 40 || Math.abs(n.y - Y) > 30) continue;
+      const hs = hitStop, sk = shake; window.BARREL_KILL = 1; try { sndAt(n.x, n.y, () => damage(n, n.maxHp * 4, X, Y - 30, 'heavy')); } finally { window.BARREL_KILL = 0; hitStop = hs; shake = sk; } if (!unseen27(n.x, n.y)) for (let k = 0; k < 6; k++) sparks(n.x, n.y - 16, k % 2 ? '#ffe9a0' : '#cfdcff', 1); } }
   S27.sp = (S27.sp || 0) - dt; if (S27.sp > 0 || enemies.filter(n => n.hall && n.hp > 0).length >= 8) return;
-  const L = now.filter(([X, Y]) => Math.abs(X - girl.x) < 340 && Math.abs(Y - girl.y) < 230 && Math.hypot(X - girl.x, Y - girl.y) > 74 && !solidAt(X / TS | 0, Y / TS | 0) && !enemies.some(n => n.hp > 0 && Math.hypot(n.x - X, n.y - Y) < 30)); if (!L.length) return;
-  const [X, Y] = L[Math.random() * L.length | 0], q = Math.random(), n = q < .75 ? makeGuard27(X, Y) : q < .92 ? makeStoneimp(X, Y) : makeArcher(X, Y); n.minion = true; n.hall = 1; n.pin = .86; n.px = X; n.py = Y; enemies.push(n); S27.sp = BLADE_EVERY;
-  puffU(X, Y, 8, '#a8b8e8', 50, 60); rings.push({ x: X, y: Y, r: 30, t: 0, dur: .4, wave: true });
+  const L = []; for (const r of ROWS27) for (let i = 68.5; i < 93; i += 3) { const X = i * TS, Y = (r[0] + .5) * TS + 6, t = bladeT(r, i); if (t > .7 && t < 1.7 || !unseen27(X, Y) || solidAt(X / TS | 0, Y / TS | 0) || enemies.some(n => n.hp > 0 && Math.hypot(n.x - X, n.y - Y) < 30)) continue; L.push([X, Y]); }
+  if (!L.length) return; const [X, Y] = L[Math.random() * L.length | 0], q = Math.random(), n = q < .75 ? makeGuard27(X, Y) : q < .92 ? makeStoneimp(X, Y) : makeArcher(X, Y); n.hall = 1; enemies.push(n); S27.sp = BLADE_EVERY;
 }
 
 defineStage(27, {

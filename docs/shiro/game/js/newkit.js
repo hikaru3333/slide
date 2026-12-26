@@ -86,7 +86,9 @@ Object.assign(CARD_FROM, { luck: 3 }); Object.assign(CARD_COL, { luck: '#f0c840'
 const gearOn = () => [...new Set([wOf('melee'), wOf('right'), wOf('left'), curFam()])].filter(Boolean);
 function luckMul() { let s = 0; for (const E of gearOn()) for (const c of [...(E.ench || []), ...(E.bonus || [])]) if (c && c.t === 'luck') s += luckPct(c.lv); return 1 + s / 100; }
 const DROP_MAX = .6; // 落とし物の確率の上限。幸運をいくら重ねても、確定にはならない
-function LKR(p) { return Math.random() < Math.min(DROP_MAX, p * luckMul()); } // 落とし物のくじ
+// 後半ほど確率は低め（幸運のカードで引き上げる前提）：第1章（〜10面）そのまま、第2章（〜20面）0.75倍、第3章（21面〜）0.5倍。敵・中ボス・ボス・仕掛けの褒美すべて
+const DROP_CH = [1, .75, .5], chOf = s => s < 11 ? 0 : s < 21 ? 1 : 2, chMul = s => DROP_CH[chOf(s)];
+function LKR(p, flat) { return Math.random() < Math.min(DROP_MAX, p * (flat ? 1 : chMul(STAGE)) * luckMul()); } // 落とし物のくじ。flat：面で下げない（パン・幸運のカード）
 CARD_ART2.luck = (c, k, D) => { c.fillStyle = D; for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4, X = 8 * k + Math.cos(a) * 3.1 * k, Y = 7.2 * k + Math.sin(a) * 3.1 * k; c.beginPath(); c.arc(X, Y, 2.5 * k, 0, 7); c.fill(); } c.strokeStyle = D; c.lineWidth = 1.4 * k; c.beginPath(); c.moveTo(8 * k, 8 * k); c.quadraticCurveTo(8.6 * k, 12 * k, 11 * k, 14 * k); c.stroke(); };
 // ---- 体力（vital）と俊足（swift） ----
 //   そのカードが出る面（Lv×2）で想定する体力・足の速さの、ちょうど半分を足す。どの枠でも効き、何枚でも足し算
