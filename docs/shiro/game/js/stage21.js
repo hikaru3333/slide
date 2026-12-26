@@ -105,7 +105,7 @@ FOES.lookout = {
   update(n, dt, dx, dy, d) {
     const p = P3(n); if (n.hp > 0 && n.st !== 'sleep' && n.st !== 'roar') {
       if (p > n.wasP) { n.wasP = p; shake = 9; SFX.boom(); for (let k = 0; k < 40; k++) sparks(n.x, n.y - 60 - n.h, k % 2 ? '#ffb060' : '#fff0c0', 1); n.st = 'idle'; n.t = 0; n.cd = 1; }
-      const M = moor21(), up = M.some(e => e.hp > 0);
+      const M = moor21(), up = n.r29 || M.some(e => e.hp > 0);
       if (!up && !n.down) { n.down = 1; n.st = 'crash'; n.t = 0; fshots.length = 0; tone(600, 80, .8, 'sawtooth', .08); }
       if (n.st === 'crash') { n.h = Math.max(0, n.h - (60 + n.t * 420) * dt); if (n.h <= 0) { daze(n, 7 - p * .7); SFX.boom(); shake = 13; shockwave(n.x, n.y, 200, 200, 1); puffU(n.x, n.y, 26, '#c8b8a0', 160, 200); } return; }
       if (n.down && n.st !== 'daze') { n.down = 0; for (const e of M) { e.hp = e.maxHp; e.st = 'on'; e.flash = .3; for (let k = 0; k < 8; k++) sparks(e.x, e.y - 20, '#e8c890', 1); } tone(200, 600, .5, 'triangle', .05); }

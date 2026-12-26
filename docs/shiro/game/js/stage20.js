@@ -12,7 +12,7 @@
 'use strict';
 const S20 = { wb: [], arm: null, pic: null, press: [], pick: [-1, -1, -1], want: [0, 0, 0], doll: null, cases: [], lamps: [], plugs: [], ph: 1, rot: 0, fallT: -1, king: 'hang', saved: null };
 const ARENA20 = [69, 3, 103, 35], BOX20 = [68, 2, 104, 36];
-const CX20 = 86.5 * 32, CY20 = 19.5 * 32, RX20 = 15.5 * 32, RY20 = 11.5 * 32;
+let CX20 = 86.5 * 32, CY20 = 19.5 * 32, RX20 = 15.5 * 32, RY20 = 11.5 * 32;
 const ell20 = (x, y) => Math.hypot((x - CX20) / RX20, (y - CY20) / RY20);
 const WBENCH20 = [[72, 12], [100, 12], [72, 27], [100, 27]];
 // 組み立て路のプレス機：仕切り壁の口をふさぐように落ちる

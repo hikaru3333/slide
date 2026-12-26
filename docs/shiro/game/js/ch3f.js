@@ -6,13 +6,13 @@
   LOOK[29] = { cap: '#241826', amb: 88, mote: 'dust', floor(c, r) { for (let y = 0; y < 256; y += 32) for (let x = 0; x < 256; x += 64) { const o = (y / 32) % 2 * 32, X = (x + o) % 256; for (const q of X > 192 ? [X, X - 256] : [X]) { c.fillStyle = K.mix((x / 64 + y / 32) % 2 ? '#8a7482' : '#7c6876', .93 + r() * .14); c.fillRect(q, y, 64, 32); c.fillStyle = 'rgba(255,236,230,.2)'; c.fillRect(q, y, 64, 2); c.fillRect(q, y, 2, 32); c.fillStyle = 'rgba(40,20,36,.45)'; c.fillRect(q, y + 30, 64, 2); c.fillRect(q + 62, y, 2, 32); } } for (let k = 0; k < 30; k++) { c.fillStyle = r() < .5 ? 'rgba(255,240,230,.1)' : 'rgba(50,26,44,.16)'; c.beginPath(); c.ellipse(r() * 256, r() * 256, 4 + r() * 12, 2 + r() * 5, r() * 3, 0, 7); c.fill(); } for (let y = 0; y < 256; y += 128) for (let x = 0; x < 256; x += 128) { c.strokeStyle = '#c89a44'; c.lineWidth = 2; c.beginPath(); c.arc(x + 64, y + 64, 11, 0, 7); c.stroke(); c.fillStyle = '#c89a44'; for (let k = 0; k < 8; k++) c.fillRect(x + 63 + Math.cos(k * .785) * 14, y + 63 + Math.sin(k * .785) * 14, 3, 3); } },
     wall(c, r) { for (let y = 0; y < 64; y += 16) for (let x = 0; x < 256; x += 32) { const X = (x + (y / 16 % 2) * 16) % 256; for (const q of X > 224 ? [X, X - 256] : [X]) { c.fillStyle = K.mix('#6e5668', .88 + r() * .24); c.fillRect(q, y, 32, 16); c.fillStyle = 'rgba(255,230,230,.18)'; c.fillRect(q, y, 32, 2); c.fillStyle = 'rgba(30,14,30,.5)'; c.fillRect(q, y + 14, 32, 2); c.fillRect(q + 30, y, 2, 16); } } for (let x = 0; x < 256; x += 128) { c.fillStyle = '#8a5c24'; c.fillRect(x + 58, 0, 12, 64); c.fillStyle = '#d8a848'; c.fillRect(x + 58, 0, 8, 64); c.fillStyle = '#fff0b8'; c.fillRect(x + 59, 0, 2, 64); } c.fillStyle = '#d8a848'; c.fillRect(0, 0, 256, 4); K.skirt(c, '#33202e', '#d8a848'); }, deco: ['shield', 'banner', 'spears'] };
 }
-Object.assign(SECRET, { 29: { room: [36, 85, 42, 90], door: [36, 87], kind: 'trio', at: [[11, 81], [16, 81], [33, 81]] } });
+Object.assign(SECRET, { 29: { room: [35, 88, 41, 93], door: [35, 90], kind: 'trio', at: [[11, 83], [16, 83], [31, 83]] } });
 { const S0 = window.AMB_SCN, C = window.AMB_KIT; if (S0 && C) S0[29] = { bed: () => C.bed(420, 1700, .005), ev: [[5, 11, () => C.chime(C.R(480, 700), .006)], [7, 14, C.squeak], [9, 17, C.chain]] }; } // 高い所の風・遠い鐘・きしむ木
 Object.assign(CRISP_BOX, { gategiant: [420, 420, 90] });
 NO_RESPAWN.push('gategiant');
 Object.assign(HARD, { 29: [1.1, 4.8, 6.2] });
 Object.assign(ENEMY_ST, { gategiant: [29] });
-for (const k of [...MEMK29, 'guard27', 'stoneimp']) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), 29])].sort((a, b) => a - b);
+for (const k of [...RUSHK, 'guard27', 'stoneimp']) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), 29])].sort((a, b) => a - b);
 Object.assign(FAVOR, { gategiant: [['w:dawnblade', .35], ['c:curse', .25], ['c:vital', .3], ['c:luck', .15]] });
 Object.assign(BOSS_W, { gategiant: 'w:beamturret_17' });
 
