@@ -16,7 +16,7 @@ const SMOB29 = lv => lv < 2 ? ['guard27', 'pikeman'] : lv < 5 ? ['guard27', 'pik
 function born29(k, x, y, hp) { const nE = enemies.length, e = window['make' + (PNAME[k] || k[0].toUpperCase() + k.slice(1))](x, y); enemies.length = nE; Object.assign(e, { x, y, hx: x, hy: y, hp, maxHp: hp, sc: 1, bsc: 1, minion: true, t: 0 }); if (FOES[k] && FOES[k].mid) { e.r29 = 1; e.twin = null; e.st = 'roar'; } enemies.push(e); return e; }
 function chase29(n, dt) {
   if (mode !== 'play') return; S29.ct += dt; S29.lv = S29.ct / 13 | 0; const lv = S29.lv; S29.stun = Math.max(0, S29.stun - dt); n.a += dt; n.op += ((S29.stun > 0 ? 1 : 0) - n.op) * Math.min(1, dt * 6);
-  const gap = n.y - girl.y, q = Math.min(.12, lv * .015), v = S29.stun > 0 ? 0 : 62 * spdMul() * (gap > 420 ? 1.35 : gap > 300 ? .85 + q : gap > 200 ? .6 + q : .42 + q);
+  const gap = n.y - girl.y, q = Math.min(.12, lv * .015), v = S29.stun > 0 ? 0 : 41 * spdMul() * (gap > 420 ? 1.35 : gap > 300 ? .85 + q : gap > 200 ? .6 + q : .42 + q);
   n.y = Math.min(n.y - v * dt, girl.y + 560); n.x += (TC(60) + Math.sin(n.a * .7) * 40 - n.x) * dt * 2; n.shk = S29.stun > 0 ? 0 : .6; for (const k of [0, 1]) { n.h[k].f = 1; handTo(n, k, n.x + (k ? 1 : -1) * 150, n.y - 40 + Math.sin(n.a * 5 + k * 3.14) * 46, 0, 9, dt); }
   if (S29.stun <= 0) { if (Math.random() < .6) puffU(n.x + RU(-270, 270), n.y - 60, 1, '#c8b0a0', 60, 160); if (girl.y > n.y - 92) return crush29(n); }
   // 瓦礫
