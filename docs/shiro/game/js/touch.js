@@ -125,7 +125,7 @@
     d.el = el; tc.appendChild(el);
   }
   const esc = document.createElement('div'); esc.className = 'btn esc'; esc.innerHTML = '<div class="big">×</div>'; tc.appendChild(esc);
-  const menu = document.createElement('div'); menu.className = 'btn esc'; menu.innerHTML = '<div class="big">≡</div>'; tc.appendChild(menu);
+  const menu = document.createElement('div'); menu.className = 'btn esc'; menu.innerHTML = '<div class="big">≡</div>'; tc.appendChild(menu); window.BAG_EL = menu;
   menu.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap('i'); });
   esc.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap('escape'); });
 
