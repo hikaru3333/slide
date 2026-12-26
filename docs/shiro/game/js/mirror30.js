@@ -3,7 +3,7 @@
 //   のっぺらぼうは、鏡が割れると少女の影から画面の表へ這い出し、右上のかばんに張り付く（持ち物を開けない）。大爆発で吹き飛び、床の割れ目へ溶けて消える
 'use strict';
 const MB30 = 24 * TS, CRK30 = [100.2 * TS, 31 * TS]; // 鏡の面（部屋のちょうど真ん中）と、割れ目の場所
-const guideP30 = [[44, 26], [44, 13], [67, 13], [67, 61], [88, 61], [88, 42.6]];
+const guideP30 = [[60, 36], [67, 36], [67, 61], [88, 61], [88, 42.6]];
 const mgOf = () => enemies.find(e => e.kind === 'mirrorgirl');
 
 // ================= 王が倒れる → 案内 =================
@@ -14,8 +14,8 @@ function scene30(dt) {
   if (D) { D.t += dt; dollMove30(D, dt); }
   if (S30.ph === 2) { if (P) P.sh = t < 1.4 ? 1 : 0;
     if (t > 1.4 && !S30.did) { S30.did = 1; SFX.shatter ? SFX.shatter() : SFX.clank(); for (let k = 0; k < 34; k++) parts.push({ x: P.x + RU(-16, 16), y: P.y - RU(0, 60), vx: RU(-130, 130), vy: RU(-190, 20), life: RU(.5, 1.1), col: '#181022', g: 260, s: 3 }); S30.dl = { st: 'rise', x: P.x + 40, y: P.y + 6, t: 0, dir: 'down', w: 0 }; tone(60, 30, 1.4, 'sawtooth', .09); }
-    if (D && D.st === 'rise' && D.t > 2.4) { D.st = 'flee'; D.t = 0; D.path = [[44, 27], [44, 22.6], [44, 13], [60, 13]]; D.i = 0; SFX.squeak(); }
-    if (D && D.st === 'flee' && D.y < 24 * TS && !isOpen30('thr')) open30('thr'); if (D && D.st === 'gone') S30.dl = null;
+    if (D && D.st === 'rise' && D.t > 2.4) { D.st = 'flee'; D.t = 0; D.path = [[58, 36], [63, 36], [67, 36], [67, 50]]; D.i = 0; SFX.squeak(); }
+    if (D && D.st === 'flee' && D.x > 61 * TS && !isOpen30('thr')) open30('thr'); if (D && D.st === 'gone') S30.dl = null;
     if (t > 5.6 && P.st === 'down') { P.st = 'up'; puffU(P.x, P.y, 8, '#e8d8c0', 50, 30); for (let k = 0; k < 4; k++) tone([392, 523, 659, 784][k], 520, .6, 'triangle', .05, k * .18); } if (t > 7) { S30.ph = 3; S30.t = 0; P.st = 'walk'; P.i = 0; P.y0 = 0; } }
   else if (S30.ph === 3) guide30(P, dt);
   else if (S30.ph === 4) reflect30(dt);

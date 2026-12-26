@@ -10,7 +10,7 @@
 const S30 = { ph: 0, key: 0, open: [], sun: 0, spd: 1, rdt: 1 / 60, hand: null, daru: null, bot: [], wave: 0, wT: 0, kf: 1, kd: 0, npc: null, dl: null, ui: null, dev: null, arm: null, sky: 0, scene: 0, t: 0, dead: 0, t0: 0 };
 const AR30 = [24, 22, 64, 39], MR30 = [72, 10, 104, 37], BALL30 = [18, 67, 54, 94], HALL30 = [4, 43, 14, 94], OFF30 = [0, 0, -1, -1];
 // 扉：[x0,y0,x1,y1]
-const G30 = { key: [25, 112, 26, 114], a: [55, 108, 57, 110], b: [70, 96, 72, 98], c: [55, 82, 57, 84], d: [15, 78, 17, 80], thr: [43, 19, 45, 21], mir: [87, 38, 89, 40] };
+const G30 = { key: [25, 112, 26, 114], a: [55, 108, 57, 110], b: [70, 96, 72, 98], c: [55, 82, 57, 84], d: [15, 78, 17, 80], thr: [65, 35, 65, 37], mir: [87, 38, 89, 40] };
 const gate30 = (x, y) => { for (const k in G30) { const r = G30[k]; if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) return k; } return null; };
 const isOpen30 = k => S30.open.includes(k);
 function open30(k) { if (isOpen30(k)) return; S30.open.push(k); const r = G30[k]; dirty = true; window.dirtyX = 0; SFX.gate(); shake = Math.max(shake, 5); for (let i = 0; i < 14; i++) puffU(TC(r[0]) + RU(0, (r[2] - r[0]) * TS), TC(r[1]) + RU(0, (r[3] - r[1]) * TS), 1, '#d8c0a0', 60, 60); }
@@ -19,7 +19,7 @@ function build30() {
   reset30(); if (SK.D && SK.n === 30) SK.D.arena = AR30;
   const m = Array.from({ length: 122 }, () => Array(110).fill('#')), F = (a, b, c, d, k = '.') => fillM(m, a, b, c, d, k);
   F(4, 108, 24, 118); F(25, 112, 28, 114); F(29, 102, 54, 118); F(55, 108, 57, 110); F(58, 101, 86, 118); F(70, 95, 72, 100); F(58, 74, 86, 94); F(55, 82, 57, 84); F(18, 67, 54, 94); F(15, 78, 17, 80); F(4, 43, 14, 94); F(8, 40, 10, 42); F(4, 31, 17, 39); F(18, 35, 23, 37); F(24, 22, 64, 39);
-  F(43, 12, 45, 21); F(43, 12, 68, 14); F(66, 12, 68, 62); F(66, 60, 90, 62); F(87, 38, 89, 62); F(72, 10, 104, 37);
+  F(65, 35, 65, 37); F(66, 34, 68, 62); /* 王の間の手前、右の壁の扉から南へ。崩れた北側は通らない */ F(66, 60, 90, 62); F(87, 38, 89, 62); F(72, 10, 104, 37);
   faceWalls(m); for (const k in G30) { const r = G30[k]; F(...r, 'g'); }
   F(72, 4, 104, 9, 'm');
   for (const [x, y] of [[9, 107], [78, 73], [10, 30], [80, 59]]) m[y][x] = 'W';
@@ -181,7 +181,7 @@ FOES.facedoll = {
 };
 
 // ================= 面 =================
-const skyAt30 = (x, y) => S30.sky > 0 && inFall30(x, y) && S30.sky > cl30(x, y) && !(S30.wreck > .7 && bridge30(x, y));
+const skyAt30 = (x, y) => S30.sky > 0 && inFall30(x, y) && S30.sky > cl30(x, y);
 defineStage(30, {
   build: build30, start: [7, 114], cp: [10.5, 108.7], benches: [[9, 107, 10.5, 108.7], [78, 73, 79.5, 74.7], [10, 30, 11.5, 31.7], [80, 59, 81.5, 60.7]],
   loot: { '23,117': 'card', '30,103': 'goldgear', '52,117': 'card', '59,102': 'card', '84,117': 'w:rifle_17', '85,75': 'goldgear', '20,93': 'card', '53,68': 'goldgear', '5,93': 'card', '13,44': 'w:prism_17', '16,32': 'card', '66,62': 'card' },
@@ -222,7 +222,7 @@ defineStage(30, {
   objs(objs) {
     const vis = (x, y, r = 90) => seenU(x, y, r);
     // 扉
-    for (const k in G30) { const r = G30[k]; if (isOpen30(k)) continue; const X = r[0] * TS, Y = (r[3] + 1) * TS, W = (r[2] - r[0] + 1) * TS, H = (r[3] - r[1] + 1) * TS; if (!vis(X + W / 2, Y - H / 2, 160)) continue; objs.push({ y: Y - 4, d: () => { const D = '#1c1218'; if (k === 'thr') { if (S30.sky > .6) return; g.fillStyle = '#6a3448'; g.fillRect(X, Y - H - 20, W, H + 20); return; } g.fillStyle = D; g.fillRect(X - 3, Y - H - 30, W + 6, H + 32); g.fillStyle = k === 'key' || k === 'mir' ? '#7a4a24' : '#4a3a50'; g.fillRect(X + 1, Y - H - 26, W - 2, H + 26); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(X + 1, Y - H - 26, W / 2 - 2, H + 26); g.fillStyle = '#d8a848'; for (let q = 0; q < 4; q++) g.fillRect(X + 1, Y - H - 20 + q * (H + 20) / 4, W - 2, 5); g.fillStyle = D; g.fillRect(X + W / 2 - 1, Y - H - 26, 2, H + 26); const cx = X + W / 2, cy = Y - H / 2 - 12; Eo(D, cx, cy, 17); Eo('#d8a848', cx, cy, 14); Eo('#fff0b8', cx - 3, cy - 4, 6); Eo(D, cx, cy - 2, 4.6); Po(D, cx - 2.4, cy, cx + 2.4, cy, cx + 4.4, cy + 10, cx - 4.4, cy + 10); if (k === 'd' || k === 'c' || k === 'a' || k === 'b') for (const s of [-1, 1]) Eo('#c83a5a', cx + s * 24, cy, 4); } }); }
+    for (const k in G30) { const r = G30[k]; if (isOpen30(k)) continue; const X = r[0] * TS, Y = (r[3] + 1) * TS, W = (r[2] - r[0] + 1) * TS, H = (r[3] - r[1] + 1) * TS; if (!vis(X + W / 2, Y - H / 2, 160)) continue; objs.push({ y: Y - 4, d: () => { const D = '#1c1218'; g.fillStyle = D; g.fillRect(X - 3, Y - H - 30, W + 6, H + 32); g.fillStyle = k === 'key' || k === 'mir' ? '#7a4a24' : '#4a3a50'; g.fillRect(X + 1, Y - H - 26, W - 2, H + 26); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(X + 1, Y - H - 26, W / 2 - 2, H + 26); g.fillStyle = '#d8a848'; for (let q = 0; q < 4; q++) g.fillRect(X + 1, Y - H - 20 + q * (H + 20) / 4, W - 2, 5); g.fillStyle = D; g.fillRect(X + W / 2 - 1, Y - H - 26, 2, H + 26); const cx = X + W / 2, cy = Y - H / 2 - 12; Eo(D, cx, cy, 17); Eo('#d8a848', cx, cy, 14); Eo('#fff0b8', cx - 3, cy - 4, 6); Eo(D, cx, cy - 2, 4.6); Po(D, cx - 2.4, cy, cx + 2.4, cy, cx + 4.4, cy + 10, cx - 4.4, cy + 10); if (k === 'd' || k === 'c' || k === 'a' || k === 'b') for (const s of [-1, 1]) Eo('#c83a5a', cx + s * 24, cy, 4); } }); }
     if (S30.key && !isOpen30('key')) objs.push({ y: 9e5, d: () => { const q = Math.min(1, S30.key / 1.4), e = q * q * (3 - 2 * q); key28(girl.x + (TC(25) + 16 - girl.x) * e, girl.y - 56 + (113 * TS - girl.y + 40) * e - Math.sin(q * 3.14) * 34, 1 + q * .4); } });
     handObjs30(objs); daruObjs30(objs); lamps30(objs);
     // 直す試練と、連れている機械
