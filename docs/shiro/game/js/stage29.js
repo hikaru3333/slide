@@ -148,6 +148,6 @@ defineStage(29, {
   glow(G) { if (S29.ped) for (const q of S29.ped.L) G.push({ x: q.x, y: q.y - 50, r: 46, c: 'rgba(255,230,160,.3)' }); },
 });
 // 門の巨人が画面に入るように、戦いの間はカメラを寄せる
-const cam29 = () => { const b = girl.y - 20 - VH / 2, B = enemies.find(e => e.kind === 'gategiant'); let y = b; if (B && B.st === 'out') return 84; if (B && (SK.bossOn && B.hp > 0 || B.st === 'fall' && B.t < 2.4)) y = B.st === 'chase' || B.st === 'break' ? Math.min(B.y - 84 - VH, girl.y - 150) : Math.max(girl.y - VH + 74, Math.min(b, GP29[S29.ph === 3 ? 2 : 0][1] - 185)); return Math.max(0, Math.min(MH * TS - VH, y)); };
+const cam29 = () => { const b = girl.y - 20 - VH / 2, B = enemies.find(e => e.kind === 'gategiant'); let y = b; if (B && B.st === 'out') return 84; if (B && (SK.bossOn && B.hp > 0 || B.st === 'fall' && B.t < 2.4)) y = B.st === 'chase' || B.st === 'break' ? Math.min(B.y - 84 - VH, girl.y - 185) : Math.max(girl.y - VH + 74, Math.min(b, GP29[S29.ph === 3 ? 2 : 0][1] - 185)); return Math.max(0, Math.min(MH * TS - VH, y)); };
 // 選んだ恵み：左上、体力の下に小さく並べる
 function hud29() { if (STAGE !== 29) return; rushHud(); let x = 8; for (const k in S29.bl) { const B = BLESS29[k], n = S29.bl[k]; g.save(); g.globalAlpha = .92; Eo('#1c1420', x + 8, 34, 9); Eo(B.col, x + 8, 34, 7.6); g.translate(x + 1.6, 27.6); g.scale(.8, .8); cardMini(g, B.ic, 0); g.restore(); if (n > 1) digitsC(n, x + 13, 41, '#ffffff'); x += 21; } }
