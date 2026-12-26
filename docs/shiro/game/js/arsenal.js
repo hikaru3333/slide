@@ -392,7 +392,7 @@ const ccRes = big => big ? (STAGE <= 5 ? .33 : STAGE <= 10 ? 1 : 1.86 + .3 * (ST
 const ccRate = (n, P) => 1 / (1 + ccRes(isBig(n) || n.bossPart) / Math.max(.1, P));
 const ccMark = (n, P) => { n._ccp = Math.max(n._ccp || 0, P); };
 const cardPrc = lv => 1 + .45 * (Math.min(15, lv) - 1);
-const ccK = () => STAGE >= 11 ? .35 : STAGE >= 6 ? .5 : .75, ccGap = () => STAGE >= 11 ? 10 : STAGE >= 6 ? 7 : 4;
+const ccK = () => STAGE >= 11 ? .35 : STAGE >= 6 ? .5 : .75, ccGap = () => STAGE >= 11 ? 6 : STAGE >= 6 ? 4.5 : 3;
 function ccCheck(n) {
   const big = isBig(n) || n.bossPart, R = RESIST[n.kind] || {}, P = n._ccp || 0; n._ccp = 0;
   const fz = n.frozen || 0, pf = n._pfz || 0, st = n.stun || 0, ps = n._pst || 0, ch = n.chill || 0, pc = n._pch || 0, cf = n.conf || 0, pcf = n._pcf || 0;
@@ -405,7 +405,7 @@ function ccCheck(n) {
   // 痺れ：ボスの仕掛けで止まった時（vuln が付く。1面・2面のボスの壁や柱）は、そのまま
   if (st > ps + .01 && !(n.vuln > 0)) { if (R.shock === 0 && !big && !n._rg) n.stun = ps; else if (n.kind !== 'boss' && (big || P)) n.stun = put(st, ps); }
   if (cf > pcf + .01 && (big || P)) n.conf = put(cf, pcf);
-  if (big ? used > 0 : used > .3) n.ccImm = time + used + wait; if (cut && P && !(n.resT > time - 2.5)) n.resT = time;
+  if (big ? used > 0 : used > .3) n.ccImm = time + used + (big ? Math.max(wait, used * 1.3) : wait); // ボスは、止まった時間の1.3倍は次が入らない（止めっぱなしにはできない） if (cut && P && !(n.resT > time - 2.5)) n.resT = time;
   n._rg = 0; n._pfz = n.frozen || 0; n._pst = n.stun || 0; n._pch = n.chill || 0; n._pcf = n.conf || 0;
 }
 
@@ -727,7 +727,7 @@ updateEnemy = function (n, dt) {
   if (n.frozen > 0) { n.frozen -= dt; n.flash = Math.max(0, n.flash - dt); return; }
   // 共鳴の縛り：雑魚は動けない。ボスと部品は半分の速さ
   if (n.bind > 0) { n.bind -= dt; if (!isBig(n) && !n.bossPart) { n.flash = Math.max(0, n.flash - dt); n.vx = n.vy = 0; return; } dt *= .5; }
-  if (n.chill > 0) { n.chill -= dt; dt *= isBig(n) ? .75 : .5; } if (n.web > 0) n.web -= dt;
+  { const big = isBig(n), was = n.chill > 0; if (was) { n.chill -= dt; if (!(n.stun > 0)) dt *= n.web > 0 ? (big ? .6 : .36) : big ? .75 : .5; } if (n.web > 0) n.web -= dt; if (!was && n.dragT > time && !(n.stun > 0)) dt *= big ? .78 : .6; }
   // 混乱：雑魚はふらふら歩き回り、近くの仲間に当たる。大きな敵は動きがにぶる
   if (n.conf > 0) { n.conf -= dt;
     if (!isBig(n) && !(n.stun > 0)) { n.confA += (Math.random() - .5) * 6 * dt; if (move(n, Math.cos(n.confA) * 40 * dt, Math.sin(n.confA) * 40 * dt, 6)) n.confA += Math.PI; n.confT = (n.confT || 0) - dt;
@@ -764,7 +764,7 @@ const RING_T = 1.2, RING_K = .2;
 function hinder(m, eff, dur) {
   if (!isBig(m)) { m.ccImm = 0; if (eff !== 'conf') m.vx = m.vy = 0; } // 体当たりの勢いで滑っていかないように、その場で止める
   if (!m._ccp) ccMark(m, famPrc(S.eq.fam || 'bird'));
-  const big = isBig(m), d = big ? dur * .4 : dur, h = enemyHitbox(m);
+  const big = isBig(m), d = big ? dur * .75 : dur, h = enemyHitbox(m); m.dragT = Math.max(m.dragT || 0, time + 1.5 + dur * (big ? .8 : 1)); // 余韻：止まったあとも、しばらく動きも攻撃も遅い（耐性で効かなかったときも、これだけは残る）
   if (eff === 'shock') { m.stun = Math.max(m.stun || 0, d); if (m.kind === 'war' || m.kind === 'boss') m.st = m.st === 'sleep' ? m.st : 'stun'; for (let k = 0; k < 6; k++) sparks(h.x, h.y, '#fff07a', 1); }
   // 鐘の響き：音なので、電気の効かない敵も気絶する。響いている間は受ける傷が増える（ringT。ボスにも同じ長さ）
   else if (eff === 'ring') { m._rg = 1; m.stun = Math.max(m.stun || 0, d); m.ringT = Math.max(m.ringT || 0, time + dur * RING_T); if (m.kind === 'war' || m.kind === 'boss') m.st = m.st === 'sleep' ? m.st : 'stun'; for (let k = 0; k < 6; k++) sparks(h.x, h.y, '#ffd890', 1); }
@@ -1368,7 +1368,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v26.4', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v27.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

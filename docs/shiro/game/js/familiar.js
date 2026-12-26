@@ -73,6 +73,7 @@ famHit = function (n) {
   if (t === 'puffer') { spikeU(h.x, h.y, D.R, pw); shake = Math.max(shake, 5); }
   else if (t === 'salamander') { for (const m of famTargets(h.x, h.y, D.R)) damage(m, pw, bird.x, bird.y, 'fire'); for (let k = 0; k < 7; k++) flame(h.x + (Math.random() - .5) * D.R * 1.4, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .06); fireRing2(h.x, h.y, D.R, '#ff8a3d'); noise(.5, .07, 800); }
   else if (t === 'owlet' || t === 'flock') { const L = nearFoes(h.x, h.y, D.R); if (!L.length) L.push(n); for (let k = 0; k < D.n; k++) quill('feather', bird.x, bird.y, L[k % L.length], pw, { sp: (k - (D.n - 1) / 2) * .5 }); tone(1600, 700, .2, 'triangle', .04); }
+  else if (t === 'raiju') { const L = nearFoes(h.x, h.y, 190).filter(m => m !== n); raijuBolt([n, ...L], pw, 5, 1); }
   else if (t === 'hawk') { explodeAt(h.x, h.y + 10, D.R, pw); shake = Math.max(shake, 9); }
   else if (t === 'hydra') { for (const m of famTargets(h.x, h.y, D.R)) { damage(m, pw * .5, bird.x, bird.y, 'fire'); damage(m, pw * .5, bird.x, bird.y, 'ice'); ccMark(m, 5); m.chill = Math.max(m.chill || 0, 2.5); } for (let k = 0; k < 6; k++) flame(h.x + (Math.random() - .5) * D.R * 1.3, h.y + 12 + (Math.random() - .5) * 50, 3, pw * .05); fireRing2(h.x, h.y, D.R, '#ff8a3d', '#bfe8ff'); noise(.4, .07, 700); tone(2600, 1400, .25, 'triangle', .04); }
   else if (t === 'dawndragon') { const a = Math.atan2(h.y - (girl.y - 40), h.x - girl.x); for (const o of [-.16, 0, .16]) dawnBeam(bird.x - Math.cos(a) * 60, bird.y - Math.sin(a) * 60 - 8, h.x + Math.cos(a + o * 6) * 20 * Math.abs(o * 6), h.y + Math.sin(a + o * 6) * 20 * Math.abs(o * 6), pw * (o ? .3 : .6), o ? 2 : 6); fireRing2(h.x, h.y, D.R, '#ffd166', '#ff9ab0'); for (const m of famTargets(h.x, h.y, D.R)) damage(m, pw * .4, h.x, h.y, 'fire'); shake = Math.max(shake, 8); }
@@ -92,6 +93,7 @@ famPassive = function (dt) {
   else if (t === 'hawk') quill('shell', bird.x, bird.y - 6, n, pw, { R: 50 });
   else if (t === 'hydra') { S.famK = (S.famK || 0) + 1; quill(S.famK % 2 ? 'fire' : 'frost', bird.x, bird.y - 6, n, pw, { R: 40 }); }
   else if (t === 'dawndragon') dawnBeam(bird.x, bird.y - 8, h.x, h.y, pw, 2.5);
+  else if (t === 'raiju') raijuBolt(L, pw, 3);
 };
 const roots = [], inks = [];
 damage = (d0 => function (n, a, x, y, k) { return d0(n, n.ringT > time ? a * (1 + RING_K) : a, x, y, k); })(damage);
@@ -100,7 +102,7 @@ const stars0 = (x, y) => { for (let k = 0; k < 4; k++) { const a = time * 6 + k 
 // 使い魔が何をするか（持ち物画面の一行）
 const FAM_DESC = {
   bird: '一体を長めに痺れさせ、動きを止める', firefly: 'まわりの敵を痺れさせ、少しのあいだ止める', jelly: '広い範囲に放電。まわりの敵を痺れさせて止める',
-  weaver: '糸をかけ、まわりの敵の動きを半分の速さにする', octopus: '動きを半分に。残った墨だまりに入った雑魚は鈍り、ふらつく', mandrake: '根が足をつかむ。雑魚は動けず（攻撃はする）、解けても鈍い',
+  weaver: '糸をかけ、まわりの敵の動きを3分の1の速さにする', octopus: '動きを3分の1に。残った墨だまりに入った雑魚は鈍り、ふらつく', mandrake: '根が足をつかむ。雑魚は動けず（攻撃はする）、解けても鈍い',
   moth: '混乱。敵は攻撃をやめてふらつき、仲間を傷つける', mirrorfox: '広い範囲を長く混乱させる。敵はふらつき、仲間を傷つける', frostmoth: '一体を凍らせて止める。ボスは凍らず、鈍るだけ',
   timemoth: '敵と弾の時間をすべて止め、近くの敵は凍らせる', bellbat: '鐘の音で広く気絶させる（電気が効かない敵にも）。響く間は傷 +20%',
   bat: '音波でまわりの敵を傷つけ、雑魚を一瞬止める', wyvern: '炎を吐き、床も燃やす', puffer: 'ふくらんで、まわり全部に針を飛ばす', thunderbird: '稲妻が、近くの敵へ次々に伝わる', icedrake: '氷の爆発。まわりを鈍らせ、続けて当てると凍る',
@@ -109,18 +111,18 @@ const FAM_DESC = {
   turtle: '攻撃をときどき無効にし、守ると水晶を飛ばして反撃', griffin: '受けるダメージを半分以下にする', swan: '攻撃をよく無効にし、少しずつ体力を回復する' };
 const FAM_BOSS = { shock: 'ボスは短く', ring: '', web: 'ボスは4分の3', root: 'ボスは鈍るだけ', conf: 'ボスは鈍るだけ' };
 function famDesc(t) { const D = FAMDEF[t]; if (!D) return ''; if (D.cat === 'hinder') { const b = FAM_BOSS[D.eff]; return (FAM_DESC[t] || '') + (b ? '。' + b : ''); } return FAM_DESC[t] || ''; }
-// 妨害系：肩にいる間、すぐ近くまで来た敵へ自動で妨害する。ダメージも効く時間も、飛ばしたとき（Q）の半分
-const HN_R = 74;
+// 妨害系：肩にいる間、すぐ近くまで来た敵へ自動で妨害する。ダメージは飛ばしたとき（Q）の半分、効く時間は9割
+const HN_R = 112;
 function hinderNear(dt, t, D) {
   if (bird.st !== 'shoulder' || !curFam()) return; S.famT = (S.famT || 0) - dt; if (S.famT > 0) return;
-  let L = nearFoes(girl.x, girl.y - 16, HN_R); if (!L.length) { S.famT = .2; return; } S.famT = D.cd * .75; L = D.R ? L.slice(0, 8) : L.slice(0, 1);
-  const P = famPow(t), pw = .5 * (D.from ? D.pow * P * famMul(t) : t === 'bird' ? (1 + 2 * famLv('bird')) * P : 2 * P), eff = D.eff === 'time' ? 'ice' : D.eff, du = famDur(t) * .5;
+  let L = nearFoes(girl.x, girl.y - 16, HN_R); if (!L.length) { S.famT = .2; return; } S.famT = D.cd * .8; L = D.R ? L.slice(0, 8) : L.slice(0, 1);
+  const P = famPow(t), pw = .5 * (D.from ? D.pow * P * famMul(t) : t === 'bird' ? (1 + 2 * famLv('bird')) * P : 2 * P), eff = D.eff === 'time' ? 'ice' : D.eff, du = famDur(t) * .9;
   const col = { shock: '#fff07a', web: t === 'octopus' ? '#6a5a9a' : '#f0f0ff', conf: '#e0a0ff', ice: '#c8f0ff', ring: '#ffd890', root: '#8ac04a' }[eff];
   if (D.R) { rings.push({ x: girl.x, y: girl.y - 4, r: HN_R, t: 0, dur: .3, wave: true }); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; parts.push({ x: girl.x, y: girl.y - 14, vx: Math.cos(a) * 190, vy: Math.sin(a) * 150, life: .32, col, g: 0 }); } }
   for (const m of L) { const h = enemyHitbox(m); damage(m, pw, girl.x, girl.y - 16, eff === 'shock' ? 'shock' : eff === 'ice' ? 'ice' : 'melee'); if (m.hp > 0) { ccMark(m, famPrc(t)); hinder(m, eff, du); } if (!D.R || eff === 'shock') zaps.push({ x0: bird.x, y0: bird.y - 6, x1: h.x, y1: h.y, t: 0 }); }
   // 時の蝶：まわりの時間も止める（Q の半分の長さ）　墨だこ：足元に小さな墨だまり（広さ・時間とも控えめ）
-  if (t === 'timemoth') { TSTOP = Math.max(TSTOP, .5 * (1.6 * ccRate(L[0], famPrc(t)) + .02 * famLv(t))); tone(1200, 200, .5, 'sine', .05); tone(600, 100, .6, 'triangle', .03, .08); return; }
-  if (t === 'octopus') { const h = enemyHitbox(L[0]); inkAtU(h.x, h.y + 10, D.R * .6, 0); const q = inks[inks.length - 1]; q.dur = (2 + famDur(t) * .5) * .5; }
+  if (t === 'timemoth') { TSTOP = Math.max(TSTOP, .65 * (1.6 * ccRate(L[0], famPrc(t)) + .02 * famLv(t))); tone(1200, 200, .5, 'sine', .05); tone(600, 100, .6, 'triangle', .03, .08); return; }
+  if (t === 'octopus') { const h = enemyHitbox(L[0]); inkAtU(h.x, h.y + 10, D.R * .6, 0); const q = inks[inks.length - 1]; q.dur = (2 + famDur(t) * .5) * .8; }
   if (eff === 'root') for (const m of L) for (let k = 0; k < 3; k++) roots.push({ x: m.x + (k - 1) * 8, y: m.y + 3, t: -k * .03, life: 1, s: Math.random() * 6 });
   if (eff === 'ring') { tone(660, 650, .5, 'sine', .04); tone(1320, 1310, .3, 'sine', .02); return; }
   tone(eff === 'ice' ? 2400 : eff === 'web' ? 500 : 1500, eff === 'conf' ? 1900 : 800, .14, 'triangle', .03);

@@ -6,10 +6,11 @@
 const NEW_FAM3 = {
   cog:    { b: 'beam', t: 'gun',   from: 21, base: { dmg: 330, cd: .56, cost: { gear: 1 }, per: 2, pierce: 90, cog: 1 }, innate: T => ({ knock: 1 }) },
   bolter: { b: 'bolter', t: 'gun', from: 24, base: { dmg: 520, cd: .8, cost: { powder: 1 }, per: 3, kit: 1 }, innate: () => ({}) },
+  aegis:  { b: 'aegis', t: 'gun', from: 27, base: { dmg: 640, cd: .85, cost: { gear: 1 }, per: 4, kit: 1 }, innate: () => ({}) },
   sickle: { b: 'whip', t: 'melee', from: 23, base: { dmg: 520, reach: 96, cd: .3, arc: 0, lash: 1 }, innate: T => ({ pull: 1 }) },
 };
 for (const [g0, F] of Object.entries(NEW_FAM3)) { NEW_FAM[g0] = F; for (let T = 7; T <= TIER_TOP; T++) { const k = T - 7, B = F.base, W = Object.assign({}, B, { g: g0, b: F.b, t: F.t, tier: T, from: F.from, innate: F.innate, dmg: +(B.dmg * Math.pow(2.2, k)).toFixed(1), cd: +(B.cd * Math.pow(.985, k)).toFixed(3) }); if (B.reach) W.reach = Math.round(B.reach * (1 + .015 * k)); WEAPONS[g0 + '_' + T] = W; } }
-Object.assign(RANGE_G, { cog: 230, bolter: 270 }); Object.assign(W_NAME, { cog: '投げ歯車', bolter: '雷管杖', sickle: '鎖鎌' });
+Object.assign(RANGE_G, { cog: 230, bolter: 270, aegis: 66 }); Object.assign(W_NAME, { cog: '投げ歯車', bolter: '雷管杖', aegis: '王の盾', sickle: '鎖鎌' });
 
 // ---- 強さの表（21面〜）。武器の段階に合わせて一段2.2倍、さらに一面ごとに少しずつ硬く（11〜20面と同じ式の続き） ----
 for (let s = 21; s <= 30; s++) { DMGMUL[s] = 6.8 + .68 * (s - 10); HPMUL[s] = 18 * Math.pow(1.12, s - 10); EHP[s] = 2.9 * Math.pow(2.2, tierMax(s) - 7) * Math.pow(1.15, s - 10); }
