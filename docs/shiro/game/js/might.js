@@ -5,7 +5,7 @@
 //   0.42乗なので、火力が10倍なら体力は約2.6倍（倒すまでの時間は約4分の1）。強い装備ほど早く倒せるのは変わらない。目安より弱い装備なら、体力は下がる
 'use strict';
 const MIGHT = { from: 21, up: { mid: 1.4, boss: 1.2 }, pow: .42, lo: .4, hi: 12 }, MG = { st: -1, t: 0 };
-const elemUp = f => 1 + .55 * (f.shock || 0) + .3 * (f.ice || 0) + .17 * (f.fire || 0) + .08 * (f.poison || 0); // 属性の追加ダメージ
+const elemUp = f => 1 + .55 * (f.shock || 0) + .3 * (f.ice || 0) + .17 * (f.fire || 0) + .08 * (f.poison || 0) + 1 * (f.dawn || 0); // 属性の追加ダメージ
 function wDps(w) {
   if (!w || !WEAPONS[w.id]) return 0; const W = WEAPONS[w.id], f = fx(w), n = W.t === 'melee' ? f.vol : f.vol * f.fan * f.para * (W.twin || 1) * (W.pellets || 1);
   return wDmg(w) * n / W.cd * elemUp(f) * (1 + .12 * (f.giant || 0)) * (W.tur ? 13 : W.g === 'moon' ? 8 : W.shield >= 2 ? 1.6 : W.t === 'melee' ? .8 : 1); }

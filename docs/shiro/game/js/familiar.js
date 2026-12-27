@@ -95,7 +95,7 @@ famPassive = function (dt) {
   else if (t === 'hydra') { S.famK = (S.famK || 0) + 1; quill(S.famK % 2 ? 'fire' : 'frost', bird.x, bird.y - 6, n, pw, { R: 40 }); }
   else if (t === 'dawndragon') dawnBeam(bird.x, bird.y - 8, h.x, h.y, pw, 2.5);
   else if (t === 'raiju') raijuBolt(L, pw, 3);
-  else if (t === 'dawnbird') dawnRays(L, pw, 3, 2.5);
+  else if (t === 'dawnbird') hououAuto(L, pw);
 };
 const roots = [], inks = [];
 damage = (d0 => function (n, a, x, y, k) { return d0(n, n.ringT > time ? a * (1 + RING_K) : a, x, y, k); })(damage);

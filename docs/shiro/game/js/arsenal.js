@@ -504,7 +504,7 @@ function drawSwing() {
   const w = girl.mw || wOf('melee'); if (!w) return; const f = fx(w), [dx, dy] = DV[girl.dir];
   const k = 1 - girl.atk / girl.atkMax, base = Math.atan2(dy, dx), sweep = Math.min(3.1, Math.acos(Math.max(-1, Math.min(1, meleeBack(w, f)))) + .02), a = base - sweep + k * sweep * 2;
   const cx = girl.x, cy = girl.y - 16, R = meleeR(w, f);
-  const col = WEAPONS[w.id].shade ? [200, 110, 255] : f.shock ? [255, 240, 120] : f.ice ? [168, 232, 255] : f.fire ? [255, 150, 80] : WEAPONS[w.id].tier >= 4 ? [255, 220, 140] : [230, 236, 250];
+  const col = WEAPONS[w.id].shade ? [200, 110, 255] : f.dawn ? [255, 226, 122] : f.shock ? [255, 240, 120] : f.ice ? [168, 232, 255] : f.fire ? [255, 150, 80] : WEAPONS[w.id].tier >= 4 ? [255, 220, 140] : [230, 236, 250];
   // 上位の種類は振った跡も凝る：戦斧は火の粉、大剣は小さな稲妻、短剣は影の尾
   { const W0 = WEAPONS[w.id]; if (W0.g === 'flameaxe' && Math.random() < .7) parts.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R, vx: (Math.random() - .5) * 40, vy: -40 - Math.random() * 40, life: .45, col: Math.random() < .5 ? '#ffd166' : '#ff6a3d', g: 0 });
     if (W0.g === 'thunderblade' && Math.random() < .5) { const ex = cx + Math.cos(a) * R, ey = cy + Math.sin(a) * R; zaps.push({ x0: ex, y0: ey, x1: ex + (Math.random() - .5) * 24, y1: ey + (Math.random() - .5) * 24, t: .05 }); }
@@ -590,7 +590,7 @@ const beams = [];
 function laserShot(x, y, ux, uy, dmg, f) {
   const ghost = f.ghost > 0; let L = 0;
   for (; L < 380; L += 4) if (!ghost && solidAt((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0) && !(HOOK.shotThru && HOOK.shotThru(at((x + ux * L) / TS | 0, (y + uy * L + 14) / TS | 0)))) break;
-  const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
+  const x1 = x + ux * L, y1 = y + uy * L; beams.push({ x0: x, y0: y, x1, y1, t: 0, col: f.dawn ? '255,226,122' : f.ice ? '168,232,255' : f.shock ? '255,240,120' : '255,80,80' });
   for (const n of enemies) { if (n.hp <= 0 || n.st === 'sleep') continue; const h = enemyHitbox(n), t = Math.max(0, Math.min(L, (h.x - x) * ux + (h.y - y) * uy)); if (Math.hypot(x + ux * t - h.x, y + uy * t - h.y) < h.r + 5) { KBK = gunKB(f); damage(n, dmg, x, y, 'laser'); KBK = 1; onHit(n, h, f, dmg); if (f.fire) fireLand(h.x, Math.max(h.y + 12, Math.min(h.y + 34, n.y - 8)), f.fire, dmg); } }
   if (f.fire) fireLand(x1 - ux * 6, y1 + 12 - uy * 6, f.fire, dmg);
   if (f.blast) explodeAt(x1, y1 + 12, 26 + 8 * Math.min(8, f.blast), dmg * (.3 + .1 * f.blast), { kb: gunKB(f) });
@@ -695,7 +695,7 @@ updateBolts = function (dt) {
 };
 function drawShots() {
   for (const b of bolts) {
-    const tint = b.ice ? '#a8e8ff' : b.shock ? '#fff06a' : b.fire ? '#ff9a4d' : null;
+    const tint = b.f && b.f.dawn ? '#ffe27a' : b.ice ? '#a8e8ff' : b.shock ? '#fff06a' : b.fire ? '#ff9a4d' : null;
     if (b.ball) { const c = tint || '#6a6a7c'; g.fillStyle = '#14141c'; g.beginPath(); g.arc(b.x, b.y, 4.6, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, 3.6, 0, 7); g.fill(); g.fillStyle = '#d8dcea'; g.fillRect(b.x - 2, b.y - 2.4, 2, 2); }
     else if (b.kind === 'bolt') { g.strokeStyle = tint || '#c8a070'; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .025, b.y - b.vy * .025); g.stroke(); g.fillStyle = b.ghost ? '#d8c0ff' : '#e8eef8'; g.fillRect(b.x - 1, b.y - 1, 2, 2); }
     else if (b.kind === 'jet') { const age = .38 - b.life, rr = 3 + age * 16; g.fillStyle = tint ? tint : age < .12 ? 'rgba(255,240,170,.9)' : `rgba(255,${150 - age * 200 | 0},60,${Math.max(0, .85 - age * 1.8)})`; g.beginPath(); g.arc(b.x, b.y, rr, 0, 7); g.fill(); }
@@ -1074,7 +1074,7 @@ const FAM_NAME = { bird: 'カラクリ鳥', puffer: '針ふぐ', octopus: '墨�
 const W_NAME = { wrench: 'スパナ', dagger: 'ダガー', sword: '長剣', spear: '槍', whip: '鞭', axe: '斧', hammer: '鎚', mstar: '星球', crossbow: 'ボウガン', blunder: 'ラッパ銃', beam: '光の杖', laser: '光線銃', bomb: '爆弾', flamer: '火炎放射', twinbow: '二連弓', bombgun: '爆弾銃', flameaxe: '炎の戦斧', thunderblade: '雷の大剣', shadowdagger: '影の短剣', scatter: '散弾銃', rocket: 'ロケット砲', prism: 'プリズム', repeater: '連弩', rifle: 'ライフル', icespear: '氷の槍', blueflamer: '蒼炎放射' };
 const wName = w => (W_NAME[WEAPONS[w.id].g] || '') + ' ★' + WEAPONS[w.id].tier + (w.lv ? ' +' + w.lv : '');
 const cName = k => { const [t, l] = k.split(':'); return (CARD_NAME[t] || t) + (t === 'inf' ? '' : CARD_MULT.includes(t) ? ' ' + (+l + 1) + '倍' : ' Lv' + l); };
-const cDesc = (t, l) => ({ dawn: '当てた敵を2秒照らす。照らされた敵の受けるダメージ +' + 7 * l + '%', curse: '威力 +' + 20 * l + '%。そのかわり、受けるダメージも +' + 6 * l + '%', multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '当たった所から炎が広がり、床が燃える。敵は燃えつづける', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '3回当てるごとに、まわりの敵を縛る。縛られた敵は受ける傷 +' + (10 + 5 * l) + '%', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる', ward: '受けるダメージを ' + wardPct(l) + '%減らす（どの枠でも効く。重ねると掛け算）', luck: '敵が物を落とす確率と素材の数を +' + luckPct(l) + '%（どの枠でも。足し算）', bond: '使い魔の攻撃を +' + 20 * l + '%（どの枠でも効く。重ねると足し算）', bloom: '倒した敵から花が咲き、敵を撃つ。触れると体力がもどる', vital: '最大の体力を +' + vitalAt(l) + '（どの枠でも効く。重ねると足し算）', swift: '足の速さの上限を +' + swiftAt(l) + '%（どの枠でも。足し算）', dodge: '攻撃を ' + wardPct(l) + '%で無効にする（どの枠でも効く。重ねると掛け算）' })[t] || '';
+const cDesc = (t, l) => ({ dawn: '当たった所から光の柱が立ち上がり、まとめて特大のダメージ。まわりにも半分', curse: '威力 +' + 20 * l + '%。そのかわり、受けるダメージも +' + 6 * l + '%', multi: '一度の攻撃を ' + (l + 1) + '回くり返す', para: '横に ' + (l + 1) + '本ならべて撃つ（近接は届く距離がのびる）', fan: '扇に ' + (l + 1) + '本ひろげて撃つ（近接は後ろまで当たる）', blast: '当たった所が爆ぜて、まわりにも傷を負わせる', ghost: '壁をすり抜ける' + (l > 1 ? '。敵も貫く' : ''), fire: '当たった所から炎が広がり、床が燃える。敵は燃えつづける', shock: '電撃。1〜期待値の2倍までばらつき、となりへ伝わる', ice: '動きを鈍らせ、当てつづけると凍る', homing: '近くの敵を追いかける', knock: '敵をはじき飛ばす', poison: '当てるほど毒がたまり、じわじわ効く', split: '当たると ' + (l + 1) + 'つに割れて飛ぶ', giant: '弾が大きくなり、当たりやすく強くなる', reflect: '壁で ' + l + '回はね返る', gravity: '当たった所へ、まわりの敵を吸い寄せる', reson: '3回当てるごとに、まわりの敵を縛る。縛られた敵は受ける傷 +' + (10 + 5 * l) + '%', timestop: 'まれに、敵の時間を止める', vamp: '当てるたびに、少しずつ体力がもどる', inf: '素材を使わずに撃てる', ward: '受けるダメージを ' + wardPct(l) + '%減らす（どの枠でも効く。重ねると掛け算）', luck: '敵が物を落とす確率と素材の数を +' + luckPct(l) + '%（どの枠でも。足し算）', bond: '使い魔の攻撃を +' + 20 * l + '%（どの枠でも効く。重ねると足し算）', bloom: '倒した敵から花が咲き、敵を撃つ。触れると体力がもどる', vital: '最大の体力を +' + vitalAt(l) + '（どの枠でも効く。重ねると足し算）', swift: '足の速さの上限を +' + swiftAt(l) + '%（どの枠でも。足し算）', dodge: '攻撃を ' + wardPct(l) + '%で無効にする（どの枠でも効く。重ねると掛け算）' })[t] || '';
 // 使い魔に挿したときの効き方（武器とちがうものだけ）
 const cDescF = (t, l) => ({ multi: '攻撃を ' + (l + 1) + '回つづける', para: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', fan: '一度に ' + (l + 1) + '体へ（敵が少なければ重ねて当てる）', homing: '肩から、もっと遠くの敵を狙う', ghost: '飛ぶのが速くなる', giant: '攻撃の範囲と威力が増す', split: '当たると、まわりの ' + (l + 1) + '体にも傷が飛び散る', reflect: '当たったあと、次の敵へ ' + l + '回はね返る', inf: '攻撃の間隔が半分になる' })[t] || cDesc(t, l);
 // いま「できること」の相手（ボタンの上へ動いても忘れない）
@@ -1382,7 +1382,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v31.2', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v31.5', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

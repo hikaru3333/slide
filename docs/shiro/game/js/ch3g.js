@@ -1,7 +1,7 @@
 // 夜明けの城 — 30面の見た目・隠し部屋・落とし物と、最後の報酬
 //   王の杖（30〜・武器）… 光の刃の扇 → 雷 → 大きな光球、を順にくり返す
 //   鳳凰（30〜・使い魔）… 攻撃。近くの敵へ、炎の光を何本も放つ
-//   夜明け（30〜・カード）… 当てた敵を2秒照らす。照らされた敵は、受けるダメージが Lv1つにつき +7%。影の兵なら、帯の外でも溶ける
+//   陽光（30〜・カード）… 属性。当てた傷がたまり、光の柱になって立ち上がる（特大・まわりにも半分）。影の兵なら、帯の外でも溶ける
 'use strict';
 { const K = LOOKKIT;
   LOOK[30] = { cap: '#22121e', amb: 70, mote: 'dust', floor(c, r) { for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { const o = ((x + y) / 64) % 2; c.fillStyle = K.mix(o ? '#a08886' : '#7e6470', .95 + r() * .08); c.fillRect(x, y, 64, 64); c.strokeStyle = o ? 'rgba(150,110,100,.3)' : 'rgba(255,235,220,.22)'; c.lineWidth = 1.4; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(x + r() * 64, y); c.quadraticCurveTo(x + r() * 64, y + 32, x + r() * 64, y + 64); c.stroke(); } c.fillStyle = 'rgba(255,250,240,.35)'; c.fillRect(x, y, 64, 2); c.fillRect(x, y, 2, 64); c.fillStyle = 'rgba(70,36,46,.35)'; c.fillRect(x, y + 62, 64, 2); c.fillRect(x + 62, y, 2, 64); } for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { c.fillStyle = '#c8923a'; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 6, y); c.lineTo(x, y + 6); c.lineTo(x - 6, y); c.fill(); } },
@@ -30,11 +30,17 @@ NEWG['g:scepter'] = (c, R, L) => { L(2, 15, 10, 6, '#d8a23c', 2.4); c.fillStyle 
 // ================= 使い魔：鳳凰 =================
 //   攻撃の処理は familiar.js の共通の所から呼ぶ（連射・平行・扇・属性・巨大などのカードは、ほかの鳥と同じに掛かる）
 Object.assign(FAMDEF, { dawnbird: { cat: 'attack', eff: 'fire', R: 120, pow: 14, spd: 360, cd: 2.4, pR: 260, pPow: 3.4, pCd: .95, cap: 99, from: 30, P: 11000 } }); if (!FAM_T.includes('dawnbird')) FAM_T.push('dawnbird'); FAM_CD.dawnbird = FAMDEF.dawnbird.cd;
-FAM_NAME.dawnbird = '鳳凰'; FAM_DESC.dawnbird = '近くの敵三体を、炎の光で射抜く。飛びつくと五方向へ放ち、火柱が立つ';
-const HOU = []; // 火柱
+FAM_NAME.dawnbird = '鳳凰'; FAM_DESC.dawnbird = '近くの敵三体を炎の光で射抜き、足元に小さな火柱を立てる。飛びつくと五方向へ放ち、大きな火柱がまわりも焼く';
+const HOU = []; // 火柱 { x, y, t, k 大きさ }
+// 火柱：足元から立ち、まわりの敵も焼く。k 1 が飛びつき、.5 が自動攻撃
+function hououPillar(n, dmg, R, k) { const h = enemyHitbox(n), x = h.x, y = h.y + 14; for (const m of famTargets(h.x, h.y, R).slice(0, 8)) damage(m, dmg, h.x, h.y, 'fire');
+  if (HOU.length >= 9 || HOU.some(q => q.t < .25 && Math.hypot(q.x - x, q.y - y) < 18)) return; /* 同じ所へ重ねて描かない */ HOU.push({ x, y, t: 0, k }); rings.push({ x, y: y - 6, r: 90 * k, t: 0, dur: .4, wave: true });
+  for (let i = 0; i < 14 * k; i++) parts.push({ x: x + RU(-20, 20) * k, y: y - 14, vx: RU(-70, 70) * k, vy: RU(-190, -40) * (.4 + .6 * k), life: RU(.4, .9) * (.5 + .5 * k), col: ['#ffe27a', '#ff8a3a', '#e83a3a'][i % 3], g: -30, s: k < 1 ? 2 : 3 }); }
+// 自動攻撃：光線で射抜いた敵の足元に、小さな火柱
+const hououAuto = (L, pw) => { dawnRays(L, pw, 3, 2.5); for (const n of L.slice(0, 3)) hououPillar(n, pw * .12, 44, .5); };
 const dawnRays = (L, pw, N, w) => { for (let k = 0; k < N; k++) { const n = L[k % L.length], h = enemyHitbox(n); dawnBeam(bird.x, bird.y - 8, h.x + (k >= L.length ? RU(-14, 14) : 0), h.y + (k >= L.length ? RU(-10, 10) : 0), pw / N * 1.3, w); } };
-function hououHit(n, h, pw) { dawnRays([n, ...nearFoes(h.x, h.y, 190).filter(m => m !== n)], pw, 5, 2); if (HOU.length < 6) HOU.push({ x: h.x, y: h.y + 14, t: 0 }); rings.push({ x: h.x, y: h.y + 8, r: 90, t: 0, dur: .4, wave: true }); for (let k = 0; k < 14; k++) parts.push({ x: h.x + RU(-20, 20), y: h.y, vx: RU(-70, 70), vy: RU(-190, -40), life: RU(.4, .9), col: ['#ffe27a', '#ff8a3a', '#e83a3a'][k % 3], g: -30, s: 3 }); tone(900, 1700, .25, 'triangle', .05); }
-{ const u0 = updateBolts; updateBolts = function (dt) { if (!SW30) for (let i = HOU.length - 1; i >= 0; i--) if ((HOU[i].t += dt) > .5) HOU.splice(i, 1); return u0(dt); }; const d0 = drawShots; drawShots = function () { d0(); for (const b of HOU) { const k = b.t / .5, a = 1 - k, w = 20 * Math.sin(Math.min(1, k * 2.4) * 1.57) * (1 - k * .5), H = 120 * Math.min(1, k * 3); for (const [c, q] of [[`rgba(232,58,40,${a * .55})`, 1.5], [`rgba(255,150,50,${a * .8})`, 1], [`rgba(255,246,190,${a})`, .5]]) { g.fillStyle = c; g.beginPath(); g.moveTo(b.x - w * q, b.y); g.quadraticCurveTo(b.x - w * q * 1.1 + Math.sin(time * 30) * 4, b.y - H * .5, b.x + Math.sin(time * 21) * 6, b.y - H); g.quadraticCurveTo(b.x + w * q * 1.1 + Math.sin(time * 26) * 4, b.y - H * .5, b.x + w * q, b.y); g.quadraticCurveTo(b.x, b.y + 9 * q, b.x - w * q, b.y); g.fill(); } } }; }
+function hououHit(n, h, pw) { dawnRays([n, ...nearFoes(h.x, h.y, 190).filter(m => m !== n)], pw, 5, 2); hououPillar(n, pw * .25, 90, 1); tone(900, 1700, .25, 'triangle', .05); }
+{ const u0 = updateBolts; updateBolts = function (dt) { if (!SW30) for (let i = HOU.length - 1; i >= 0; i--) if ((HOU[i].t += dt) > .5) HOU.splice(i, 1); return u0(dt); }; const d0 = drawShots; drawShots = function () { d0(); for (const b of HOU) { const k = b.t / .5, a = 1 - k, w = 20 * (b.k || 1) * Math.sin(Math.min(1, k * 2.4) * 1.57) * (1 - k * .5), H = 120 * (b.k || 1) * Math.min(1, k * 3); for (const [c, q] of [[`rgba(232,58,40,${a * .55})`, 1.5], [`rgba(255,150,50,${a * .8})`, 1], [`rgba(255,246,190,${a})`, .5]]) { g.fillStyle = c; g.beginPath(); g.moveTo(b.x - w * q, b.y); g.quadraticCurveTo(b.x - w * q * 1.1 + Math.sin(time * 30) * 4, b.y - H * .5, b.x + Math.sin(time * 21) * 6, b.y - H); g.quadraticCurveTo(b.x + w * q * 1.1 + Math.sin(time * 26) * 4, b.y - H * .5, b.x + w * q, b.y); g.quadraticCurveTo(b.x, b.y + 9 * q, b.x - w * q, b.y); g.fill(); } } }; }
 // 鳳凰の絵：右向き。(0,0) が体の中心。fl 羽ばたき（-1 打ちおろし〜1 振り上げ）、tm 尾のゆらぎ
 function hououArt(c, fl, tm, lite) { const O = '#4a0e18', E = (col, x, y, a, b = a, r = 0) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, r, 0, 7); c.fill(); }, Q = (col, w, ...p) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(p[0], p[1]); c.bezierCurveTo(p[2], p[3], p[4], p[5], p[6], p[7]); c.stroke(); };
   // 長い尾羽：五すじ。先に目玉の模様
@@ -58,10 +64,23 @@ FA.A.dawnbird = (c, f) => { const O = '#4a0e18', E = (col, x, y, a, b = a, r = 0
 { const b0 = drawBird; drawBird = function () { if (S.eq.fam !== 'dawnbird' || bird.st === 'broken' || bird.st === 'wind') return b0(); const air = ['fly', 'back', 'hop', 'pull'].includes(bird.st), fl = Math.sin(time * (air ? 17 : 6)); let dir = girl.dir === 'left' ? -1 : 1; if (bird.st === 'fly' && bird.target) { const T = bird.target.enemy || bird.target; dir = T.x < bird.x ? -1 : 1; } else if (bird.st === 'back') dir = girl.x < bird.x ? -1 : 1;
   const x = bird.x - (bird.st === 'shoulder' ? dir * 20 : 0), y = bird.y - 14 + Math.sin(time * 3) * 2.4, k = air ? 1.05 : .86; Eo(`rgba(255,150,60,${.13 + .04 * Math.sin(time * 8)})`, x, y, 27 * k, 23 * k); g.save(); g.translate(x, y); g.scale(dir * k, k); if (bird.st === 'fly') g.rotate(.2); hououArt(g, fl, time); g.restore(); if (Math.random() < (air ? .8 : .22)) parts.push({ x: x - dir * RU(4, 24), y: y + RU(-4, 14), vx: -dir * RU(6, 30), vy: RU(-22, 6), life: RU(.4, .8), col: ['#ffe27a', '#ff8a3a', '#e83a3a'][Math.random() * 3 | 0], g: -14, s: 2 }); }; }
 
-// ================= カード：夜明け =================
+// ================= カード：陽光（もとの名は夜明け。記録との都合で、中の名前は dawn のまま） =================
+//   属性のカード。当てた傷がたまり、足元から光の柱が立ち上がって、まとめて特大のダメージ。まわりにも半分
 CARD_T.splice(CARD_T.indexOf('timestop'), 0, 'dawn');
-Object.assign(CARD_FROM, { dawn: 30 }); Object.assign(CARD_COL, { dawn: '#ffb84a' }); Object.assign(CARD_MAX, { dawn: 10 }); Object.assign(CARD_NAME, { dawn: '夜明け' });
-{ const h0 = onHit; onHit = function (n, h, f, dmg) { h0(n, h, f, dmg); if (f.dawn && n.hp > 0) { if (!(n.dwT > time)) { for (let k = 0; k < 6; k++) parts.push({ x: h.x + RU(-12, 12), y: h.y - 40 + RU(-10, 10), vx: 0, vy: 60, life: .5, col: '#ffe29a', g: 0, s: 3 }); } n.dwT = time + 2; n.dwL = Math.max(+f.dawn, n.dwL || 0); } }; }
-{ const d0 = damage; damage = function (n, a, x, y, k) { return d0(n, n.dwT > time ? a * (1 + .07 * n.dwL) : a, x, y, k); }; }
+Object.assign(CARD_FROM, { dawn: 30 }); Object.assign(CARD_COL, { dawn: '#ffb84a' }); Object.assign(CARD_MAX, { dawn: 10 }); Object.assign(CARD_NAME, { dawn: '陽光' });
+const SUN_E = 1, SUN_CD = .45, SUNP = []; // たまる割合（Lv1つにつき）・同じ敵に柱が立つ間隔・立っている柱
+{ const h0 = onHit; onHit = function (n, h, f, dmg) { const alive = n.hp > 0; h0(n, h, f, dmg); if (!f.dawn) return; if (alive || n.hp > 0) n.dwT = time + 2; /* 影の兵は、照らすと帯の外でも溶ける */
+  if (!alive && !(n.sunQ > time) && n.sunD) return; if (n.hp <= 0) n.sunD = 1;
+  n.sunP = (n.sunP || 0) + dmg * SUN_E * f.dawn; n.sunL = Math.max(n.sunL || 0, +f.dawn); if (n.sunQ > time) return;
+  const w = Math.max(.06, Math.min(SUN_CD, (n.sunN || 0) - time)), X = h.x, Y = h.y, foot = Math.max(h.y + 10, Math.min(h.y + 34, n.y)) - h.y; n.sunQ = time + w + .25;
+  later(w, () => { const D = n.sunP, L = n.sunL; n.sunP = 0; n.sunL = 0; n.sunQ = 0; n.sunN = time + SUN_CD; if (!(D > 0)) return; const q = n.hp > 0 ? enemyHitbox(n) : { x: X, y: Y }; sunPillar(n, q.x, q.y, q.y + foot, D, L); }); }; }
+function sunPillar(n, x, y, fy, D, L) { if (n.hp > 0) { damage(n, D, x, y, 'light'); const p = pops[pops.length - 1]; if (p && p.n === n && p.t === 0) p.col = '#ffe27a'; } for (const m of famTargets(x, y, 44 + 3 * L).slice(0, 8)) if (m !== n) damage(m, D * .5, x, y, 'light');
+  if (SUNP.length >= 8 || SUNP.some(q => q.t < .2 && Math.hypot(q.x - x, q.y - fy) < 20)) return; const k = .8 + .05 * Math.min(10, L); SUNP.push({ x, y: fy, t: 0, t0: time, k });
+  rings.push({ x, y: fy - 4, r: 44 + 3 * L, t: 0, dur: .3, wave: true }); for (let i = 0; i < 9 && parts.length < 260; i++) parts.push({ x: x + RU(-14, 14) * k, y: fy - RU(0, 30), vx: RU(-14, 14), vy: RU(-210, -90), life: RU(.35, .7), col: i % 3 ? '#ffe27a' : '#fffbe0', g: -20, s: 3 });
+  if (time - (sunPillar.t || -9) > .12) { sunPillar.t = time; tone(520, 1560, .3, 'triangle', .045); tone(1040, 2080, .22, 'sine', .025, .04); } }
+{ const u0 = updateBolts; updateBolts = function (dt) { if (!SW30) for (let i = SUNP.length - 1; i >= 0; i--) { const b = SUNP[i]; b.t = time - b.t0; if (b.t > .45 || b.t < 0) SUNP.splice(i, 1); } return u0(dt); };
+  const d0 = drawShots; drawShots = function () { d0(); for (const b of SUNP) { const q = b.t / .45, up = Math.min(1, q * 4.5), al = q < .45 ? 1 : 1 - (q - .45) / .55, w = 17 * b.k * (q < .2 ? .5 + q * 2.5 : 1 - (q - .2) * .75), H = 190 * b.k * up; g.save();
+    for (const [c, m] of [['255,150,40', 1.7], ['255,206,90', 1.1], ['255,250,215', .55]]) { const G = g.createLinearGradient(0, b.y, 0, b.y - H); G.addColorStop(0, `rgba(${c},${al * (m > 1.5 ? .26 : m > 1 ? .4 : .5)})`); G.addColorStop(.6, `rgba(${c},${al * (m > 1.5 ? .16 : m > 1 ? .26 : .34)})`); G.addColorStop(1, `rgba(${c},0)`); g.fillStyle = G; g.beginPath(); g.moveTo(b.x - w * m, b.y - H); g.lineTo(b.x + w * m, b.y - H); g.lineTo(b.x + w * m, b.y); g.ellipse(b.x, b.y, w * m, w * m * .34, 0, 0, Math.PI); g.closePath(); g.fill(); } // 根元は丸く
+    g.restore(); } }; }
 { const a0 = FOES.kage30.armor; FOES.kage30.armor = n => n.dwT > time ? { mul: 1.4, armored: false } : a0(n); }
 CARD_ART2.dawn = (c, k, D) => { c.fillStyle = D; c.beginPath(); c.arc(8 * k, 10.4 * k, 4 * k, Math.PI, 0); c.fill(); c.fillRect(2 * k, 11.2 * k, 12 * k, 1.6 * k); c.strokeStyle = D; c.lineWidth = 1.4 * k; c.lineCap = 'round'; for (let q = 0; q < 5; q++) { const a = Math.PI + (q + .5) * Math.PI / 5; c.beginPath(); c.moveTo(8 * k + Math.cos(a) * 5.4 * k, 10.4 * k + Math.sin(a) * 5.4 * k); c.lineTo(8 * k + Math.cos(a) * 8 * k, 10.4 * k + Math.sin(a) * 8 * k); c.stroke(); } };
