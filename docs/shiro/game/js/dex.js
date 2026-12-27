@@ -134,7 +134,10 @@ function dexSources(k) {
   return out.sort((a, b) => b.p - a.p);
 }
 // 面の並びを短く：続きは「-」でつなぐ。長いときは最初と最後だけ
-const stTxt = st0 => { const st = [...new Set(st0.map(Math.floor))]; /* 裏の面は、近い番号にまとめて出す */ const G = []; for (const s of st) { const q = G[G.length - 1]; if (q && q[1] === s - 1) q[1] = s; else G.push([s, s]); } const t = G.map(([a, b]) => a === b ? a : b === a + 1 ? a + ',' + b : a + '-' + b).join(','); return t.length <= 7 ? t : st[0] + '-' + st[st.length - 1]; };
+const runTxt = st => { const G = []; for (const s of st) { const q = G[G.length - 1]; if (q && q[1] === s - 1) q[1] = s; else G.push([s, s]); } return G.map(([a, b]) => a === b ? a : b === a + 1 ? a + ',' + b : a + '-' + b).join(','); };
+// 裏の面は「裏5」のように、地図と同じ番号で。長い並びのとなりの裏の面は、その範囲に含めて省く
+const stTxt = st0 => { const all = [...new Set(st0)], st = all.filter(s => s % 1 === 0), br = all.filter(s => s % 1 && !(st.length > 2 ? st.includes(Math.floor(s)) || st.includes(Math.ceil(s)) : st.includes(Math.floor(s)) && st.includes(Math.ceil(s)))).map(s => URA[s].no);
+  const cut = (L, n) => { const t = runTxt(L); return t.length <= n ? t : L[0] + '-' + L[L.length - 1]; }; return (st.length ? cut(st, br.length ? 5 : 7) : '') + (br.length ? '裏' + cut(br, 3) : ''); };
 const pctTxt = p => p >= .995 ? '100%' : p >= .1 ? Math.round(p * 100) + '%' : p >= .001 ? (p * 100).toFixed(1) + '%' : (p * 100).toFixed(2) + '%';
 
 // ---- 絵：シルエット（未開放）と灰色のカード ----
@@ -184,7 +187,7 @@ function dexRows() {
   rows.push({ head: 'm', items: DEX_MATS.map(m => 'm:' + m) });
   for (const cat of ['hinder', 'attack', 'guard']) rows.push({ head: 'f', items: FAM_T.filter(t => famCat(t) === cat).map(t => 'f:' + t) });
   for (let q = 0; q < CARD_T.length; q += 16) rows.push({ head: 'c', items: CARD_T.slice(q, q + 16).map(t => 'c:' + t) });
-  for (const f of WFAM()) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f && WEAPONS[id].tier <= tierMax(STAGES_NOW) + 1 /* その先の段階は、21面から */ && (!WEAPONS[id].from || WEAPONS[id].tier >= tierMax(WEAPONS[id].from) - 1)).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
+  for (const f of WFAM()) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f && WEAPONS[id].tier <= tierMax(STAGES_NOW) + 1 /* その先の段階は、21面から */ && (WEAPONS[id].only ? wTierAt(WEAPONS[id].tier, WEAPONS[id].only) : !WEAPONS[id].from || WEAPONS[id].tier >= tierMax(WEAPONS[id].from) - 1)).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
   return rows;
 }
 window.dexCount = () => { let n = 0, all = 0; for (const r of dexRows()) for (const k of r.items) { all++; if (dexHas(k)) n++; } return n; };
@@ -223,8 +226,9 @@ window.drawDexInfo = function (k, x, y, w) {
 
 // 数字と「-」「,」を小さく（真ん中寄せ）
 function dexDigits(txt, cx, y) {
-  const wd = txt.length * 5; let xx = cx - wd / 2;
-  for (const ch of txt) { if (ch === '-') { g.fillStyle = '#c8c0d8'; g.fillRect(xx, y - 1, 3, 1); } else if (ch === ',') { g.fillStyle = '#c8c0d8'; g.fillRect(xx + 1, y + 1, 1, 2); } else digitsC(+ch, xx, y, '#ffe29a'); xx += 5; }
+  txt = String(txt); const cw = ch => ch === '裏' ? 8 : 5, wd = [...txt].reduce((a, c) => a + cw(c), 0); let xx = cx - wd / 2;
+  for (const ch of txt) { if (ch === '裏') { g.save(); g.font = 'bold 8px sans-serif'; g.textAlign = 'start'; g.textBaseline = 'middle'; g.fillStyle = '#9fd8ff'; g.fillText(ch, xx - .5, y - .5); g.restore(); } else if (ch === '-') { g.fillStyle = '#c8c0d8'; g.fillRect(xx, y - 1, 3, 1); } else if (ch === ',') { g.fillStyle = '#c8c0d8'; g.fillRect(xx + 1, y + 1, 1, 2); } else digitsC(+ch, xx, y, '#ffe29a'); xx += cw(ch); }
 }
 // 裏の面の敵（出る面）
 Object.assign(ENEMY_ST, { mossling: [4, 7.5, 17.5], stoneimp: [4, 7.5, 8.5, 18.5], crow: [8.5, 18.5], lizard: [18.5], mosstoad: [7.5], moonserpent: [7.5], gargoyle: [8.5], gatekeeper: [8.5], hornbeetle: [17.5], dragonbloom: [17.5], rooflizard: [18.5], crowking: [18.5], mossguard: [4], rootking: [14] });
+for (const [k, st] of [['bat', [7.5, 8.5, 17.5, 18.5]], ['wraith', [7.5]], ['spider', [8.5, 17.5]], ['golem', [8.5]], ['sentry', [8.5]], ['sproutling', [17.5]], ['vineflower', [17.5, 18.5]], ['beebot', [17.5]]]) ENEMY_ST[k] = [...new Set([...(ENEMY_ST[k] || []), ...st])].sort((a, b) => a - b); // 裏の面に出る、ふだんの敵
