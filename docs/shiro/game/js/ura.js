@@ -168,9 +168,9 @@ function rootBit(gg, X, Y, x, y) { gg.strokeStyle = hsh(y, x) < .5 ? '#5a3c22' :
 
 window.secretUpdate = (f => function (dt) {
   f(dt); const D = hidD(); if (!D || HR.st !== STAGE || mode !== 'play') return; S.exitTo = 0; HR.hitT -= dt;
-  const X = TC(D.door[0]), Y = TC(D.door[1]);
+  const X = TC(D.door[0]) + (D.side === 2 ? TS / 2 : 0), Y = TC(D.door[1]);
   // 壁：まわりよりほんの少し色がちがうだけ。その前で壁に向いて三回叩く（矢や弾でもよい）。爆発なら一発。叩くとひびが見えてくる
-  if (!HR.open) { const w = bolts.some(b => Math.hypot(b.x - X, b.y + 10 - Y) < 24) || (girl.atk > .03 && girl.dir === ['down', 'right', 'up'][D.side] && Math.abs(D.side === 1 ? girl.y - 6 - Y : girl.x - X) < 20 && Math.hypot(girl.x - X, girl.y - 6 - Y) < 54);
+  if (!HR.open) { const w = bolts.some(b => Math.hypot(b.x - X, b.y + 10 - Y) < (D.side === 2 ? 38 : 24)) || (girl.atk > .03 && girl.dir === ['down', 'right', 'up'][D.side] && Math.abs(D.side === 1 ? girl.y - 6 - Y : girl.x - X) < (D.side === 2 ? 36 : 20) && Math.hypot(girl.x - X, girl.y - 6 - Y) < (D.side === 2 ? 64 : 54));
     if (w && HR.hitT <= 0) { HR.hitT = .3; HR.hits++; SFX.thunk(); shake = Math.max(shake, 3); puffU(X, Y, 10, STAGE === 4 ? '#7a8a7a' : '#7a5030', 80, 200); if (HR.hits >= 3) hidOpen(D); }
   }
   const b = enemies.find(n => n.hidden);
@@ -179,7 +179,7 @@ window.secretUpdate = (f => function (dt) {
     if (HR.stairs && Math.abs(girl.x - TC(D.stairs[0])) < 14 && Math.abs(girl.y - (D.stairs[1] + .8) * TS) < 14) { S.exitTo = D.to; askExit(); } }
 })(window.secretUpdate);
 window.secretExplode = (f => function (x, y, R) { f(x, y, R); const D = hidD(); if (D && HR.st === STAGE && !HR.open && Math.hypot(TC(D.door[0]) - x, TC(D.door[1]) - y) < R + 26) hidOpen(D); })(window.secretExplode);
-window.secretLights = (f => function (L) { f(L); const D = hidD(); if (!D || HR.st !== STAGE) return; const X = TC(D.door[0]), Y = TC(D.door[1]);
+window.secretLights = (f => function (L) { f(L); const D = hidD(); if (!D || HR.st !== STAGE) return; const X = TC(D.door[0]) + (D.side === 2 ? TS / 2 : 0), Y = TC(D.door[1]);
   if (!HR.open && HR.hits) L.push({ x: X - (D.side === 1 ? 12 : 0), y: Y + (D.side === 1 ? 0 : D.side ? 14 : -12), r: 34 + 5 * Math.sin(time * 2.3) });
   if (girl.x > (D.area[0] - 6) * TS && girl.y > (D.area[1] - 4) * TS && (HR.open)) { for (const [x, y, r] of hidShafts(D)) L.push({ x, y, r: r * (.75 + .25 * moonK(x)) }); L.push({ x: girl.x, y: girl.y - 14, r: 120 }); if (HR.on || HR.dead) L.push({ x: TC((D.arena[0] + D.arena[2]) / 2), y: TC((D.arena[1] + D.arena[3]) / 2), r: 330 }); } })(window.secretLights);
 const moonK = x => { const v = Math.sin(time * .9 + x * .013) + Math.sin(time * 2.3 + x * .031) * .5; return Math.max(.15, Math.min(1, .62 + v * .4)); };
