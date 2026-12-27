@@ -539,6 +539,7 @@ const dirTo = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'lef
 function update(dt) {
   time += dt;
   if (hitStop > 0) { hitStop -= dt; return; }
+  if (fade > 0 && ['play', 'craft', 'exit', 'hint'].includes(mode)) fade = Math.max(0, fade - dt * 3); // 面の始まりの暗転を E で飛ばしたときなどに、黒い幕が残らないように
   if (mode === 'intro') { freeGirl(); fade = Math.max(0, fade - dt * .6); if (fade === 0) mode = 'play'; }
   if (mode === 'fall') { fade = Math.min(1, fade + dt * .8); if (fade >= 1) respawn(); }
   if (mode === 'next') { fade = Math.min(1, fade + dt * .7); if (fade >= 1) { if (window.stageClear) { fade = 1; mode = 'leaving'; stageClear(); } else { const f = window['startStage' + (STAGE + 1)]; if (f) f(); } } return; }
@@ -913,7 +914,7 @@ function drawGirl() {
   const [dx, dy] = DV[girl.dir];
   const tool = () => {
     if (girl.atk > 0) { drawSwing();
-    } else if (girl.cdR > .2 && wOf('right')) icon(wOf('right').id, Math.round(girl.x - 8 + dx * 10), Math.round(girl.y - 26 + dy * 6)); else if (girl.cdL > .2 && wOf('left')) icon(wOf('left').id, Math.round(girl.x - 8 + dx * 10), Math.round(girl.y - 26 + dy * 6));
+    } else if (girl.cdR > .2 && wOf('right')) g.drawImage(heldW(wOf('right').id), Math.round(girl.x - 8 + dx * 10), Math.round(girl.y - 26 + dy * 6), 16, 16); else if (girl.cdL > .2 && wOf('left')) g.drawImage(heldW(wOf('left').id), Math.round(girl.x - 8 + dx * 10), Math.round(girl.y - 26 + dy * 6), 16, 16);
   };
   if (girl.dir === 'up') tool();
   spr(IMG.girl, step, ROW[girl.dir], 32, 48, girl.x - 16, girl.y - 46);

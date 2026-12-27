@@ -460,7 +460,7 @@ attack = function () {
   girl.idleT = 0; girl.mw = w; girl.atkMax = Math.max(.045, Math.min(.22, slot * .7)); girl.atk = girl.atkMax; girl.atkCd = W.cd; girl.hitList = new Set(); SFX.swing();
   girl.reSwing = vol - 1; girl.reGap = Math.max(.02, slot - girl.atkMax); girl.reT = girl.reGap;
   if (f.ghost || f.homing) slashWave(w, f);
-  if (W.bolt) bladeBolt(w); if (W.dawn) dawnWave(w, f);
+  if (W.bolt) bladeBolt(w); if (W.dawn) dawnWave(w, f); if (W.kw) kingWave(w, f);
 };
 // 分裂：当たると、その先へ小さな弾が割れて飛ぶ（Lv+1 個。威力は 35%。割れた弾はもう割れない）
 function splitShot(b, n) {
@@ -486,7 +486,7 @@ function meleeR(w, f) { return WEAPONS[w.id].reach + Math.min(72, 6 * (f.para - 
 // 向きの判定：敵の中心ではなく、体のどこかがかかれば当たる。手元（体まで30点以内）は、どの武器でも横と斜め後ろまで当たる
 const inSwing = (c, back, d, r) => Math.acos(Math.max(-1, Math.min(1, c))) <= Math.max(Math.acos(Math.max(-1, back)), d - r < 30 ? 2.1 : 0) + Math.asin(Math.min(1, r / d)) * .8;
 function meleeTick(dt) {
-  if (girl.reSwing > 0 && girl.atk <= 0 && !girl.swNew) { girl.reT -= dt; if (girl.reT <= 0) { girl.reSwing--; girl.reT = girl.reGap || .1; girl.atk = girl.atkMax; girl.hitList = new Set(); SFX.swing(); const f = fx(girl.mw); if (f.ghost || f.homing) slashWave(girl.mw, f); if (WEAPONS[girl.mw.id].bolt) bladeBolt(girl.mw); if (WEAPONS[girl.mw.id].dawn) dawnWave(girl.mw, f); } }
+  if (girl.reSwing > 0 && girl.atk <= 0 && !girl.swNew) { girl.reT -= dt; if (girl.reT <= 0) { girl.reSwing--; girl.reT = girl.reGap || .1; girl.atk = girl.atkMax; girl.hitList = new Set(); SFX.swing(); const f = fx(girl.mw); if (f.ghost || f.homing) slashWave(girl.mw, f); if (WEAPONS[girl.mw.id].bolt) bladeBolt(girl.mw); if (WEAPONS[girl.mw.id].dawn) dawnWave(girl.mw, f); if (WEAPONS[girl.mw.id].kw) kingWave(girl.mw, f); } }
   if (!girl.hitList || (!girl.swNew && (!(girl.atk > 0) || girl.atk <= Math.min(.03, (girl.atkMax || .1) * .3)))) return; girl.swNew = 0; // 振り始めの一度は、画面が遅くても必ず当たりを見る
   const w = girl.mw || wOf('melee'), f = fx(w), [dx, dy] = DV[girl.dir];
   const cx = girl.x, cy = girl.y - 16, R = meleeR(w, f), back = meleeBack(w, f);
@@ -500,6 +500,7 @@ function meleeTick(dt) {
     if (d <= R && ((ex * dx + ey * dy) / d >= back || d < 10)) { girl.hitList.add(k); hitProp(tx, ty, 2); }
   }
 }
+const heldW = id => window.WA && WA.D && id !== 'wrench' && typeof held28 !== 'undefined' ? held28(WA.D[WEAPONS[id].g] ? WEAPONS[id].g : WEAPONS[id].b, WEAPONS[id].tier) : wIcon(id); // 手に持つ絵：段の点と星のない姿
 function drawSwing() {
   const w = girl.mw || wOf('melee'); if (!w) return; const f = fx(w), [dx, dy] = DV[girl.dir];
   const k = 1 - girl.atk / girl.atkMax, base = Math.atan2(dy, dx), sweep = Math.min(3.1, Math.acos(Math.max(-1, Math.min(1, meleeBack(w, f)))) + .02), a = base - sweep + k * sweep * 2;
@@ -522,7 +523,7 @@ function drawSwing() {
     return;
   }
   g.save(); g.translate(cx, cy); g.rotate(a + Math.PI / 4); const sc = Math.max(1, Math.min(2.6, R / 20));
-  if (w.id === 'wrench') { g.rotate(-Math.PI / 4); g.drawImage(IMG.wrench, R - 20, -3); } else { g.scale(sc, sc); g.drawImage(wIcon(w.id), -3, -13, 16, 16); }
+  if (w.id === 'wrench') { g.rotate(-Math.PI / 4); g.drawImage(IMG.wrench, R - 20, -3); } else { g.scale(sc, sc); g.drawImage(heldW(w.id), -3, -13, 16, 16); }
   g.restore();
 }
 meleeHit = function (n, h, w) {
@@ -1382,7 +1383,7 @@ const k2 = W => !!W.cost;
 window.bigPickup = k => { if (k.startsWith('w:') && WEAPONS[k.slice(2)]) { const c = TIER_COL[WEAPONS[k.slice(2)].tier] || '#a07850'; return { col: 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',A)' }; } if (k.startsWith('f:')) return { col: 'rgba(200,255,200,A)' }; return null; };
 // ================= 画面の下の表示 =================
 drawHUD = function () {
-  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v31.6', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
+  g.fillStyle = 'rgba(216,208,230,.35)'; g.font = '8px monospace'; g.textAlign = 'right'; g.fillText('v32.0', VW - 4, 34); if (S.debug) { g.fillStyle = '#ff6a6a'; g.fillText('DEBUG', VW - 32, 34); } g.textAlign = 'start';
   if (!window.TOUCH && mode === 'play') drawMenuButton();
   drawLamps(girl.hp, girl.maxHp, 8, 8);
   let hx = 6; const hy = VH - 38;

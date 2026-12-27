@@ -109,6 +109,7 @@ const stOf = q => [...new Set(Object.keys(ENEMY_ST).filter(q).flatMap(k => ENEMY
 const lk = (p, s, flat) => Math.min(DROP_MAX, p * (flat ? 1 : chMul(s)) * luckMul()), byCh = L => [0, 1, 2].map(c => L.filter(s => chOf(s) === c)).filter(A => A.length) /* 章ごとに確率がちがうので分けて載せる */, any1 = L => 1 - L.reduce((a, p) => a * (1 - p), 1); // 何回かのくじの、どれかで出る確率
 function dexSources(k) {
   const out = [], add = (kind, sts, p, raw) => { if (!raw && (kind[0] !== '*' || (kind === '*any' && !k.startsWith('m:')))) { for (const A of byCh(sts)) add(kind, A, lk(p, A[0], k === 'c:luck'), 1); return; } /* 幸運のカードの分も入れて見せる */ if (sts.length && p > 0) { const o = out.find(q => q.kind === kind && (kind === '*secret' || k.startsWith('m:') && kind === '*any' || chOf(q.st[0]) === chOf(sts[0]))); if (o) { o.p = Math.max(o.p, p); o.st = [...new Set([...o.st, ...sts])].sort((a, b) => a - b); } else out.push({ kind, st: sts, p }); } };
+  if (window.GIFT30 && GIFT30.includes(k)) return [{ kind: '*gift', st: [30], p: 1 }, { kind: 'mirrorgirl', st: [30], p: 1 }]; // スパナとカラクリ鳥で、鏡の少女に勝つ
   const all = []; for (let s = 1; s <= STAGES_NOW; s++) all.push(s);
   if (k.startsWith('w:')) {
     const id = k.slice(2), W = WEAPONS[id]; if (!W) return out; const fam = 'w:' + W.g, T = W.tier, at1 = s => wTierAt(T, s) && wFromOk(id, s);
@@ -152,6 +153,7 @@ function dexIcon(k, own) {
 // 敵の小さな絵（その場で描く）
 function enemyPortrait(kind, x, y, s = 30) {
   g.save(); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y, s, s); g.beginPath(); g.rect(x, y, s, s); g.clip();
+  if (kind === '*gift') { glyph(g, 'wrench', x + 1, y + 5, .75); glyph(g, 'f:bird', x + 9, y + 1, .75); g.restore(); return; }
   if (kind === '*bird') { glyph(g, 'f:bird', x + 7, y + 7, 1); g.restore(); return; }
   if (kind === '*any') { g.fillStyle = '#7c5232'; g.fillRect(x + 6, y + 8, 20, 18); g.fillStyle = '#5a3a22'; g.fillRect(x + 6, y + 16, 20, 2); g.fillRect(x + 15, y + 8, 2, 18); g.restore(); return; }
   if (kind === '*boss' || kind === '*mid') { const b = kind === '*boss', P = (c, ...p) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + p[0], y + p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(x + p[i], y + p[i + 1]); g.closePath(); g.fill(); }; const k = s / 21; g.translate(x, y); g.scale(k, k); g.translate(-x, -y); // 王冠＝面のボス全部、角の兜＝中ボス全部
@@ -187,7 +189,7 @@ function dexRows() {
   rows.push({ head: 'm', items: DEX_MATS.map(m => 'm:' + m) });
   for (const cat of ['hinder', 'attack', 'guard']) rows.push({ head: 'f', items: FAM_T.filter(t => famCat(t) === cat).map(t => 'f:' + t) });
   for (let q = 0; q < CARD_T.length; q += 16) rows.push({ head: 'c', items: CARD_T.slice(q, q + 16).map(t => 'c:' + t) });
-  for (const f of WFAM()) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f && WEAPONS[id].tier <= tierMax(STAGES_NOW) + 1 /* その先の段階は、21面から */ && (WEAPONS[id].only ? wTierAt(WEAPONS[id].tier, WEAPONS[id].only) : !WEAPONS[id].from || WEAPONS[id].tier >= tierMax(WEAPONS[id].from) - 1)).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
+  for (const f of WFAM()) { const ids = Object.keys(WEAPONS).filter(id => WEAPONS[id].g === f && WEAPONS[id].tier <= tierMax(STAGES_NOW) + 1 /* その先の段階は、21面から */ && (WEAPONS[id].gift || WEAPONS[id].only ? WEAPONS[id].gift || wTierAt(WEAPONS[id].tier, WEAPONS[id].only) : !WEAPONS[id].from || WEAPONS[id].tier >= tierMax(WEAPONS[id].from) - 1)).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier); rows.push({ head: 'w', fam: f, items: ids.map(id => 'w:' + id) }); }
   return rows;
 }
 window.dexCount = () => { let n = 0, all = 0; for (const r of dexRows()) for (const k of r.items) { all++; if (dexHas(k)) n++; } return n; };
